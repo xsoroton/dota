@@ -70,7 +70,7 @@ class Game {
     this.lobby = new Lobby(this);
     setupTooltips(this.settings);
     addEventListener('beforeunload', (e) => {
-      if (this.state && !this.state.ended && this.state.you >= 0) e.preventDefault();
+      if (this.state && !this.state.ended && !this.state.demo && this.state.you >= 0) e.preventDefault();
     });
     addEventListener('keydown', () => this.sound.unlock());
     addEventListener('pointerdown', () => this.sound.unlock());
@@ -166,9 +166,15 @@ class Game {
       },
       lobby: (m) => {
         this.lobby.update(m);
+        this.hud?.demo.refresh();
         if (!m.playing && this.state && !this.state.ended) this.leaveMatch(); // the server was restarted
       },
       start: (m) => this.enterMatch(m),
+      demo: ({ free, creeps }) => {
+        if (!this.state?.demo) return;
+        this.state.demo = { free, creeps };
+        this.hud.demo.show();
+      },
       s: (m) => this.state?.apply(m),
       players: (m) => {
         if (!this.state) return;
@@ -194,6 +200,7 @@ class Game {
   enterMatch(m) {
     const again = this.state && !this.state.ended && this.state.team === m.team && this.state.you === m.you;
     this.state = new GameState(m);
+    this.state.demo = m.demo ?? null;
     this.paused = m.paused;
     this.pausedBy = '';
     this.markers = [];
@@ -204,13 +211,13 @@ class Game {
     this.controls.close();
     this.input.reset();
     this.hud.start();
-    if (!again) {
+    if (!again || m.demo) {
       this.hud.chat.clear();
       this.renderer.fogNow.fill(1);
       const h = this.state.hero;
       if (h) Object.assign(this.renderer.cam, { x: h.x, y: h.y });
       else Object.assign(this.renderer.cam, { x: WORLD / 2, y: WORLD / 2 });
-      if (m.you >= 0) {
+      if (m.you >= 0 && !m.demo) {
         this.hud.announce(tr`Fight for the ${TEAM_NAMES[m.team]}`, tr`You are ${HEROES[m.players[m.you].hero].name}`, 'big');
         this.sound.play('horn', null, { bus: 'news' });
         this.sound.say('The battle begins', { drums: false, wait: 2300 });

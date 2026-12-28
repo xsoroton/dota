@@ -175,6 +175,7 @@ sequenceDiagram
 | `fill`, `clear` | `diff` for `fill` | Host only: bots for all free seats, or no bots |
 | `speed` | `v` | Host only: `classic`, `quick` or `turbo` |
 | `start`, `abort` | | Host only: begin or end the match |
+| `demo` | `hero`, `foe` | Host only: try out a hero on an enemy that stands still. Again during a demo: with these heroes from the start |
 
 | Order `k` | Fields | Meaning |
 |---|---|---|
@@ -190,6 +191,7 @@ sequenceDiagram
 | `opt` | `o`, `v` | Switch help on or off: `attack`, `buy`, `skill`, `courier` |
 | `cmd` | `c` | Tell the bots of the own team what to do: `tower`, `hero`, `defend`, `retreat`, `gather` or `follow`. `free` takes it back |
 | `ping` | `x`, `y`, `id` | Point at a place, a building or a hero. For the bots this is one of the commands above, see [Bots](#commands-of-players) |
+| `demo` | `a` | Only in a demo: `level`, `max`, `gold`, `near`, or switch `free` (no cooldowns) or `creeps` |
 
 **From the server**
 
@@ -200,9 +202,10 @@ sequenceDiagram
 | `players` | `players` | Who plays which hero now |
 | `chat` | `from`, `text` and more | Somebody said something. `sys: 1` comes from the server |
 | `pause` | `on`, `by` | The match stands still, or goes on |
+| `demo` | `free`, `creeps` | What is switched on in the demo now |
 | `rtt` | `n`, `load` | Answer to `rtt`, with the milliseconds a step takes |
 | `aborted` | `text` | The match has ended without a winner |
-| `start` | `you`, `team`, `players`, `speed`, `paused`, and all fields of `s` | The complete match, also after a reconnect |
+| `start` | `you`, `team`, `players`, `speed`, `paused`, `demo` if it is one, and all fields of `s` | The complete match, also after a reconnect |
 | `s` | see below | One step |
 | `end` | `winner`, `time`, `score`, `players` | Statistics for the last screen |
 
@@ -303,6 +306,9 @@ flowchart TB
 **Map.** The map has 10,000 x 10,000 units, 100 x 100 tiles for terrain and sight, and 200 x 200 cells for walking. Server and browser build it from
 `shared/map.js`, so it is never sent. One half is the other one turned around, which makes it fair. The ground
 has three levels: the river and the boss pits (0), lanes, jungle and base ramps (1), and the bases (2). Smaller hills in the 3D view are decoration.
+
+**Demo.** `demo.js` sets up a world for trying out a hero: two heroes in the middle, the enemy without a player or bot, no creeps at first. `Session` calls its
+`tick()` after every step. Only this class may skip rules such as levels and cooldowns, a normal match never has it.
 
 **Illusions.** `illusions.js` makes the copies of the Illusion rune. On the server they are summoned units (`K.SUMMON` with `illusion: true`), so no rule
 mistakes them for a hero. `View.head()` sends them as heroes, and only their own team learns that they are not real.

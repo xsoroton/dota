@@ -499,7 +499,7 @@ export class Renderer3D extends Renderer {
     e.lift = lerp(e.lift ?? lift, lift, min(1, this.dt * 10));
     const jump = hop(e, now);
     e.air = jump?.h ?? 0;
-    if (jump) s.leap = jump.k;
+    if (jump && !jump.toss) s.leap = jump.k;
     let scale = hero ? HERO_SIZE : e.kind === K.BOSS ? 1.12 : e.kind === K.CREEP ? 1 + (max(1, e.level) - 1) * 0.12 : e.type === 'death_ward' ? 1.3 : 1.05;
     if (hex) scale = 1.15;
     const might = e.hasBuff('gods_might');

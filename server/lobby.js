@@ -133,11 +133,12 @@ export class Lobby {
         return;
       }
       case 'pause': if (c.pid >= 0) this.session?.togglePause(c); return;
+      case 'demo': this.startDemo(c, m); return;
       case 'take': if (Number.isInteger(m.pid)) this.session?.take(c, m.pid); return;
       default:
     }
     if (m.t === 'abort') {
-      if (c === this.host && this.session) this.endSession('The host ended the match.');
+      if (c === this.host && this.session) this.endSession(this.session.demo ? null : 'The host ended the match.');
       return;
     }
     if (this.session) return;
@@ -249,6 +250,29 @@ export class Lobby {
     });
     this.sendLobby();
     for (const c of this.clients.values()) this.session.join(c);
+    this.session.start();
+  }
+
+  /** The host tries out a hero on an enemy that stands still. Again during a demo: with other heroes, or from the start. */
+  startDemo(c, m) {
+    if (c !== this.host || (this.session && !this.session.demo)) return;
+    const known = (id) => typeof id === 'string' && Object.hasOwn(HEROES, id);
+    const hero = known(m.hero) ? m.hero : HERO_IDS[0];
+    const foe = known(m.foe) && m.foe !== hero ? m.foe : HERO_IDS.find((id) => id !== hero);
+    const old = this.session;
+    old?.stop();
+    for (const o of this.clients.values()) {
+      o.pid = -1;
+      o.team = 2;
+    }
+    this.log(`demo of ${HEROES[hero].name}`);
+    this.session = new Session({
+      seats: [{ team: 0, hero, name: c.name, client: c }, { team: 1, hero: foe, name: HEROES[foe].name, idle: true }],
+      speed: this.speed, demo: old?.demo.state ?? {},
+      onEnd: () => this.endSession(),
+    });
+    this.sendLobby();
+    for (const o of this.clients.values()) this.session.join(o);
     this.session.start();
   }
 

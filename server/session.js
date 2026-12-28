@@ -7,6 +7,7 @@ import { publicItem } from './sim/ability.js';
 import { addBot, autoShop, autoSkill } from './sim/bots.js';
 import { canAttack } from './sim/combat.js';
 import { command, meaning } from './sim/commands.js';
+import { Demo } from './sim/demo.js';
 import { buy, buyback, levelAbility, netWorth, sell, sendCourier, swapItems } from './sim/economy.js';
 import { giveOrder } from './sim/orders.js';
 import { World } from './sim/world.js';
@@ -19,8 +20,11 @@ const EMPTY_MS = 180000; // a match without any visitors ends after this long
 const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 
 export class Session {
-  /** @param seats list of { team, hero, name, diff?, client? } */
-  constructor({ seats, speed, seed, onEnd }) {
+  /**
+   * @param seats list of { team, hero, name, diff?, client?, idle? }; nobody plays an idle hero
+   * @param demo what is switched on while somebody tries out a hero, see sim/demo.js
+   */
+  constructor({ seats, speed, seed, onEnd, demo = null }) {
     this.world = new World({
       seed,
       settings: speedRules(SPEEDS[speed] ?? SPEEDS.quick),
@@ -36,8 +40,9 @@ export class Session {
       token: q.client?.token ?? null, bot: !q.client, diff: q.diff ?? 'normal', private: new PrivateView(this.world.players[i]), lostAt: gone(q), goneAt: gone(q),
     }));
     this.world.players.forEach((p, i) => {
-      if (this.slots[i].bot) addBot(this.world, p, this.slots[i].diff);
+      if (this.slots[i].bot && !seats[i].idle) addBot(this.world, p, this.slots[i].diff);
     });
+    this.demo = demo && new Demo(this.world, demo);
     this.abandonMs = ABANDON_MS;
     this.emptyMs = EMPTY_MS;
     this.visitedAt = performance.now();
@@ -78,11 +83,16 @@ export class Session {
     const t0 = performance.now();
     const w = this.world;
     w.step();
+    this.demo?.tick();
     if (w.tick % 45 === 0) this.assistants();
     for (const slot of this.slots) {
       if (slot.lostAt && performance.now() - slot.lostAt > this.abandonMs) {
         slot.lostAt = 0;
         const p = slot.private.p;
+        if (this.demo) { // nobody takes over a demo: it ends with its player
+          this.onEnd(null);
+          return;
+        }
         if (!p.brain) {
           addBot(w, p, slot.diff);
           this.sendPlayers();
@@ -142,7 +152,7 @@ export class Session {
   sendFull(c) {
     const view = (this.views[c.team] ??= new View(this.world, c.team));
     if (!view.known.size) view.delta([]);
-    const head = JSON.stringify({ t: 'start', you: c.pid, team: c.team, players: this.playerList(), speed: this.speed, paused: this.paused });
+    const head = JSON.stringify({ t: 'start', you: c.pid, team: c.team, players: this.playerList(), speed: this.speed, paused: this.paused, demo: this.demo?.state });
     let msg = `${head.slice(0, -1)},${view.full()}`;
     if (c.pid >= 0) {
       this.slots[c.pid].private.reset();
@@ -284,6 +294,9 @@ export class Session {
       case 'courier': if (!sendCourier(w, p)) tell(p.stash.length ? 'Courier is not available right now' : 'Nothing to deliver'); break;
       case 'glyph': if (!w.glyph(p.team)) tell('Fortification is on cooldown'); break;
       case 'buyback': if (!buyback(w, p)) tell('Cannot buy back right now'); break;
+      case 'demo':
+        if (this.demo?.command(m.a)) for (const o of this.clients) o.send(JSON.stringify({ t: 'demo', ...this.demo.state }));
+        break;
       case 'opt':
         if (m.o === 'attack') h.autoAttack = !!m.v;
         else if (m.o === 'buy') p.autoBuy = !!m.v;

@@ -3,6 +3,7 @@
 import { F } from '/shared/constants.js';
 import { hash2 } from '/shared/util.js';
 import { TAU, alpha, bolt, circle, ellipse, fillStroke, glow, line, poly, shade } from './draw.js';
+import { tentacles } from './magickit.js';
 
 const { sin, cos, PI, min, max, atan2, random, sqrt } = Math;
 const rnd = (a, b) => a + random() * (b - a);
@@ -747,6 +748,7 @@ export const ORIGINAL_UNDER = {
     glow(c, 0, 0, 110, '#6affe0', 0.5);
   },
   frenzy: (c, e, now) => glow(c, 0, 0, 86 + sin(now * 14) * 9, '#ff4a2a', 0.65),
+  barnacled_shell: (c) => glow(c, 0, 0, 105, '#7fe0d0', 0.6),
   too_angry: (c, e, now) => glow(c, 0, 0, 120 + sin(now * 9) * 12, '#ff3a1a', 0.85),
   curtain_call(c, e, now) {
     dashed(c, 675, 'rgba(150,190,255,0.6)', now);
@@ -1066,6 +1068,7 @@ export const ORIGINAL_FX = {
     play(e, 'relight', x, y);
   },
   splash(e, x, y, p) { e.ring(x, y, p.r, '#8fe0f0', 0.45, 10); e.burst(x, y, 34, 300, { c: '#8fd8f0', r: 7 }); play(e, 'splash', x, y); },
+  harden(e, x, y) { e.ring(x, y, 110, '#9fd0c8', 0.35, 10); e.burst(x, y, 14, 240, { c: '#8fa8bc', r: 5 }); play(e, 'rattle', x, y); },
   shake(e, x, y) { e.ring(x, y, 140, '#a8e8f0', 0.4, 9); e.burst(x, y, 30, 340, { c: '#a8e0f0', r: 6 }); play(e, 'rattle', x, y); },
   sweep(e, x, y, p) {
     e.anim(0.32, (c, k) => {
@@ -1077,16 +1080,43 @@ export const ORIGINAL_FX = {
     play(e, 'sweep', x, y);
   },
   tide(e, x, y, p) {
-    e.anim(0.95, (c, k) => {
-      const f = k < 0.5 ? 1 - out3(k / 0.5) * 0.86 : 0.14 + out3((k - 0.5) / 0.5) * 0.86;
-      c.fillStyle = `rgba(50,130,160,${0.32 * (1 - k)})`;
-      circle(c, x, y, p.r * max(0.2, f));
-      c.fill();
-      for (const [o, w, col] of [[1, 34, 'rgba(40,120,150,'], [0.95, 18, 'rgba(120,210,230,'], [0.92, 7, 'rgba(240,255,255,']]) { c.strokeStyle = `${col}${0.9 * min(1, (1 - k) * 3)})`; c.lineWidth = w; circle(c, x, y, p.r * f * o); c.stroke(); }
+    const run = p.r / p.s;
+    const stay = 0.75;
+    const all = run + stay;
+    const arms = tentacles(p.r).map(([q, r, big]) => ({ q, r, big, x: x + cos(q) * r, y: y + sin(q) * r, up: false }));
+    e.anim(all, (c, k) => {
+      const f = min(1, (k * all) / run);
+      const a = min(1, max(0, (run + 0.2 - k * all) * 5));
+      for (const [w, col] of [[60, 'rgba(40,130,130,'], [16, 'rgba(150,240,225,']]) { c.strokeStyle = `${col}${0.45 * a})`; c.lineWidth = w; circle(c, x, y, max(1, p.r * f - w / 2)); c.stroke(); }
     }, { ground: true });
-    setTimeout(() => { e.burst(x, y, 60, 620, { c: '#a8e8f8', r: 9 }); e.ring(x, y, p.r * 0.7, '#a8f0ff', 0.6, 20); e.g.shake(12); play(e, 'splash', x, y); }, 440);
-    e.g.shake(5);
+    e.anim(all, (c, k) => {
+      for (const m of arms) {
+        const own = k * all - m.r / p.s;
+        if (own < 0 || own > stay) continue;
+        if (!m.up) { m.up = true; e.burst(m.x, m.y, 5, 240, { c: '#a8e8e0', r: 6 }); }
+        const h = own < 0.16 ? out3(own / 0.16) : 1 - max(0, (own - 0.45) / (stay - 0.45)) ** 2;
+        const s = m.big * h;
+        c.save();
+        c.translate(m.x, m.y);
+        c.fillStyle = `rgba(30,22,20,${0.6 * h})`;
+        ellipse(c, 0, 0, 34 * m.big, 24 * m.big);
+        c.fill();
+        c.rotate(m.q + sin(own * 13 + m.q * 5) * 0.15);
+        c.lineCap = 'round';
+        // from above: thick at the hole, curled at the tip
+        const pts = Array.from({ length: 13 }, (_, i) => { const t = i / 12; const b = max(0, t - 0.5) * 2; return [s * (96 * t - 34 * b * b), s * 30 * sin(b * 2.6)]; });
+        for (const [grow, col] of [[4, '#0c3238'], [0, '#1f7f78']]) for (let i = 1; i < 13; i++) line(c, ...pts[i - 1], ...pts[i], (30 - i * 2) * s + grow, col);
+        for (let i = 2; i < 12; i += 2) { circle(c, ...pts[i], (6.5 - i * 0.4) * s); c.fillStyle = '#e8dcbc'; c.fill(); }
+        c.restore();
+      }
+    });
+    e.g.shake(12);
     play(e, 'tide', x, y);
+  },
+  toss(e, x, y, p) {
+    e.burst(x, y, 14, 320, { c: '#a8e8f8', r: 7 });
+    setTimeout(() => { const u = e.unit(p.u); if (u) cloud(e, u.px, u.py, 6, 34, '#b8a888', 130); }, p.d * 1000);
+    play(e, 'splash', x, y);
   },
   tongue(e, x, y, p) {
     e.anim(p.d + 0.16, (c, k) => {

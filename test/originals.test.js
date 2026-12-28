@@ -256,15 +256,60 @@ test('Reincarnation brings Wraith King back once, without giving a kill', () => 
   assert.equal(e.player.stats.kills, 1);
 });
 
-test('Ravage drags everybody close and stuns; Kraken Shell shakes a stun off', () => {
-  const w = arena(['barnacle'], ['ignia', 'aldric']);
-  const [u, e, a] = w.heroes;
-  [e.x, e.y] = [u.x + 500, u.y - 500];
+test('Ravage runs outwards, throws up and stuns whom it reaches, and drags nobody', () => {
+  const w = arena(['barnacle'], ['ignia', 'aldric', 'morg']);
+  const [u, near, far, out] = w.heroes;
+  for (const [e, d] of [[near, 250], [far, 1100], [out, 1400]]) [e.x, e.y] = [u.x + d * Math.SQRT1_2, u.y - d * Math.SQRT1_2];
+  const at = [far.x, far.y];
+  const hp = [near.hp, far.hp, out.hp];
   cast(w, u, 3);
-  run(w, 1);
-  assert.ok(dist(u, e) < 220, `dragged close: ${dist(u, e)}`);
-  assert.ok(e.has(F.STUN) && a.has(F.STUN));
-  run(w, 4);
+  run(w, 0.8);
+  assert.ok(near.has(F.STUN) && near.hp < hp[0], 'the near one at once');
+  assert.ok(!far.has(F.STUN) && far.hp === hp[1], 'the far one not yet');
+  run(w, 1.3);
+  assert.ok(far.has(F.STUN) && far.hp < hp[1], 'the far one later');
+  assert.deepEqual([far.x, far.y], at, 'and he stays where he is');
+  assert.ok(!out.has(F.STUN) && out.hp === hp[2], 'nobody beyond its reach');
+});
+
+test('Ravage hits once, and not whoever is behind the wave or immune to magic', () => {
+  const w = arena(['barnacle'], ['ignia', 'aldric', 'morg']);
+  const [u, once, jumper, immune] = w.heroes;
+  [once.x, once.y] = [u.x + 200, u.y];
+  [jumper.x, jumper.y] = [u.x, u.y - 1100];
+  [immune.x, immune.y] = [u.x - 250, u.y];
+  w.addBuff(immune, { id: 'bkb', dur: 5, states: F.IMMUNE }, immune);
+  const hp = [jumper.hp, immune.hp];
+  cast(w, u, 3);
+  run(w, 0.9);
+  const left = once.hp;
+  [once.x, once.y] = [u.x + 1000, u.y];
+  [jumper.x, jumper.y] = [u.x, u.y - 150];
+  run(w, 1.4);
+  assert.ok(once.hp >= left, 'not a second time');
+  assert.ok(!jumper.has(F.STUN) && jumper.hp >= hp[0], 'it had passed already');
+  assert.ok(!immune.has(F.STUN) && immune.hp >= hp[1]);
+});
+
+test('Kraken Shell takes more off an attack while it is cast, and half as much if a creep attacks', () => {
+  const w = arena(['barnacle'], ['korgath']);
+  const [u, e] = w.heroes;
+  const block = top('barnacled_shell', 'block');
+  const lost = (src) => { noRegen(u); dealDamage(w, src, u, 1000, 'pure', { attack: true }); return u.maxHp - u.hp; };
+  near(lost(e), 1000 - block, 1);
+  near(lost({ ...e, kind: K.CREEP, isHero: false }), 1000 - block / 2, 1);
+  const ms = u.ms;
+  cast(w, u, 1);
+  run(w, 0.1);
+  near(lost(e), 1000 - 2 * block, 1);
+  assert.ok(u.ms < ms * 0.65, 'and he is slow');
+  run(w, 4.2);
+  near(lost(e), 1000 - block, 1);
+});
+
+test('Kraken Shell shakes a stun off', () => {
+  const w = arena(['barnacle'], ['aldric']);
+  const [u, a] = w.heroes;
   u.hp = u.maxHp;
   cast(w, a, 0, { t: u });
   run(w, 0.8);

@@ -16,7 +16,7 @@ const PROJ = {
   ...ORIGINAL_MISSILES,
 };
 
-/** Somebody jumps through the air: how far along (0 to 1) and how high, or null. */
+/** Somebody jumps or is thrown through the air: how far along (0 to 1) and how high, or null. */
 export function hop(u, now) {
   if (!u.hop) return null;
   const k = (now - u.hop.t) / u.hop.d;
@@ -24,7 +24,7 @@ export function hop(u, now) {
     u.hop = null;
     return null;
   }
-  return { k: Math.max(0, k), h: k < 0 ? 0 : 4 * u.hop.h * k * (1 - k) };
+  return { k: Math.max(0, k), h: k < 0 ? 0 : 4 * u.hop.h * k * (1 - k), toss: u.hop.toss };
 }
 
 export class Effects {
@@ -156,8 +156,8 @@ export class Effects {
         break;
       }
       case 'fx': {
-        const u = ev[1] === 'leap' && this.unit(ev[4].u);
-        if (u) u.hop = { t: performance.now() / 1000, d: ev[4].d, h: ev[4].h };
+        const u = (ev[1] === 'leap' || ev[1] === 'toss') && this.unit(ev[4].u);
+        if (u) u.hop = { t: performance.now() / 1000, d: ev[4].d, h: ev[4].h, toss: ev[1] === 'toss' };
         this.table[ev[1]]?.(this, ev[2], ev[3], ev[4] || {});
         break;
       }

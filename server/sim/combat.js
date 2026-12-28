@@ -50,7 +50,7 @@ export function dealDamage(w, src, t, amount, type, o = {}) {
       if (t.backdoor && src?.isHero) amount *= 0.3;
     }
     if (o.attack && t.block && w.rng() < 0.6) amount = Math.max(1, amount - (t.melee ? t.block : t.block / 2));
-    if (o.attack && t.plate) amount = Math.max(amount * 0.15, amount - t.plate);
+    if (o.attack && t.plate) amount = Math.max(amount * 0.15, amount - (src?.kind === K.CREEP || src?.kind === K.NEUTRAL ? t.plate / 2 : t.plate));
   }
   if (!(amount > 0)) return 0;
 

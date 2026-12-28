@@ -314,13 +314,14 @@ export const SKILL_AI = {
     if (b.mode === 'retreat') return b.chaser && b.canReach(ab, b.chaser) ? { t: b.chaser } : null;
     return poke(b, ab, t, { harassMana: 0.65 }) ? { t } : null;
   },
+  barnacled_shell: (b) => (b.mode !== 'retreat' && b.w.time - b.h.lastHeroHit < 0.7 && b.hpPct < 0.75 ? NOW : null),
   claw_sweep(b, ab) {
     const { h } = b;
     if (b.foesNear(h.x, h.y, ab.def.radius - 15).length) return NOW;
     return b.mode !== 'retreat' && b.manaPct > 0.4 && b.creepsNear(h.x, h.y, ab.def.radius - 15).length >= 3 ? NOW : null;
   },
   undertow(b, ab) {
-    const near = b.foesNear(b.h.x, b.h.y, ab.def.radius - 60).filter((e) => !e.immune);
+    const near = b.foesNear(b.h.x, b.h.y, ab.def.radius * 0.7).filter((e) => !e.immune);
     if (near.length >= 2) return NOW;
     return near.length && b.mates.length && near[0].hp < near[0].maxHp * 0.6 && near[0].hp > 200 ? NOW : null;
   },

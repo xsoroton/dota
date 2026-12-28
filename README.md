@@ -110,6 +110,9 @@ The whole game is one ready-to-run program. There is nothing to install, and onc
 **New to this kind of game?** Tick *Buy items for me* and *Learn abilities for me* in the lobby, choose *Easy* bots, and start with a simple hero such as
 Sven.
 
+**Trying out a hero:** pick one and press **Demo** next to the title *Choose your hero*. You stand in front of an enemy that does not fight back and can give
+yourself levels, gold and spells without cooldowns.
+
 **Your language:** the interface comes in English, Spanish and Russian, and starts in the language of your browser. You can choose another one at the top
 of the lobby and in the menu (<kbd>Esc</kbd>). Voices and the names from Dota are always English.
 

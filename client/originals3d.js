@@ -4,7 +4,7 @@ import { F } from '/shared/constants.js';
 import { hash2 } from '/shared/util.js';
 import { linear } from './gl/mat.js';
 import { D, P, R } from './gl/sparks.js';
-import { EMBER, FIRE, TAU, clamp, count, lerp, lightning, out3, put, rnd } from './magickit.js';
+import { EMBER, FIRE, TAU, clamp, count, lerp, lightning, out3, put, rnd, tentacles } from './magickit.js';
 
 const { sin, cos, PI, min, max, hypot, atan2, random, sqrt } = Math;
 
@@ -530,6 +530,7 @@ export const BUFF_LOOK = {
   'hot_wax:burn': { tint: [0.6, 0.85, 1.5, 0.34], rim: [0.6, 1.1, 2.4, 0.5] }, hot_wax: { tint: [0.65, 0.9, 1.6, 0.55] }, poison_darts: { tint: [0.6, 1.2, 0.2, 0.26] }, deep_thorn: { tint: [0.7, 1.35, 0.2, 0.42], rim: [0.9, 1.9, 0.2, 0.6] }, brine_jet: { tint: [0.45, 0.8, 1.05, 0.3] },
   maledict: { tint: [0.95, 0.4, 1.3, 0.3], rim: [1.3, 0.25, 1.7, 0.55] }, paralyzing_cask: { tint: [1.2, 0.85, 0.5, 0.34] }, ice_path: { tint: [0.55, 0.9, 1.5, 0.55] }, 'dual_breath:ice': { tint: [0.5, 0.8, 1.35, 0.32] },
   dual_breath: { rim: [1.9, 0.6, 0.1, 0.5] }, liquid_fire: { tint: [1.3, 0.5, 0.12, 0.26], rim: [2, 0.65, 0.1, 0.5] }, macropyre: { tint: [1.4, 0.45, 0.1, 0.36], rim: [2.3, 0.7, 0.1, 0.7] },
+  barnacled_shell: { tint: [0.5, 0.75, 0.7, 0.35], rim: [0.7, 1.5, 1.4, 0.7] },
   frenzy: { rim: [1.5, 0.18, 0.03, 0.5], tint: [0.8, 0.09, 0.07, 0.3] }, too_angry: { rim: [1.7, 0.15, 0.02, 0.8], tint: [0.72, 0.035, 0.02, 0.66] },
 };
 
@@ -902,6 +903,14 @@ export const ORIGINAL_FX3 = {
     e.show3(2, (s, k) => s.mark(D.splat, x, z, 80, [0.1, 0.17, 0.2], min(1, (1 - k) * 2) * 0.6, { seed: (x * 0.029) % 1, add: 0.1 }));
     play(e, 'splash', x, z);
   },
+  harden(e, x, z, p) {
+    const u = e.unit(p.u);
+    const m = u ? e.unitMid(u, 0.6) : [x, e.ground(x, z) + 80, z];
+    e.chips(...m, 14, 260, '#8fa8bc', 4);
+    e.wave(x, z, 120, [0.7, 1.1, 1.2], 0.35);
+    e.flash(...m, 130, [0.7, 1.2, 1.2], 0.25);
+    play(e, 'rattle', x, z);
+  },
   shake(e, x, z, p) {
     const u = e.unit(p.u);
     const m = u ? e.unitMid(u, 0.6) : [x, e.ground(x, z) + 80, z];
@@ -923,30 +932,44 @@ export const ORIGINAL_FX3 = {
     play(e, 'sweep', x, z);
   },
   tide(e, x, z, p) {
-    const y = e.ground(x, z);
-    const n = 30;
-    e.show3(0.95, (s, k) => {
-      // it comes in from outside, breaks over him and runs out again
-      const f = k < 0.5 ? 1 - out3(k / 0.5) * 0.86 : 0.14 + out3((k - 0.5) / 0.5) * 0.86;
-      const h = k < 0.5 ? 50 + 110 * (k / 0.5) : 120 * (1 - (k - 0.5) / 0.5);
-      for (const [o, w, c, a] of [[1, 1, [0.12, 0.42, 0.55], 0.75], [0.96, 0.55, [0.35, 0.8, 0.95], 0.8], [0.93, 0.22, [1.2, 1.5, 1.6], 0.9]]) {
-        s.ribbon(Array.from({ length: n + 1 }, (_, j) => { const q = (j / n) * TAU; const r = p.r * f * o * (1 + 0.03 * sin(q * 7 + k * 20)); const [px, pz] = [x + cos(q) * r, z + sin(q) * r]; return [px, e.ground(px, pz) + h * (0.5 + 0.5 * (1 - o) * 9), pz]; }), h * 0.55 * w, c, a * min(1, (1 - k) * 3), R.beam);
+    const run = p.r / p.s;
+    const stay = 0.75; // seconds from one tentacle's first inch to its last
+    const all = run + stay;
+    const arms = tentacles(p.r).map(([q, r, big]) => ({ q, r, big, x: x + cos(q) * r, z: z + sin(q) * r, up: false }));
+    e.show3(all, (s, k) => {
+      const t = k * all;
+      const f = min(1, t / run);
+      if (t < run + 0.2) {
+        const a = min(1, (run + 0.2 - t) * 5);
+        s.mark(D.wave, x, z, p.r, [0.22, 0.75, 0.72], 0.5 * a, { t: f, x: 0.05, add: 0.3 });
+        s.lamp(x, z, p.r * f + 200, [0.15, 0.6, 0.55], 0.4 * a);
       }
-      s.mark(D.wave, x, z, p.r, [0.5, 1.2, 1.5], 0.9 * (1 - k), { t: f, x: 0.3, add: 0.3 });
-      s.mark(D.fumes, x, z, p.r * max(0.2, f), [0.12, 0.34, 0.42], 0.8 * (1 - k), { add: 0.1 });
-      s.lamp(x, z, p.r * 1.3, [0.3, 0.9, 1.2], 1 - k);
-      for (let i = 0; i < 5; i++) { const q = random() * TAU; const r = p.r * f; const v = k < 0.5 ? -900 : 700; const [px, pz] = [x + cos(q) * r, z + sin(q) * r]; e.bit(px, e.ground(px, pz) + rnd(10, h), pz, { kind: P.flake, c: FOAM, a: 0.8, r: rnd(3, 8), vx: cos(q) * v, vz: sin(q) * v, vy: rnd(60, 260), g: 600, life: 0.5, add: 0.25 }); }
+      for (const m of arms) {
+        const own = t - m.r / p.s;
+        if (own < 0 || own > stay) continue;
+        const y = e.ground(m.x, m.z);
+        if (!m.up) {
+          m.up = true;
+          e.dust(m.x, m.z, 3, 18, 120);
+          e.chips(m.x, y + 10, m.z, 3, 260, '#6a4f34', 5);
+          e.spray(m.x, y + 14, m.z, 7, 330, { kind: P.flake, c: FOAM, a: 0.8, r: 5, life: 0.6, g: 800, add: 0.25 }, 1.1);
+        }
+        // shoots up, sways, slips back into its hole
+        const h = own < 0.16 ? out3(own / 0.16) : 1 - max(0, (own - 0.45) / (stay - 0.45)) ** 2;
+        const sway = sin(own * 13 + m.q * 5) * 0.12;
+        s.mark(D.cracks, m.x, m.z, 62 * m.big, [0.05, 0.12, 0.12], 0.9 * h, { seed: (m.q * 0.37) % 1, turn: m.q, add: 0 });
+        s.thing('fx_tentacle', put(m.x, y - 200 * m.big * (1 - h), m.z, PI / 2 - m.q + sway, 0.3 * (own - 0.1), sway, m.big), [1.1, 1.15, 1.15]);
+      }
     });
-    setTimeout(() => {
-      water(e, x, y + 30, z, 80, 620);
-      e.show3(0.5, (s, k) => s.ribbon([[x, y, z], [x, y + 340 * out3(k), z]], 90 * (1 - k), [0.7, 1.4, 1.7], (q) => (1 - q) * (1 - k), R.stream));
-      e.wave(x, z, p.r * 0.7, [0.8, 1.6, 1.9], 0.6);
-      e.light(x, z, p.r * 1.4, [0.5, 1.4, 1.8], 0.5);
-      e.g.shake(12);
-      play(e, 'splash', x, z);
-    }, 440);
-    e.g.shake(5);
+    water(e, x, e.ground(x, z) + 30, z, 40, 480);
+    e.wave(x, z, 260, [0.6, 1.6, 1.6], 0.45);
+    e.g.shake(12);
     play(e, 'tide', x, z);
+  },
+  toss(e, x, z, p) {
+    water(e, x, e.ground(x, z) + 20, z, 16, 420);
+    setTimeout(() => { const u = e.unit(p.u); if (u) e.dust(u.px, u.py, 7, 22, 140); }, p.d * 1000);
+    play(e, 'splash', x, z);
   },
   tongue(e, x, z, p) {
     e.show3(p.d + 0.16, (s, k) => {

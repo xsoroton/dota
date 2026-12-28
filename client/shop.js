@@ -207,7 +207,7 @@ export class Shop {
     text(this.gold, gold);
     const h = state.hero;
     const f = FOUNTAINS[state.team];
-    const near = !h || Math.hypot(h.px - f.x, h.py - f.y) < SHOP_RADIUS;
+    const near = !h || !!this.g.state.demo || Math.hypot(h.px - f.x, h.py - f.y) < SHOP_RADIUS;
     text(this.where, near ? tr`Items go straight to you` : tr`Items go to your stash, send the courier` + inBrackets(this.g.settings, 'courier'));
     cls(this.where, 'far', !near);
     const own = this.owned().join();

@@ -3,6 +3,7 @@ import { buffInfo } from '/shared/buffs.js';
 import { TP_CHANNEL, TP_COOLDOWN } from '/shared/constants.js';
 import { ABILITIES, ATTRIBUTE_BONUS, HEROES, requiredHeroLevel } from '/shared/heroes.js';
 import { BUILDS_INTO, ITEMS, PROP_LABELS } from '/shared/items.js';
+import { abilityPic } from './abilitypic.js';
 import { iconSvg } from './draw.js';
 import { itemTile, TOWN_PORTAL } from './itempic.js';
 import { esc } from './dom.js';
@@ -16,7 +17,7 @@ const ON = { enemy: tr`enemies`, ally: tr`allies`, any: tr`allies and enemies`, 
 const DMG = { physical: [tr`Physical`, '#e8907a'], magic: [tr`Magical`, '#7ac0f0'], pure: [tr`Pure`, '#f0c860'] };
 export const ATTR = { str: [tr`Strength`, '#e0644a'], agi: [tr`Agility`, '#5fc06a'], int: [tr`Intelligence`, '#5f9ae8'] };
 
-const badge = (icon, color, big = '') => `<span class="tile ${big}" style="--c:${color}">${iconSvg(icon)}</span>`;
+const badge = (d, big = '') => `<span class="tile ${big}" style="--c:${d.color}">${abilityPic(d)}</span>`;
 
 /** "80 / 160 / 240" with the current level highlighted. */
 function levels(v, level) {
@@ -41,7 +42,7 @@ function abilityTip(id, level) {
       <dl><dt>${tr`Cooldown`}</dt><dd><b>${TP_COOLDOWN}</b>${tr`s`}</dd><dt>${tr`Mana`}</dt><dd><b>50</b></dd></dl>`;
   }
   if (id === 'attributes') {
-    return `<header>${badge('upgrade', '#d8b36a')}<div><h4>${tr`Attributes`}</h4><small>${tr`Level ${level} of 10`}</small></div></header><p>${tr`Each point adds <b>+${ATTRIBUTE_BONUS}</b> strength, agility and intelligence. Put a point here when your abilities cannot be improved.`}</p>`;
+    return `<header>${badge({ icon: 'upgrade', color: '#d8b36a' })}<div><h4>${tr`Attributes`}</h4><small>${tr`Level ${level} of 10`}</small></div></header><p>${tr`Each point adds <b>+${ATTRIBUTE_BONUS}</b> strength, agility and intelligence. Put a point here when your abilities cannot be improved.`}</p>`;
   }
   const d = ABILITIES[id];
   const kind = [d.ult ? tr`Ultimate` : '', d.channel ? tr`Channelled` : '', TARGET[d.target], d.on ? ON[d.on] : ''].filter(Boolean).join(' · ');
@@ -50,7 +51,7 @@ function abilityTip(id, level) {
   const max = d.ult ? 3 : 4;
   const at = requiredHeroLevel(id, level + 1);
   const next = level < max ? `<footer>${level ? tr`Next level at hero level ${at}` : tr`Learn at hero level ${at}`}</footer>` : '';
-  return `<header>${badge(d.icon, d.color)}<div><h4>${esc(d.name)}</h4><small>${kind}</small></div><em>${level ? tr`Level ${level}` : tr`Not learned`}</em></header>
+  return `<header>${badge(d)}<div><h4>${esc(d.name)}</h4><small>${kind}</small></div><em>${level ? tr`Level ${level}` : tr`Not learned`}</em></header>
     <p>${describe(d, level)}</p>
     <dl>${dmg}${d.dmg && d.pierce ? `<dt>${tr`Spell immunity`}</dt><dd>${tr`Pierces`}</dd>` : ''}${row(tr`Range`, d.range)}${row(tr`Radius`, d.radius)}${d.charges ? `${row(tr`Charges`, d.charges)}${row(tr`New charge every`, d.restore, tr`s`)}` : row(tr`Cooldown`, d.cd, tr`s`)}${row(tr`Mana`, d.mana)}</dl>${next}`;
 }
@@ -79,13 +80,13 @@ function itemTip(id, extra) {
 
 function buffTip(id) {
   const d = buffInfo(id);
-  return `<header>${badge(d.icon, d.color)}<div><h4>${esc(tr(d.name))}</h4></div></header>${d.desc ? `<p>${describe(d, 0)}</p>` : ''}`;
+  return `<header>${badge(d)}<div><h4>${esc(tr(d.name))}</h4></div></header>${d.desc ? `<p>${describe(d, 0)}</p>` : ''}`;
 }
 
 function heroTip(id) {
   const h = HEROES[id];
   return `<header><div><h4>${h.name}</h4><small>${tr(h.title)} · ${h.roles.map((r) => tr(r)).join(', ')}</small></div></header><p>${esc(tr(h.blurb))}</p>
-    <ul class="props">${h.abilities.map((a) => `<li class="tab">${badge(ABILITIES[a].icon, ABILITIES[a].color, 'small')}<span><b>${esc(ABILITIES[a].name)}</b></span></li>`).join('')}</ul>`;
+    <ul class="props">${h.abilities.map((a) => `<li class="tab">${badge(ABILITIES[a], 'small')}<span><b>${esc(ABILITIES[a].name)}</b></span></li>`).join('')}</ul>`;
 }
 
 export function tipHtml(tip) {

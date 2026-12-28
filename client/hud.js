@@ -4,7 +4,9 @@ import { buffInfo, RUNES } from '/shared/buffs.js';
 import { ABILITIES, HEROES, abilityMaxLevel } from '/shared/heroes.js';
 import { ITEMS } from '/shared/items.js';
 import { clamp, fmtTime } from '/shared/util.js';
+import { abilityPic } from './abilitypic.js';
 import { commandBar } from './commands.js';
+import { DemoPanel } from './demo.js';
 import { $, cls, css, el, html, text } from './dom.js';
 import { iconSvg } from './draw.js';
 import { itemBox, itemPic, itemTile, parseItem, setOwnHero, TOWN_PORTAL } from './itempic.js';
@@ -29,6 +31,7 @@ export class Hud {
     this.commands = commandBar(g);
     this.shop = new Shop(g, $('#shop'));
     this.chat = new Chat(g);
+    this.demo = new DemoPanel(g);
     this.nextSlow = 0;
     this.buildCorner();
     this.buildPanel();
@@ -207,6 +210,7 @@ export class Hud {
     this.inspected = null;
     this.lastItems = [];
     this.minimap.fogVersion = -1;
+    this.demo.start();
     this.setPlayers();
     this.me = state.players[state.you];
     cls(this.root, 'spectator', state.you < 0);
@@ -220,7 +224,7 @@ export class Hud {
         const d = ABILITIES[h.abilities[n.ref.s]];
         n.def = d;
         n.id = d.id;
-        html(n.icon, iconSvg(d.icon));
+        html(n.icon, abilityPic(d));
         css(n.root, '--c', d.color);
         cls(n.root, 'passive', d.target === 'passive');
         const max = abilityMaxLevel(d.id);
@@ -511,7 +515,7 @@ export class Hud {
       this.buffKey = key;
       this.buffNodes = list.map((b) => {
         const d = buffInfo(b.id);
-        const n = el(`div.buff${b.debuff ? '.bad' : ''}`, { html: iconSvg(d.icon), vars: { '--c': d.color } });
+        const n = el(`div.buff${b.debuff ? '.bad' : ''}`, { html: abilityPic(d), vars: { '--c': d.color } });
         n.dataset.tip = `buff:${b.id.split(':')[0]}`;
         const t = el('span');
         n.append(t);
@@ -561,7 +565,7 @@ export class Hud {
       });
       const bs = buffs.map((b) => {
         const d = buffInfo(b.id);
-        const n = el(`div.buff${b.debuff ? '.bad' : ''}`, { html: iconSvg(d.icon), vars: { '--c': d.color } });
+        const n = el(`div.buff${b.debuff ? '.bad' : ''}`, { html: abilityPic(d), vars: { '--c': d.color } });
         n.dataset.tip = `buff:${b.id.split(':')[0]}`;
         return n;
       });

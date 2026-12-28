@@ -23,7 +23,7 @@ import (
 )
 
 // icon and name of the program in Windows, written to rsrc_windows_*.syso; icon.png is client/icon.svg
-//go:generate go run github.com/tc-hib/go-winres@v0.3.3 simply --arch amd64,arm64 --icon icon.png --product-name LANcients --file-description LANcients --original-filename LANcients.exe --file-version 0.4.0 --product-version 0.4.0
+//go:generate go run github.com/tc-hib/go-winres@v0.3.3 simply --arch amd64,arm64 --icon icon.png --product-name LANcients --file-description LANcients --original-filename LANcients.exe --file-version 0.4.1 --product-version 0.4.1
 
 const defaultPort = 8080 // as DEFAULT_PORT in shared/constants.js
 

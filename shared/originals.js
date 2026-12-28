@@ -131,26 +131,28 @@ export const ORIGINAL_ABILITIES = {
   // --- Tidehunter
   brine_jet: {
     name: 'Gush', icon: 'water-splash', color: '#4ab0c0', target: 'unit', on: 'enemy', castPoint: 0.3, dmg: 'magic',
-    cd: 12, mana: [90, 95, 100, 105], range: 700, speed: 2200,
+    cd: 12, mana: 100, range: 700, speed: 2500,
     v: { damage: [100, 160, 220, 280], slow: 40, armor: [3, 4, 5, 6], duration: 4 },
     desc: 'A gush of water hits an enemy: {damage} damage, {slow}% slower and {armor} less armor for {duration}s.',
   },
   barnacled_shell: {
-    name: 'Kraken Shell', icon: 'armoured-shell', color: '#7a9a8a', target: 'passive',
-    v: { block: [10, 19, 28, 37], after: [600, 550, 500, 450], reset: 7 },
-    desc: 'Takes {block} off the damage of every attack. After {after} damage without a break of {reset}s the shell shakes off everything harmful, even stuns.',
+    name: 'Kraken Shell', icon: 'armoured-shell', color: '#7a9a8a', target: 'none', castPoint: 0,
+    passive: true, // protects without being cast, too
+    cd: 30, mana: 45,
+    v: { block: [15, 35, 55, 75], after: [600, 550, 500, 450], reset: 7, duration: 4, slow: 40 },
+    desc: 'Takes {block} off the damage of every attack, half as much if a creep attacks. After {after} damage without a break of {reset}s the shell shakes off everything harmful, even stuns. Cast it to take off twice as much for {duration}s, but walk {slow}% slower.',
   },
   claw_sweep: {
-    name: 'Anchor Smash', icon: 'anchor', color: '#e07a5a', target: 'none', castPoint: 0.35, dmg: 'physical',
-    cd: [7, 6, 5, 4], mana: [40, 45, 50, 55], radius: 385,
-    v: { damage: [35, 70, 105, 140], weak: [16, 20, 24, 28], duration: 5 },
+    name: 'Anchor Smash', icon: 'anchor', color: '#e07a5a', target: 'none', castPoint: 0.4, dmg: 'physical',
+    cd: [7, 6, 5, 4], mana: [40, 45, 50, 55], radius: 375,
+    v: { damage: [50, 100, 150, 200], weak: [25, 30, 35, 40], duration: 6 },
     desc: 'Swings in a full circle: attack damage +{damage} to everyone in reach. Their attacks are {weak}% weaker for {duration}s.',
   },
   undertow: {
     name: 'Ravage', icon: 'big-wave', color: '#2f8fc8', target: 'none', ult: true, castPoint: 0.3, dmg: 'magic',
-    cd: [150, 140, 130], mana: [150, 225, 325], radius: 875,
-    v: { damage: [200, 300, 400], stun: [1.7, 2, 2.3] },
-    desc: 'The sea crashes in from all sides. Enemies around Tidehunter take {damage} damage, are dragged close and stunned for {stun}s.',
+    cd: [150, 145, 140], mana: [125, 225, 325], radius: 1250, speed: 725,
+    v: { damage: [275, 365, 455], stun: [2, 2.2, 2.4] },
+    desc: 'Tidehunter slams the ground and tentacles burst out of it, further and further away. Every enemy they reach takes {damage} damage, is thrown into the air and stunned for {stun}s.',
   },
 
   // --- Riki
