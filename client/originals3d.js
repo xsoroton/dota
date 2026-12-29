@@ -373,12 +373,12 @@ const BODY = {
     const b = [a[0] + rnd(-34, 34), a[1] + rnd(-30, 26), a[2] + rnd(-34, 34)];
     e.show3(0.1, (q, k) => lightning(q, a, b, BLUE, 1.6, 1 - k, now + a[0]));
   },
-  /** Mist where his feet should be, a cold light around the crown. */
-  tallow(e, s, u, fig, { often, y }) {
-    if (often(11)) { const a = random() * TAU; e.bit(u.px + cos(a) * rnd(4, 18), y + rnd(6, 20), u.py + sin(a) * rnd(4, 18), { kind: P.smoke, c: [0.22, 0.36, 0.8], a: 0.28, r: rnd(9, 16), vx: cos(a) * 14, vz: sin(a) * 14, vy: rnd(-4, 12), life: 1.1, grow: 16, drag: 0.6, add: 0.35 }); }
-    if (!often(6)) return;
-    const p = fig.joint('crown', [0, 0, 0]) ?? fig.joint('head', [0, 0, 0]);
-    cold(e, p[0] + rnd(-7, 7), p[1] + rnd(0, 8), p[2] + rnd(-7, 7), 7, { vy: rnd(24, 60) });
+  /** The soul fire that burns in his ribs: sparks rise from it, and a little from the eyes. */
+  tallow(e, s, u, fig, { often }) {
+    if (often(9)) { const p = fig.joint('chest', [0, 0, 0]); cold(e, p[0] + rnd(-6, 6), p[1] + rnd(4, 16), p[2] + rnd(-6, 6), rnd(6, 9), { vy: rnd(30, 70) }); }
+    if (!often(3)) return;
+    const h = fig.joint('head', [0, 0, 0]);
+    cold(e, h[0] + rnd(-5, 5), h[1] + rnd(10, 16), h[2] + rnd(2, 9), 4, { vy: rnd(14, 34) });
   },
   hopscotch(e, s, u, fig, { top, y, now, often }) {
     if (often(4)) { const [px, pz] = spot(26); e.bit(u.px + px, y + rnd(8, 26), u.py + pz, { kind: P.star, c: [1.9, 1.6, 0.8], r: rnd(4, 7), vy: rnd(-24, -6), life: 0.9, drag: 0.3 }); }

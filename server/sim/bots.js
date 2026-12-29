@@ -41,12 +41,10 @@ const JUNK = ['tango', 'clarity', 'mango', 'salve', 'branch', 'gauntlets', 'slip
 
 const D = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
-/** The middle of an area; if it is a line that ends at x2, y2, the point of it that is closest to p. */
-function heart(z, p) {
-  if (!z.x2) return z;
-  const [, t] = segDist(p.x, p.y, z.x, z.y, z.x2, z.y2);
-  return { x: z.x + (z.x2 - z.x) * t, y: z.y + (z.y2 - z.y) * t };
-}
+/** How far a point is from the middle of an area; from its line, if the area ends at x2, y2. */
+const offCentre = (z, x, y) => (z.x2 ? segDist(x, y, z.x, z.y, z.x2, z.y2)[0] : Math.hypot(x - z.x, y - z.y));
+/** Zones have a radius, areas that are about to be hit an r. */
+const reach = (z) => z.radius ?? z.r;
 
 /** Rough fighting strength: sqrt(durability x damage output). */
 function power(w, u) {
@@ -701,36 +699,140 @@ export class BotBrain {
     if (h.channel?.ab.id === 'blizzard' && !this.foesNear(h.x, h.y, 800).length) giveOrder(this.w, h, { type: 'stop' });
   }
 
+  /** Areas of the enemy that hurt whoever stays. A fight is worth some of it, a wall of fire is not. */
+  harmful() {
+    const { w, h } = this;
+    return w.zones.filter((z) => z.hostile && z.team !== h.team && z.type !== 'blizzard' && (this.mode !== 'fight' || z.type === 'macropyre'));
+  }
+
   /** Step out of areas that hurt. */
   dodge() {
     const { w, h } = this;
-    if (!this.diff.dodge || w.time < (this.dodgeUntil ?? LONG_AGO)) return false;
-    let bad = null;
-    const near = (z, r, more) => {
-      const { x, y } = heart(z, h);
-      if (z.team !== h.team && this.distTo({ x, y }) < r + more) bad = { x, y, r };
-    };
-    for (const z of w.hazards) near(z, z.r, 30);
-    if (bad && w.rng() > this.diff.dodge) bad = null;
-    // nobody stays in a wall of fire, not even in a fight
-    if (!bad) for (const z of w.zones) if (z.hostile && z.type !== 'blizzard' && (this.mode !== 'fight' || z.type === 'macropyre')) near(z, z.radius, 0);
-    if (!bad) return false;
-    this.dodgeUntil = w.time + 0.5;
-    const a = this.distTo(bad) < 5 ? w.rng() * 6.28 : Math.atan2(h.y - bad.y, h.x - bad.x);
-    giveOrder(w, h, { type: 'move', x: bad.x + Math.cos(a) * (bad.r + 90), y: bad.y + Math.sin(a) * (bad.r + 90) });
+    if (!this.diff.dodge) return false;
+    // what was begun is finished: another order halfway would only turn the hero round on the spot
+    const e = this.escape;
+    if (e) {
+      if (w.time < e.until && D(h, e) > 40 && e.areas.some((z) => offCentre(z, h.x, h.y) < reach(z))) {
+        this.walk(e.x, e.y);
+        return true;
+      }
+      this.escape = null;
+    }
+    const inside = (z, more) => z.team !== h.team && offCentre(z, h.x, h.y) < reach(z) + more;
+    let bad = w.hazards.filter((z) => inside(z, 30));
+    if (bad.length && w.rng() > this.diff.dodge) bad = [];
+    const zones = this.harmful();
+    if (!bad.length) bad = zones.filter((z) => inside(z, 0));
+    if (!bad.length) return false;
+    const areas = [...new Set([...bad, ...zones])];
+    // out of a single circle or line straight away from its middle; with more of them around, look for a way out of all
+    const straight = this.straightOut(bad[0]);
+    const easy = areas.length === 1 && w.nav.lineClear(h.x, h.y, straight.x, straight.y) && !this.leaving();
+    const to = easy ? straight : this.wayOut(areas) ?? straight;
+    this.escape = { ...to, areas: bad, until: w.time + Math.min(3, D(h, to) / Math.max(100, h.ms) + 0.4) };
+    this.walk(to.x, to.y);
     return true;
+  }
+
+  leaving() { return this.mode === 'retreat' || this.mode === 'recover' || this.mode === 'backoff'; }
+
+  /** The nearest spot that is outside all of these areas, rather on the way home. */
+  wayOut(areas) {
+    const { w, h } = this;
+    const f = FOUNTAINS[h.team];
+    const home = Math.atan2(f.y - h.y, f.x - h.x);
+    // who is leaving anyway takes a longer way, so that it does not lead back through
+    const pull = this.leaving() ? 300 : 80;
+    let best = null;
+    let least = Infinity;
+    for (let i = 0; i < 16; i++) {
+      const a = home + (i * Math.PI) / 8;
+      for (let t = 60; t <= 1400; t += 60) {
+        const x = h.x + Math.cos(a) * t;
+        const y = h.y + Math.sin(a) * t;
+        if (areas.some((z) => offCentre(z, x, y) < reach(z) + 70)) continue;
+        const cost = t - pull * Math.cos(a - home);
+        if (cost < least && w.nav.lineClear(h.x, h.y, x, y)) {
+          least = cost;
+          best = { x, y };
+        }
+        break;
+      }
+    }
+    return best;
+  }
+
+  /** Away from the middle of an area, for where no straight way is open. */
+  straightOut(z) {
+    const { w, h } = this;
+    let cx = z.x;
+    let cy = z.y;
+    if (z.x2) {
+      const [, t] = segDist(h.x, h.y, z.x, z.y, z.x2, z.y2);
+      cx += (z.x2 - z.x) * t;
+      cy += (z.y2 - z.y) * t;
+    }
+    const a = Math.hypot(h.x - cx, h.y - cy) < 5 ? w.rng() * 6.28 : Math.atan2(h.y - cy, h.x - cx);
+    return { x: cx + Math.cos(a) * (reach(z) + 90), y: cy + Math.sin(a) * (reach(z) + 90) };
+  }
+
+  /**
+   * Where to head for to get to (x, y) without walking into an area that hurts: round its side,
+   * or null if the goal lies inside and it is better to wait.
+   */
+  around(x, y) {
+    const { w, h } = this;
+    for (const z of this.harmful()) {
+      const off = z.x2 ? 0 : Math.hypot(h.x - z.x, h.y - z.y);
+      if (off < (z.radius ?? 0)) continue; // a line, or inside already: that is for dodge()
+      const [near, t] = segDist(z.x, z.y, h.x, h.y, x, y);
+      if (near >= z.radius + 40 || t === 0) continue;
+      if (Math.hypot(x - z.x, y - z.y) < z.radius + 40) return null;
+      // along the tangent of a wider circle, or a short way round it from close by
+      const wide = z.radius + 110;
+      const from = Math.atan2(h.y - z.y, h.x - z.x);
+      const turn = Math.max(0.4, Math.acos(Math.min(1, wide / off)));
+      const past = (s) => w.nav.nearestFree(z.x + Math.cos(from + s * turn) * wide, z.y + Math.sin(from + s * turn) * wide);
+      const open = (p) => w.nav.lineClear(h.x, h.y, p[0], p[1]);
+      // one change of mind is allowed where the terrain closes one side; after that the bot waits, it does not sway
+      if (this.passing?.z !== z) this.passing = { z, side: (h.x - z.x) * (y - z.y) - (h.y - z.y) * (x - z.x) < 0 ? -1 : 1 };
+      if (!open(past(this.passing.side))) {
+        if (this.passing.turned || !open(past(-this.passing.side))) return null;
+        this.passing.side *= -1;
+        this.passing.turned = true;
+      }
+      return past(this.passing.side);
+    }
+    return [x, y];
   }
 
   // --- acting ---------------------------------------------------------------------------------------------------
 
   go(x, y) {
+    const way = this.around(x, y);
+    if (way) this.walk(way[0], way[1]);
+    else this.stay();
+  }
+
+  walk(x, y) {
     const o = this.h.order;
     if (o?.type === 'move' && Math.hypot(o.x - x, o.y - y) < 70) return;
     if (Math.hypot(this.h.x - x, this.h.y - y) < 30) return;
     giveOrder(this.w, this.h, { type: 'move', x, y });
   }
 
+  /** Stand still, but keep hitting what is in range. */
+  stay() {
+    if (this.h.order?.type !== 'hold') giveOrder(this.w, this.h, { type: 'hold' });
+  }
+
   hit(t) {
+    // from within range no step is needed, whatever lies between
+    if (D(this.h, t) > this.h.range + this.h.radius + t.radius) {
+      const way = this.around(t.x, t.y);
+      if (!way) return this.stay();
+      if (way[0] !== t.x || way[1] !== t.y) return this.walk(way[0], way[1]);
+    }
     const o = this.h.order;
     if (o?.type === 'attack' && o.t === t) return;
     giveOrder(this.w, this.h, { type: 'attack', t });

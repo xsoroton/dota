@@ -4,7 +4,7 @@ import { buffInfo, RUNES } from '/shared/buffs.js';
 import { ABILITIES, HEROES, abilityMaxLevel } from '/shared/heroes.js';
 import { ITEMS } from '/shared/items.js';
 import { clamp, fmtTime } from '/shared/util.js';
-import { abilityPic } from './abilitypic.js';
+import { abilityPic, effectPic } from './abilitypic.js';
 import { commandBar } from './commands.js';
 import { DemoPanel } from './demo.js';
 import { $, cls, css, el, html, text } from './dom.js';
@@ -515,7 +515,7 @@ export class Hud {
       this.buffKey = key;
       this.buffNodes = list.map((b) => {
         const d = buffInfo(b.id);
-        const n = el(`div.buff${b.debuff ? '.bad' : ''}`, { html: abilityPic(d), vars: { '--c': d.color } });
+        const n = el(`div.buff${b.debuff ? '.bad' : ''}`, { html: effectPic(d), vars: { '--c': d.color } });
         n.dataset.tip = `buff:${b.id.split(':')[0]}`;
         const t = el('span');
         n.append(t);
@@ -565,7 +565,7 @@ export class Hud {
       });
       const bs = buffs.map((b) => {
         const d = buffInfo(b.id);
-        const n = el(`div.buff${b.debuff ? '.bad' : ''}`, { html: abilityPic(d), vars: { '--c': d.color } });
+        const n = el(`div.buff${b.debuff ? '.bad' : ''}`, { html: effectPic(d), vars: { '--c': d.color } });
         n.dataset.tip = `buff:${b.id.split(':')[0]}`;
         return n;
       });

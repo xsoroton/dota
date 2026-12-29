@@ -157,7 +157,7 @@ test('weapons stop at the ground, steps are as long as the legs, and a dying her
       for (let blow = 0; blow < (fig.stance.blows?.length ?? 2); blow++) for (const phase of ['wind', 'swing']) deep(`blow ${blow}, ${phase} ${k.toFixed(1)}`, { atk: [phase, k], blow });
       for (const a of HEROES[id].abilities) if (GESTURE[a]) deep(a, { cast: { id: a, k: 1, after: k * 0.5 } });
     }
-    const walks = ['humanoid', 'drake'].includes(info.rig ?? 'humanoid') && !info.ride && !info.ghost;
+    const walks = ['humanoid', 'drake'].includes(info.rig ?? 'humanoid') && !info.ghost;
     assert.ok(walks ? stepOf(model) > 8 && stepOf(model) < 45 : stepOf(model) === 0, `${id}: a step of ${stepOf(model).toFixed(1)}`);
     if (!info.grip) continue;
     // both hands on the weapon in the middle of a blow, then he falls

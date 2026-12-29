@@ -3,7 +3,7 @@ import { buffInfo } from '/shared/buffs.js';
 import { TP_CHANNEL, TP_COOLDOWN } from '/shared/constants.js';
 import { ABILITIES, ATTRIBUTE_BONUS, HEROES, requiredHeroLevel } from '/shared/heroes.js';
 import { BUILDS_INTO, ITEMS, PROP_LABELS } from '/shared/items.js';
-import { abilityPic } from './abilitypic.js';
+import { abilityPic, effectPic } from './abilitypic.js';
 import { iconSvg } from './draw.js';
 import { itemTile, TOWN_PORTAL } from './itempic.js';
 import { esc } from './dom.js';
@@ -80,7 +80,7 @@ function itemTip(id, extra) {
 
 function buffTip(id) {
   const d = buffInfo(id);
-  return `<header>${badge(d)}<div><h4>${esc(tr(d.name))}</h4></div></header>${d.desc ? `<p>${describe(d, 0)}</p>` : ''}`;
+  return `<header><span class="tile" style="--c:${d.color}">${effectPic(d)}</span><div><h4>${esc(tr(d.name))}</h4></div></header>${d.desc ? `<p>${describe(d, 0)}</p>` : ''}`;
 }
 
 function heroTip(id) {

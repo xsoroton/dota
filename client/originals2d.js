@@ -59,20 +59,41 @@ const bomb = (c, x, y, r, t) => {
   glow(c, x + r * 1.9, y - r * 0.35, r * (1.3 + 0.25 * sin(t * 31)), '#ffb040', 1);
 };
 
-/** A turnip lantern from above: its leaves in the middle, the light of its grin in front. */
-const turnip = (c, x, y, r, t) => {
+/** The Witch Doctor's lamp from above: a gourd with its stalk behind and the light of its grin in front. */
+const gourd = (c, x, y, r, t) => {
   glow(c, x + r * 0.9, y, r * 2.4, '#a4ff4a', 0.75 + 0.12 * sin(t * 9 + x));
   circle(c, x, y, r);
-  fillStroke(c, '#f2e6cf');
-  circle(c, x - r * 0.08, y, r * 0.78);
-  c.fillStyle = '#a83f8a';
-  c.fill();
+  fillStroke(c, '#d08a30');
+  circle(c, x - r * 0.5, y, r * 0.42);
+  fillStroke(c, '#8a5520', undefined, 1);
   for (const m of [1, -1]) {
-    poly(c, [x + r * 0.6, y + m * r * 0.14, x + r * 0.97, y + m * r * 0.3, x + r * 0.76, y + m * r * 0.6]);
+    poly(c, [x + r * 0.55, y + m * r * 0.16, x + r * 0.95, y + m * r * 0.34, x + r * 0.7, y + m * r * 0.62]);
     c.fillStyle = '#d8ff8a';
     c.fill();
   }
-  for (let i = 0; i < 5; i++) { const q = i * 1.257 + 0.4; ellipse(c, x + (cos(q) * 0.34 - 0.1) * r, y + sin(q) * r * 0.34, r * 0.36, r * 0.13, q); fillStroke(c, '#5a9a2c', 'rgba(20,50,10,0.8)', 1); }
+};
+/** His mask from above, at (x, y) and r to each side, looking towards +x, the crest of feathers behind it. The Death Ward wears it too. */
+const mask = (c, x, y, r, t) => {
+  ['#e0247c', '#1fb8a4', '#eaa62a', '#e0247c', '#eaa62a', '#1fb8a4', '#e0247c'].forEach((col, i) => {
+    const q = PI + (i - 3) * 0.38;
+    ellipse(c, x + cos(q) * r * 1.3, y + sin(q) * r * 1.3, r * 0.8, r * 0.24, q);
+    fillStroke(c, col, undefined, 1.2);
+  });
+  poly(c, [x - r * 0.85, y - r * 0.7, x + r * 0.35, y - r * 1.02, x + r * 1.3, y, x + r * 0.35, y + r * 1.02, x - r * 0.85, y + r * 0.7]);
+  fillStroke(c, '#a8652f');
+  line(c, x - r * 0.75, y, x + r * 0.5, y, r * 0.22, '#cf3a2c');
+  for (const m of [1, -1]) {
+    line(c, x - r * 0.7, y + m * r * 0.42, x - r * 0.05, y + m * r * 0.5, r * 0.16, '#f4ead2');
+    ellipse(c, x + r * 0.4, y + m * r * 0.42, r * 0.22, r * 0.34, m * 0.5);
+    fillStroke(c, '#1c1018', undefined, 1);
+    glow(c, x + r * 0.42, y + m * r * 0.42, r * 0.5, '#a4ff4a', 0.85 + 0.12 * sin(t * 7 + m));
+    c.beginPath();
+    c.moveTo(x + r * 0.95, y + m * r * 0.36);
+    c.quadraticCurveTo(x + r * 1.6, y + m * r * 0.55, x + r * 1.45, y + m * r * 1.08);
+    c.strokeStyle = '#fbf1d6';
+    c.lineWidth = r * 0.2;
+    c.stroke();
+  }
 };
 const cask = (c, r) => {
   box(c, -r * 1.15, -r * 0.85, r * 2.3, r * 1.7, r * 0.5, '#a8713c');
@@ -98,7 +119,7 @@ export const ORIGINAL_WEAPONS = {
     c.strokeStyle = '#7a5636';
     c.lineWidth = 0.11 * S;
     c.stroke();
-    turnip(c, 1.42 * S, 0.36 * S, 0.27 * S, a.t);
+    gourd(c, 1.42 * S, 0.36 * S, 0.27 * S, a.t);
   },
   bomb(c, S, L, a) { if (a.swing === null || a.swing > 0.8) bomb(c, 0.32 * S, 0, 0.36 * S, a.t); },
   scythe(c, S) {
@@ -172,13 +193,15 @@ export const ORIGINAL_ARMS = {
       fillStroke(c, L.skin);
     }
   },
+  /** Her moon in the right hand, the reins in the left. It is not there while it flies. */
   crescents(c, S, L, a, o) {
-    for (const m of [1, -1]) {
-      const q = m === 1 ? (a.windup ?? 0) * -0.35 + (a.swing !== null ? (1 - a.swing) * 0.6 : 0) : 0;
-      const [x, y] = [(0.5 + q + o.up * 0.3) * S, 0.72 * m * S];
-      if (m === -1 || a.swing === null || a.swing > 0.6) moon(c, x + 0.1 * S, y, 0.52 * S, -0.35 * m, '#e4ecff', '#5a6694');
-      o.hand(x, y);
-    }
+    const q = (a.windup ?? 0) * -0.35 + (a.swing !== null ? (1 - a.swing) * 0.6 : 0);
+    const [x, y] = [(0.5 + q + o.up * 0.3) * S, 0.72 * S];
+    if (a.swing === null || a.swing > 0.6) moon(c, x + 0.12 * S, y + 0.06 * S, 0.68 * S, -0.35, '#e4ecff', '#5a6694');
+    o.hand(x, y);
+    const [lx, ly] = [(0.62 + o.up * 0.3) * S, -0.4 * S];
+    line(c, lx, ly, 1.3 * S, -0.18 * S, 0.06 * S, '#5a3a68');
+    o.hand(lx, ly);
   },
 };
 
@@ -274,18 +297,38 @@ export function originalWhole(c, S, L, a) {
   return true;
 }
 
-/** Behind and below the body: tails, mist, the moon somebody stands on, a barrel. */
+/** Behind and below the body: tails, mist, the cat somebody rides, a barrel. */
 export function originalBack(c, S, L, a) {
   const slow = a.walk === null;
-  if (L.moon) {
-    glow(c, 0, 0, 1.7 * S, L.moon, 0.35);
+  if (L.cat) { // white with rings of night, its head in front of her and its tail curled behind
+    const step = a.walk === null ? 0 : sin(a.walk);
     c.beginPath();
-    c.moveTo(-1.55 * S, 0);
-    c.quadraticCurveTo(0, -0.95 * S, 1.55 * S, 0);
-    c.quadraticCurveTo(0, 0.95 * S, -1.55 * S, 0);
-    c.closePath();
-    fillStroke(c, L.moon, '#6a5a2a');
-    for (const [x, y, r] of [[-0.8, 0.12, 0.09], [0.75, -0.1, 0.11], [0.95, 0.1, 0.06], [-1.05, -0.06, 0.06]]) { circle(c, x * S, y * S, r * S); c.fillStyle = shade(L.moon, -0.18); c.fill(); }
+    c.moveTo(-1.1 * S, 0);
+    c.quadraticCurveTo(-1.95 * S, (0.05 + 0.2 * sin(a.t * 2)) * S, -1.75 * S, -0.7 * S);
+    c.strokeStyle = 'rgba(30,24,52,0.9)';
+    c.lineWidth = 0.32 * S;
+    c.stroke();
+    c.strokeStyle = L.cat;
+    c.lineWidth = 0.24 * S;
+    c.stroke();
+    for (const m of [1, -1]) for (const [x, k] of [[0.72, 1], [-0.85, -1]]) {
+      ellipse(c, (x + step * k * m * 0.32) * S, 0.62 * m * S, 0.28 * S, 0.18 * S);
+      fillStroke(c, L.cat);
+    }
+    ellipse(c, -0.12 * S, 0, 1.2 * S, 0.62 * S);
+    fillStroke(c, L.cat);
+    for (const [x, y] of [[-0.95, 0.18], [-0.7, -0.36], [-0.3, 0.46], [0.55, -0.42], [0.66, 0.36]]) { circle(c, x * S, y * S, 0.1 * S); c.lineWidth = 0.06 * S; c.strokeStyle = '#8d92c2'; c.stroke(); }
+    box(c, -0.55 * S, -0.6 * S, 0.75 * S, 1.2 * S, 0.18 * S, '#382566');
+    circle(c, 1.22 * S, 0, 0.46 * S);
+    fillStroke(c, L.cat);
+    for (const m of [1, -1]) {
+      poly(c, [1.04 * S, 0.3 * m * S, 0.82 * S, 0.66 * m * S, 1.34 * S, 0.44 * m * S]);
+      fillStroke(c, L.cat);
+      glow(c, 1.46 * S, 0.19 * m * S, 0.2 * S, '#8fe8ff', 0.95);
+    }
+    ellipse(c, 1.62 * S, 0, 0.09 * S, 0.11 * S);
+    c.fillStyle = '#8a5a7a';
+    c.fill();
   }
   if (L.mist) for (let i = 0; i < 6; i++) {
     const q = (a.t * 0.5 + i / 6) % 1;
@@ -406,8 +449,15 @@ export function originalTop(c, S, L, a) {
     c.lineWidth = 0.2 * S;
     c.stroke();
   }
-  if (L.crown) { // floats above nothing
-    glow(c, 0.12 * S, 0, 0.8 * S, '#9fc4ff', 0.7);
+  if (L.skull) { // a king who is all bone: his braided beard to the front, the glow of his eyes
+    poly(c, [0.3 * S, -0.26 * S, 0.62 * S, -0.16 * S, 0.92 * S, 0, 0.62 * S, 0.16 * S, 0.3 * S, 0.26 * S]);
+    fillStroke(c, L.beard);
+    circle(c, 0.16 * S, 0, 0.36 * S);
+    fillStroke(c, L.skull);
+    for (const m of [1, -1]) { circle(c, 0.4 * S, 0.14 * m * S, 0.09 * S); c.fillStyle = '#14101c'; c.fill(); glow(c, 0.42 * S, 0.14 * m * S, 0.2 * S, L.eyes, 0.95); }
+  }
+  if (L.crown) {
+    glow(c, 0.12 * S, 0, 0.8 * S, '#9fc4ff', 0.45);
     for (let i = 0; i < 8; i++) {
       const q = i * (TAU / 8) + 0.39;
       poly(c, [(0.08 + cos(q - 0.24) * 0.32) * S, sin(q - 0.24) * 0.32 * S, (0.08 + cos(q) * 0.55) * S, sin(q) * 0.55 * S, (0.08 + cos(q + 0.24) * 0.32) * S, sin(q + 0.24) * 0.32 * S]);
@@ -455,38 +505,18 @@ export function originalTop(c, S, L, a) {
     DIPPER.forEach(([x, y], i) => { glow(c, x * S, y * S, 0.24 * S, L.stellar, 0.8 + 0.2 * sin(a.t * 3 + i)); circle(c, x * S, y * S, 0.05 * S); c.fillStyle = '#fffbe6'; c.fill(); });
   }
   if (L.tiara) moon(c, 0.2 * S, 0, 0.26 * S, 0, L.tiara, '#8a7430');
-  if (L.toadstool) { // a frog who looks out from under his hat
-    ellipse(c, 0.44 * S, 0, 0.32 * S, 0.44 * S);
-    fillStroke(c, L.skin);
-    c.beginPath();
-    c.arc(0.36 * S, 0, 0.34 * S, -0.95, 0.95);
-    c.strokeStyle = 'rgba(40,20,30,0.8)';
-    c.lineWidth = 0.05 * S;
-    c.stroke();
+  if (L.mask) { // long ears, and in front of everything else the mask
     for (const m of [1, -1]) {
-      circle(c, 0.5 * S, 0.28 * m * S, 0.17 * S);
-      fillStroke(c, shade(L.skin, 0.12));
-      circle(c, 0.55 * S, 0.28 * m * S, 0.11 * S);
-      fillStroke(c, L.eyes, undefined, 1);
-      ellipse(c, 0.59 * S, 0.28 * m * S, 0.03 * S, 0.075 * S);
-      c.fillStyle = '#120e12';
-      c.fill();
+      poly(c, [0.14 * S, 0.3 * m * S, -0.16 * S, 0.92 * m * S, -0.14 * S, 0.3 * m * S]);
+      fillStroke(c, L.skin);
     }
-    circle(c, -0.2 * S, 0, 0.76 * S);
-    fillStroke(c, shade(L.toadstool, -0.3), undefined, 2);
-    circle(c, -0.18 * S, 0, 0.68 * S);
-    c.fillStyle = L.toadstool;
-    c.fill();
-    for (const [x, y, r] of [[-0.2, 0.02, 0.15], [0.17, -0.27, 0.11], [0.2, 0.2, 0.12], [-0.24, -0.4, 0.13], [-0.5, 0.26, 0.13], [-0.62, -0.16, 0.1], [-0.12, 0.46, 0.11]]) { ellipse(c, x * S, y * S, r * S, r * 0.88 * S, x * 5); c.fillStyle = L.spots; c.fill(); }
-    ellipse(c, -0.02 * S, -0.16 * S, 0.34 * S, 0.2 * S, -0.5);
-    c.fillStyle = 'rgba(255,255,255,0.14)';
-    c.fill();
+    mask(c, 0.22 * S, 0, 0.34 * S, a.t);
   }
 }
 
-/** The Death Ward: a big turnip lantern on a stake, with arms of twigs. color: of its team. */
+/** The Death Ward: the Witch Doctor's mask on a totem, with arms of twigs. color: of its team. */
 export function drawDeathWard(c, a, color) {
-  for (const [x, y, r] of [[-14, 20, 7], [-20, -12, 6], [12, -24, 5]]) { circle(c, x, y, r); fillStroke(c, '#d61f74'); circle(c, x - 1, y - 1, r * 0.3); c.fillStyle = '#fff0dc'; c.fill(); }
+  for (let i = 0; i < 14; i++) { const q = i * (TAU / 14); line(c, cos(q) * 8, sin(q) * 8, cos(q) * 23, sin(q) * 23, 3, '#e2bd62'); }
   const w = 0.1 * sin(a.t * 2.4);
   for (const m of [1, -1]) {
     poly(c, [-3, 14 * m, 5, 14 * m, 1, 34 * m, -8, 31 * m]);
@@ -494,7 +524,7 @@ export function drawDeathWard(c, a, color) {
     line(c, 0, 8 * m, 6, 36 * m, 7, '#5f4530');
     for (const q of [-0.7, 0, 0.7]) line(c, 6, 36 * m, 6 + cos(q + w) * 15, 36 * m + sin(q + 0.5 * m) * 14, 3.4, '#5f4530');
   }
-  turnip(c, 0, 0, 23 * (1 + (a.swing !== null ? 0.2 * (1 - a.swing) : 0)), a.t);
+  mask(c, 0, 0, 17 * (1 + (a.swing !== null ? 0.2 * (1 - a.swing) : 0)), a.t);
 }
 
 /** The buried mine. level 2: somebody has stepped on it. */

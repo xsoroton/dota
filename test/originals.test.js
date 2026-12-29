@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { F, K } from '../shared/constants.js';
 import { ABILITIES, HEROES, HERO_IDS } from '../shared/heroes.js';
-import { BotBrain } from '../server/sim/bots.js';
+import { addBot, BotBrain } from '../server/sim/bots.js';
 import { addBuff } from '../server/sim/buffs.js';
 import { dealDamage } from '../server/sim/combat.js';
 import { spawnBoss } from '../server/sim/creeps.js';
@@ -68,6 +68,25 @@ test('Shrapnel falls at once, near and far, and has three charges that come back
   assert.equal(ab.charges, 1);
   run(w, ab.def.restore * 3);
   assert.equal(ab.charges, 3, 'never more than three');
+});
+
+test('a bot that runs home does not get stuck in Shrapnel that lies across its way', () => {
+  for (const off of [0.3, 0.6, 0.9]) {
+    const w = arena(['boltz'], ['ignia']);
+    const [u, e] = w.heroes;
+    [u.x, u.y] = [3000, 7000];
+    [e.x, e.y] = [u.x + 500, u.y - 500];
+    w.vision.update(w);
+    addBot(w, e.player, 'hard');
+    e.hp = e.maxHp * 0.2;
+    const r = u.abilities[0].val('radius') * off * Math.SQRT1_2;
+    cast(w, u, 0, { x: e.x + r, y: e.y - r });
+    let inside = 0;
+    run(w, 10, () => {
+      if (w.zones.some((z) => z.type === 'grapeshot' && Math.hypot(e.x - z.x, e.y - z.y) < z.radius)) inside += 1 / 30;
+    });
+    assert.ok(inside < 4, `cloud ${off} of its radius ahead: ${inside.toFixed(1)} s of 10 inside`);
+  }
 });
 
 test('Proximity Mines hide, wait for a foe, and Remote Mines set them off', () => {

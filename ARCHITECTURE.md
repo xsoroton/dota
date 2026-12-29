@@ -397,6 +397,8 @@ flowchart TB
 The difficulty changes how often a bot thinks, how well it aims and how brave it is (`DIFFICULTY` in `bots.js`). Only `brutal` also earns more. When
 to use each ability and item is in `botskills.js`. What stays on until it is switched off again is looked after all the time, not only in a fight
 (`switches()`). Spells that hit a moment later announce the place with `world.hazard()`, a circle or a line, and bots try to get out of it.
+Harmful areas that stay, such as Shrapnel: a bot that is caught in one walks out and keeps to that walk whatever else it was doing (`dodge()`), and on
+the way somewhere else it goes round them (`go()`).
 
 A bot takes over when a player drops out, and hands the hero back when the player returns.
 
@@ -559,7 +561,7 @@ A new hero needs all of this. The tests say what is still missing.
 | What the abilities do | `server/sim/originals.js` |
 | When bots use them, and which lane they take | `server/sim/botskills.js`, `server/sim/bots.js` |
 | Body | `tools/sculpt/heroes/<id>.js`, listed in `tools/sculpt/index.js`, then `node tools/build-models.js <id>` |
-| How the hero stands, strikes and casts | `client/gl/stances.js`. The body names its stance, `GESTURE` has the abilities. Who is not built like a human needs a rig in `client/gl/figure.js`, such as `serpent` or `drake`. What one does while standing around can be a `fidget` of the stance (`FIDGETS` in `figure.js`) |
+| How the hero stands, strikes and casts | `client/gl/stances.js`. The body names its stance, `GESTURE` has the abilities. Who is not built like a human needs a rig in `client/gl/figure.js`, such as `serpent` or `drake`. A rider stays a human: the body sets `mount`, the bones of the animal under her begin with `m`, and `prowl()` moves them (Luna). A model has at most `MAX_BONES` bones (`client/gl/rig.js`). What one does while standing around can be a `fidget` of the stance (`FIDGETS` in `figure.js`) |
 | Spells and missiles in 3D | `client/originals3d.js` |
 | Figure, weapon, spells and missiles on the flat map | `look` in the data, `client/originals2d.js` |
 | Colour of the magic, sounds of weapon and missile | `client/magic.js` (`HERO_COLOR`), `client/audio.js` (`HERO`, `IMPACT`) |
