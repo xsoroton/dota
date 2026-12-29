@@ -90,7 +90,7 @@ export class Effects {
       case 'c': {
         const u = this.unit(ev[1]);
         if (!u) break;
-        u.casting = { t: st.rt, dur: Math.max(120, ev[3]), ab: ev[2], point: ev[3] };
+        u.casting = { t: st.rt, dur: Math.max(120, ev[3]), ab: ev[2], point: ev[3], target: ev[4] };
         if (ev[2] === 'assassinate') this.crosshair(ev[4], ev[3] / 1000);
         break;
       }

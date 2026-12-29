@@ -390,7 +390,7 @@ export const HEROES = {
     start: ['tango', 'slippers', 'circlet', 'branch'],
     build: ['boots', 'wraith_band', 'power_treads', 'storm_edge', 'swift_blade', 'executioner', 'thunderlord', 'windrider'],
     blurb: 'Rains shrapnel on whole lanes, outranges everyone and picks off fleeing enemies from a screen away.',
-    look: { body: '#5d6b38', trim: '#7a4c2a', skin: '#dba27c', hair: '#a34d1e', weapon: 'rifle', size: 0.86, hat: '#7a4c2a', beard: '#b4551f', cape: '#8f7444' },
+    look: { body: '#eef0ea', trim: '#d99a72', skin: '#d99a72', hair: '#5a3a22', weapon: 'rifle', size: 0.94, stripes: '#2f7fd0', beret: '#3d9be0' },
   }),
   vesper: H({
     name: 'Phantom Assassin', title: 'Mortred', roles: ['Carry', 'Escape'], attr: 'agi', melee: true, complexity: 1,

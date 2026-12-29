@@ -24,8 +24,8 @@ export const LINES = {
     kill: ['It is done.', 'You blinked.', 'Clean.', 'The blade sleeps.'], ult: ['Every wind at once!', 'You will not see it!'], death: ['A leaf... falls...', 'The road... ends...'], respawn: ['The road goes on.', 'Another breath.'],
   },
   boltz: {
-    start: ['Bets are open!', 'Everybody duck!'], order: ['On my way, boss!', 'Short legs, long gun.', 'Got a better spot?', 'Keep your boots on!'], attack: ['Eyes on me!', 'Bang!', 'Say cheese!'],
-    kill: ['Right between the ears!', 'Did you see that?', 'Easy money!', 'Next target, please!'], ult: ['Do not move. Perfect.', 'Hold that pose!'], death: ['Lucky... shot...', 'My... whiskers...'], respawn: ['Missed me?', 'Reloaded!'],
+    start: ['Airborne is here!', 'Nobody but us!'], order: ['Moving out!', 'Copy that, commander.', 'Boots on the ground.', 'On the double.'], attack: ['Target in sight.', 'Bang!', 'Hold still, friend.'],
+    kill: ['One shot, one less.', 'Did you see that?', 'Clean work.', 'Next target!'], ult: ['Do not move. Perfect.', 'Breathe out. Fire.'], death: ['Tell the boys... I jumped...', 'My... beret...'], respawn: ['Back in the drop zone!', 'Reloaded!'],
   },
   vesper: {
     start: ['They will never see me.', 'Hush. It begins.'], order: ['Quietly.', 'I was never here.', 'Through the dark.', 'As you wish.'], attack: ['Behind you.', 'Shh.', 'Close your eyes.'],

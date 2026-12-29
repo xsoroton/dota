@@ -40,6 +40,11 @@ function blow(p, [wind, hit, past], phase, k, snap) {
     whip(p, wind, clamp(k / FROM), smooth);
     return whip(p, hit, clamp((k - FROM) / (1 - FROM)), heavy);
   }
+  if (snap === 'hold') { // the kick dies down, the weapon stays on the target, and only then comes down
+    const on = 1 - smooth(clamp((k - 0.65) / 0.35));
+    p.toward(wind, on);
+    return p.toward(hit, k < 0.08 ? quick(k / 0.08) : (1 - smooth(clamp((k - 0.08) / 0.37))) * on);
+  }
   if (snap) {
     p.toward(wind, k < 0.12 ? 1 : 0);
     return p.toward(hit, k < 0.12 ? quick(k / 0.12) : 1 - smooth((k - 0.12) / 0.88));
@@ -151,6 +156,7 @@ function perform(st, p, c, t, still, ride) {
     return 1;
   }
   const g = GESTURES[name];
+  if (g.shot) return marksman(p, g, c, after, still);
   const all = g.small ? 0.8 : 1;
   p.legs = still; // legs that run have something else to do
   let w = all;
@@ -174,14 +180,41 @@ function perform(st, p, c, t, still, ride) {
   return g.both ? 1 : 0;
 }
 
+/** One long aim and one shot: the weapon comes up early and stays dead still, the kick comes when the spell goes off. */
+function marksman(p, g, c, after, still) {
+  const up = c.k < 1 ? smooth(clamp(c.k / 0.3)) : 1 - smooth(clamp((after - HOLD) / FADE));
+  const kick = c.k < 1 ? 0 : after < 0.07 ? after / 0.07 : 1 - smooth(clamp((after - 0.07) / 0.4));
+  p.legs = still;
+  p.toward(g.wind, up);
+  p.toward(g.go, kick * up);
+  p.shift('hips', 0, -g.down * up * still, -5 * kick * up);
+  p.legs = 1;
+  return 1;
+}
+
 // --- what somebody does who stands around with nothing to do ------------------------------------------------------------
 
 const ease = (t, from, to) => smooth(clamp((t - from) / (to - from)));
 /** 0 before `a`, up to 1 at `b`, stays until `c`, gone at `d`. */
 const span = (t, a, b, c, d) => ease(t, a, b) * (1 - ease(t, c, d));
 
-/** Poses on top of the stance, round and round. w: how still he stands. */
+/** Poses on top of the stance, round and round. w: how still he stands. Returns how far the left hand lets go of the weapon, if it does. */
 const FIDGETS = {
+  /** A look around through the scope, later a hand to the beret and a nod. */
+  marksman(p, t, w, st) {
+    const q = t % 12;
+    const look = span(q, 2, 2.7, 5.6, 6.3) * w;
+    const scan = sin((q - 2.7) * 1.9) * 26 * look;
+    p.toward(st.blows[0][0], (bone) => (/^(leg|shin)/.test(bone) ? 0 : look));
+    p.add('spine', 0, scan * 0.4);
+    p.add('chest', 0, scan * 0.6);
+    const hand = span(q, 8, 8.5, 9.7, 10.2) * w;
+    p.toward({ armL: [-120, -20, 0], foreL: [-88, 2, 0], head: [6, 8, 6], chest: [0, -12, 0] }, hand);
+    const tug = sin((q - 8.5) * 11) * span(q, 8.5, 8.7, 9.3, 9.6) * w;
+    p.add('handL', 0, 0, tug * 16);
+    p.add('head', 9 * span(q, 10.2, 10.45, 10.45, 10.8) * w);
+    return hand;
+  },
   /** The bomb goes up, turns over and comes back; later the detonator is waved about and he laughs at what he could do with it. */
   sapper(p, t, w) {
     const q = t % 9;
@@ -524,7 +557,7 @@ const RIGS = {
       gaze(p, max(...size));
       if (st.grip) grip = max(grip, phase === 'wind' ? smooth(clamp(k * 2.6)) : 1 - smooth(clamp((k - 0.45) / 0.4)));
     } else if (s.cast) grip = perform(st, p, s.cast, t, legs ? still : 0, info.ride);
-    else if (st.fidget && !s.stun && !s.dead && !s.leap && still > 0.01) FIDGETS[st.fidget](p, t, still);
+    else if (st.fidget && !s.stun && !s.dead && !s.leap && still > 0.01) grip *= 1 - (FIDGETS[st.fidget](p, t, still, st) ?? 0);
     if (s.leap) {
       const q = sin(clamp(s.leap) * PI);
       p.toward({ legL: [-70, 0, 12], legR: [-34, 0, -12], shinL: [96, 0, 0], shinR: [78, 0, 0], footL: [24, 0, 0], footR: [30, 0, 0], armL: [-50, 0, 74], armR: [-50, 0, -74], foreL: [-40, 0, 0], foreR: [-40, 0, 0], spine: [14, 0, 0], chest: [8, 0, 0], head: [-18, 0, 0] }, smooth(clamp(q * 1.8)));

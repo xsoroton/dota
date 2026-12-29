@@ -8,11 +8,22 @@
 const flip = (pose) => Object.fromEntries(Object.entries(pose).map(([b, [x, y = 0, z = 0]]) => [b.replace(/[LR]$/, (s) => (s === 'L' ? 'R' : 'L')), [x, -y, -z]]));
 const mirrored = (blow) => blow.map(flip);
 
+// the SVD: these angles put the butt into the shoulder and the eyepiece in front of the right eye (solved, not guessed)
+const READY = { armR: [7, 40, -5], foreR: [-83, 3, 0], handR: [19, 12, 8], weaponR: [25, 11, -18], chest: [-6, -17, 0] };
+const AIM = { hips: [0, -24, 0], spine: [10, -3, 0], chest: [14, -30, 0], head: [10, 10, 8], armR: [-86, 60, 0], foreR: [-85, 45, 0], handR: [-1, -25, 9], weaponR: [110, 0, 34] };
+const RECOIL = { hips: [0, 0, 0], spine: [-9, -19, 0], chest: [-10, -38, 0], head: [15, 27, 15], armR: [-63, 60, 0], foreR: [-86, 50, 0], handR: [10, -28, 24], weaponR: [101, 3, 28] };
+const SKY = { armR: [9, 33, -7], foreR: [-97, 2, 0], handR: [16, 8, 0], weaponR: [28, -10, -29], chest: [-10, -30, 0], head: [-30, 0, 0] };
+/** Left foot forward. */
+const BRACE = { legL: [-22, 0, 8], shinL: [20, 0, 0], legR: [16, 0, -10], shinR: [12, 0, 0] };
+/** On the right knee. */
+const KNEEL = { legL: [-86, 0, 10], shinL: [92, 0, 0], footL: [-6, 0, 0], legR: [4, 0, -8], shinR: [100, 0, 0], footR: [34, 0, 0] };
+
 /**
  * idle, run: while standing and running (run comes on top of idle).
  * blows: [end of the backswing, the blow lands, follow-through], used in turn. Without a third pose it is worked out.
  * grip: the left hand holds the weapon too, at the point `grip` of the model: 'always', or only for the 'blow'.
- * trail: which hands leave a trail in the air, blow by blow. snap: nothing swings, the shot goes off at once (bow, rifle). wide: how far apart the feet are.
+ * trail: which hands leave a trail in the air, blow by blow. snap: nothing swings, the shot goes off at once (bow); 'hold': and the
+ * weapon stays on the target for a while after it (rifle). fidget: what somebody does who has nothing to do, see figure.js. wide: how far apart the feet are.
  * swing: how much the arms swing while running. lean: how far the runner leans forward. step: length of the step into a blow.
  * hop: gets about in leaps, with both feet at once.
  */
@@ -133,15 +144,15 @@ export const STANCES = {
     ],
   },
 
-  /** Sniper: the butt at his shoulder, a kick with every shot. */
+  /**
+   * Sniper: a paratrooper with a long rifle. Carried across the chest; for a shot it goes into the shoulder, the eye to the scope, and it
+   * stays there while the recoil dies down. When there is time, he looks around through the scope and sets his beret right.
+   */
   rifle: {
-    grip: 'always', snap: 1, wide: 8,
-    idle: { armR: [-6, 0, -26], foreR: [-78, 0, 0], weaponR: [52, 24, 0], chest: [4, -22, 0], head: [0, 18, 0] },
-    run: { armR: [-4, 0, -26], foreR: [-70, 0, 0], weaponR: [36, 44, 0] },
-    blows: [[
-      { armR: [-40, 0, -45], foreR: [-149, 0, 0], weaponR: [145, 39, 3], chest: [6, -20, 0], spine: [8, -6, 0], hips: [0, -4, 0] },
-      { armR: [-20, 0, -52], foreR: [-154, 0, 0], weaponR: [108, 39, 3], chest: [-14, -30, 0], spine: [-12, -10, 0], hips: [-4, -4, 0] },
-    ]],
+    grip: 'always', snap: 'hold', wide: 9, fidget: 'marksman',
+    idle: { ...READY },
+    run: { armR: [6, 40, -5], foreR: [-87, 0, 0], handR: [9, 12, 5], weaponR: [30, 6, -17], chest: [-3, -14, 0] }, lean: 11,
+    blows: [[{ ...AIM, ...BRACE }, { ...RECOIL, ...BRACE }]],
   },
 
   /** Phantom Assassin: one glaive leads, the other follows, then both. */
@@ -527,6 +538,18 @@ export const GESTURES = {
     wind: { armL: [-50, 0, 44], foreL: [-116, 0, 0], armR: [-10, 0, -24], chest: [-8, 40, 0], spine: [-6, 14, 0], head: [2, -44, 0] },
     go: { armL: [-106, 0, -2], foreL: [-2, 0, 0], armR: [16, 0, -30], chest: [10, -38, 0], spine: [8, -14, 0], hips: [2, -6, 0], head: [-10, 44, 0], legR: [-24, 0, -4], shinR: [22, 0, 0], legL: [20, 0, 4], footL: [14, 0, 0] },
   },
+  /** Assassinate: down on one knee, a long look through the scope, and a shot that nearly throws him over. */
+  deadeye: {
+    both: 1, shot: 1, down: 22,
+    wind: { ...AIM, ...KNEEL },
+    go: { ...RECOIL, ...KNEEL, chest: [-20, -44, 0], spine: [-15, -20, 0] },
+  },
+  /** Shrapnel: the muzzle goes up, and the sky answers. */
+  skyshot: {
+    both: 1,
+    wind: { ...SKY, ...BRACE },
+    go: { ...SKY, ...BRACE, chest: [-20, -30, 0], spine: [-10, -6, 0], weaponR: [20, -10, -29] },
+  },
   /** A blessing: the left hand opens above somebody. */
   bless: {
     soft: 1,
@@ -626,7 +649,7 @@ export const GESTURE = {
   storm_hammer: 'throw', war_cry: 'shout', gods_might: 'power',
   fissure: 'slam', titan_grip: 'power', echo_slam: 'slam',
   healing_totem: 'plant', omnislash: 'strike',
-  grapeshot: 'aim', assassinate: 'aim',
+  grapeshot: 'skyshot', assassinate: 'deadeye',
   shadow_dagger: 'throw', phantom_strike: 'strike',
   gust: 'push', multishot: 'aim',
   frost_nova: 'smite', frostbite: 'claw', blizzard: 'weave',
