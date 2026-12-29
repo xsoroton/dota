@@ -76,8 +76,8 @@ export const LINES = {
     kill: ['Fish food.', 'Washed away.', 'That is one for the gulls.', 'Back to the deep.'], ult: ['The sea wants a word!', 'Down you go!'], death: ['The tide... goes out...', 'Throw me... back in...'], respawn: ['Back with the tide.', 'Sharks never sleep!'],
   },
   zilk: {
-    start: ['You did not see me.', 'I was here all along.'], order: ['Already there.', 'Which wall?', 'Quick and quiet.', 'Nobody looks up.'], attack: ['Behind you, friend.', 'Do not turn.', 'Close your eyes.'],
-    kill: ['You never saw me.', 'Thank you, thank you.', 'Two blades, one back.', 'Poor you. Lucky me.'], ult: ['Now you see me, now you do not.', 'Blend in!'], death: ['I went... pale...', 'You... saw me...'], respawn: ['A new colour!', 'Fresh skin, old habits.'],
+    start: ['Yebushki vorobushki, we got a fight!', 'Oh, blyat. Who called me?'], order: ['Ladno, I go.', 'No basar, bratan.', 'Why you rush me, blyat?', 'First I finish my seeds.'], attack: ['Come here, suka!', 'Wrong district, fraer!', 'I stick you, blyat!'],
+    kill: ['Rest, fraer.', 'Give me your mobile, suka.', 'Yebushki vorobushki, so easy.', 'Who is boss on this block?'], ult: ['Shukher! Now you do not see me.', 'Atas, blyat! I am a ghost!'], death: ['Blyat... my beer...', 'Suka... my seeds...'], respawn: ['Back from the zona, blyat.', 'Who took my cardboard, suka?'],
   },
   bryony: {
     start: ['Yellow says stay away.', 'Who wants a kiss?'], order: ['I slide.', 'Through the grass.', 'No legs, no hurry.', 'Yes, yes.'], attack: ['This will sting!', 'One drop is enough.', 'Hold still, snack.'],

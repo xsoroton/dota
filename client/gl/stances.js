@@ -356,23 +356,41 @@ export const STANCES = {
     ],
   },
 
-  /** Riki: close to the ground, knives held the wrong way round, eyes everywhere. */
-  shadow: {
-    trail: ['R', 'L', 'LR'], wide: 14, low: 9, step: 1.4,
-    idle: { armR: [-44, 0, -34], foreR: [-88, 0, 0], armL: [-20, 0, 34], foreL: [-84, 0, 0], chest: [14, -16, 0], spine: [12, 0, 0], head: [-22, 14, 0] },
-    run: { armR: [52, 0, -30], foreR: [-20, 0, 0], armL: [52, 0, 30], foreL: [-20, 0, 0], chest: [10, 0, 0], head: [-20, 0, 0] }, swing: 0.15, lean: 22,
-    blows: (() => {
-      const stab = [
-        { armR: [-142, 0, -56], foreR: [-84, 0, 0], armL: [-50, 0, 20], foreL: [-80, 0, 0], chest: [-2, -44, -8], spine: [2, -16, 0], hips: [0, -12, 0] },
-        { armR: [-112, 20, 5], foreR: [-86, 0, 0], weaponR: [-7, 11, 0], armL: [20, 0, 44], foreL: [-70, 0, 0], chest: [22, 6, 5], spine: [16, 6, 0], hips: [8, 6, 0] },
-        { armR: [-84, 26, 42], foreR: [-86, 0, 0], weaponR: [-4, 20, 0], armL: [36, 0, 50], foreL: [-70, 0, 0], chest: [28, 36, 8], spine: [20, 18, 0], hips: [8, 12, 0] },
-      ];
-      return [stab, mirrored(stab), [
-        { armR: [-20, 0, -84], foreR: [-80, 0, 0], armL: [-20, 0, 84], foreL: [-80, 0, 0], chest: [4, 0, 0], spine: [6, 0, 0] },
-        { armR: [-110, -8, 20], foreR: [-91, 0, 0], weaponR: [-8, -11, 0], armL: [-110, 8, -20], foreL: [-91, 0, 0], weaponL: [-8, 11, 0], chest: [24, 0, 0], spine: [18, 0, 0], hips: [8, 0, 0] },
-        { armR: [-88, 0, 48], foreR: [-84, 0, 0], armL: [-80, 0, -48], foreL: [-84, 0, 0], chest: [30, 0, 0], spine: [22, 0, 0], hips: [10, 0, 0] },
-      ]];
-    })(),
+  /**
+   * Riki: a gopnik with a finka in one hand and a beer in the other. With nothing to do he sits down on his cardboard (`sit`, see figure.js;
+   * `rest` are the places where his hands lie, on the two knees), and there he cracks sunflower seeds.
+   */
+  gopnik: {
+    trail: ['R'], wide: 15, step: 1.3, fidget: 'seeds',
+    idle: { armR: [-24, 0, -30], foreR: [-58, 0, 0], weaponR: [90, 0, 0], armL: [-14, 0, 30], foreL: [-78, 0, 0], weaponL: [-6, 29, 0], chest: [6, -10, 0], spine: [6, 0, 0], head: [-6, 10, 0] },
+    run: { armR: [14, 0, -28], foreR: [-52, 0, 0], weaponR: [66, 0, 0], armL: [0, 0, 30], foreL: [-84, 0, 0], weaponL: [8, 0, 0] }, swing: 0.75, lean: 15,
+    sit: {
+      drop: 45,
+      pose: {
+        hips: [-6, 0, 0], spine: [17, 0, 0], chest: [11, 0, 0], neck: [0, 0, 0], head: [-22, 8, 3],
+        legL: [-126, 0, 24], shinL: [108, 0, 0], footL: [16, 12, 0], legR: [-120, 0, -24], shinR: [98, 0, 0], footR: [20, -12, 0],
+        armL: [-40, 0, 24], foreL: [-60, 0, 0], handL: [0, 0, 0], weaponL: [-23, 40, 0], armR: [-40, 0, -24], foreR: [-60, 0, 0], handR: [0, 0, 0], weaponR: [95, -10, 0],
+      },
+      rest: { L: ['shinL', [16.5, 36, 7]], R: ['shinR', [-16.5, 36, 8]] },
+      drink: { weaponL: [-16, -11, 0] }, // the bottle tipped up, its neck at his mouth
+    },
+    blows: [
+      [ // the finka goes straight in
+        { armR: [34, 0, -34], foreR: [-106, 0, 0], weaponR: [30, 37, 0], armL: [-40, 0, 36], foreL: [-80, 0, 0], chest: [0, -42, -4], spine: [2, -16, 0], hips: [0, -12, 0] },
+        { armR: [-92, 0, 10], foreR: [-6, 0, 0], weaponR: [46, -42, 0], armL: [16, 0, 48], foreL: [-66, 0, 0], chest: [18, 26, 4], spine: [13, 10, 0], hips: [6, 8, 0] },
+        { armR: [-88, 0, 16], foreR: [-8, 0, 0], weaponR: [46, -40, 0], armL: [24, 0, 50], foreL: [-66, 0, 0], chest: [22, 36, 5], spine: [15, 14, 0], hips: [6, 12, 0] },
+      ],
+      [ // and across the face
+        { armR: [-68, 0, -86], foreR: [-56, 0, 0], weaponR: [62, -34, 0], armL: [-30, 0, 30], foreL: [-84, 0, 0], chest: [4, -50, 0], spine: [4, -22, 0], hips: [0, -12, 0] },
+        { armR: [-86, 0, 2], foreR: [-10, 0, 0], weaponR: [84, -6, 0], armL: [14, 0, 44], foreL: [-70, 0, 0], chest: [12, 6, 0], spine: [8, 2, 0], hips: [3, 3, 0] },
+        { armR: [-78, 0, 58], foreR: [-18, 0, 0], weaponR: [76, 26, 0], armL: [30, 0, 46], foreL: [-66, 0, 0], chest: [12, 50, 0], spine: [10, 22, 0], hips: [3, 12, 0] },
+      ],
+      [ // from below, under the ribs
+        { armR: [40, 0, -28], foreR: [-36, 0, 0], weaponR: [42, 0, 0], armL: [-40, 0, 34], foreL: [-84, 0, 0], chest: [24, -28, 0], spine: [18, -10, 0], hips: [8, -8, 0] },
+        { armR: [-96, 0, 6], foreR: [-48, 0, 0], weaponR: [92, 0, 0], armL: [20, 0, 46], foreL: [-66, 0, 0], chest: [-4, 16, 0], spine: [-2, 6, 0], hips: [0, 6, 0] },
+        { armR: [-112, 0, 4], foreR: [-56, 0, 0], weaponR: [96, 0, 0], armL: [28, 0, 48], foreL: [-66, 0, 0], chest: [-12, 20, 0], spine: [-6, 8, 0], hips: [-2, 8, 0] },
+      ],
+    ],
   },
 
   /** Ursa: runs on all fours, stands up to fight, left paw, right paw, both. */
@@ -482,6 +500,12 @@ export const STANCES = {
  * both: the weapon stays in both hands. small: only half meant. soft: nothing is hit, so it ends gently. live: movement while a spell lasts, see figure.js.
  */
 export const GESTURES = {
+  /** Riki lets one go: he turns his back on the spot, lifts a leg, looks over his shoulder to see how they like it. */
+  fart: {
+    soft: 1, live: 'wiggle', down: 6,
+    wind: { root: [0, 150, 0], hips: [12, 0, 0], spine: [16, 0, 0], chest: [10, 0, 0], head: [-14, 60, 0], armL: [-34, 0, 44], foreL: [-70, 0, 0], armR: [-30, 0, -40], foreR: [-76, 0, 0], legL: [-30, 0, 26], shinL: [54, 0, 0], legR: [-24, 0, -10], shinR: [34, 0, 0] },
+    go: { root: [0, 186, 0], hips: [24, 0, 0], spine: [22, 0, 0], chest: [14, 0, 8], head: [-26, 74, -8], armL: [-44, 0, 54], foreL: [-56, 0, 0], armR: [-20, 0, -30], foreR: [-92, 0, 0], legL: [-58, 0, 52], shinL: [88, 0, 0], legR: [-34, 0, -10], shinR: [48, 0, 0], footR: [-14, 0, 0] },
+  },
   /** Something leaves the left hand. */
   throw: {
     wind: { armL: [-24, 0, 82], foreL: [-104, 0, 0], handL: [-10, 0, 0], chest: [-10, 48, 6], spine: [-8, 16, 0], hips: [0, 10, 0], head: [2, -50, 0] },
@@ -673,7 +697,7 @@ export const GESTURE = {
   skipping_spark: 'strike', sky_needle: 'smite', whole_sky: 'raise',
   hot_wax: 'throw',
   brine_jet: 'spit', barnacled_shell: 'roar', claw_sweep: 'spin', undertow: 'slam',
-  ink_cloud: 'throw', tongue_snatch: 'strike',
+  ink_cloud: 'fart', tongue_snatch: 'strike',
   nettle_patch: 'spit', deep_thorn: 'spit',
   ground_pound: 'slam', frenzy: 'roar', too_angry: 'roar',
   lucent_beam: 'smite', curtain_call: 'raise',

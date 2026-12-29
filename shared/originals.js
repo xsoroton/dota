@@ -377,7 +377,7 @@ export const ORIGINAL_HEROES = {
     start: ['tango', 'slippers', 'quelling', 'branch'],
     build: ['boots', 'wraith_band', 'power_treads', 'corruptor', 'sange_yasha', 'skullcracker', 'windrider', 'executioner'],
     blurb: 'Invisible until he strikes, usually from behind. Casters are helpless in his smoke.',
-    look: { body: '#3b3358', trim: '#6a5f8c', skin: '#2fb7a6', hood: '#3b3358', weapon: 'daggers', size: 0.96, tail: '#4a6ad0', scarf: '#a08ae0', turrets: '#2fb7a6', eyes: '#ffc22e' },
+    look: { body: '#20222a', trim: '#2b2e38', skin: '#d3a084', hair: '#5a473a', weapon: 'finka', size: 0.96, cap: '#15161a', tracksuit: '#f2f2ee', cardboard: '#ad8452', eyes: '#2c3644' },
   }),
   bryony: H({
     name: 'Viper', title: 'Netherdrake', roles: ['Carry', 'Duelist'], attr: 'agi', melee: false, complexity: 1,

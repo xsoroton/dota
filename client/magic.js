@@ -19,7 +19,7 @@ function pointOf(fig, name) {
 export const HERO_COLOR = {
   korgath: '#d8482e', morg: '#7aa83a', aldric: '#4a8cf0', terrok: '#b88c48', ryuken: '#f07a3a', boltz: '#f0a63a',
   vesper: '#48c4c0', sylara: '#7f9cff', elsyn: '#4ab8f8', ignia: '#ff7a2a', maleth: '#8a4ae8', thalia: '#f6c440',
-  kettle: '#ffb42e', mycel: '#9a6af0', hulda: '#c06ae8', straw: '#8fd8ff', tallow: '#8fb4ff', barnacle: '#4a9ae0', zilk: '#3fe0a8', bryony: '#d8e03a', grimbrok: '#6a86ff', hopscotch: '#cbb8ff', witch_doctor: '#e8489a', jakiro: '#62dcea',
+  kettle: '#ffb42e', mycel: '#9a6af0', hulda: '#c06ae8', straw: '#8fd8ff', tallow: '#8fb4ff', barnacle: '#4a9ae0', zilk: '#a8c8f0', bryony: '#d8e03a', grimbrok: '#6a86ff', hopscotch: '#cbb8ff', witch_doctor: '#e8489a', jakiro: '#62dcea',
 };
 
 const { sin, cos, PI, min, max, hypot, atan2, random, sqrt } = Math;

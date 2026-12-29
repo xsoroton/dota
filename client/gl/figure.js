@@ -134,6 +134,13 @@ const LIVE = {
     p.add('jaw', (16 + q * 12) * w * f);
     p.shift('hips', 0, abs(q) * 2.2, 0);
   },
+  /** His behind shakes with the effort. */
+  wiggle: (p, c, t, w, f) => {
+    const q = sin(t * 38) * w * f;
+    p.add('hips', 0, q * 7, q * 3);
+    p.add('spine', 0, -q * 5, -q * 2);
+    p.shift('hips', q * 1.4, 0, 0);
+  },
   /** Off the ground while he gathers himself, down again just as the blow lands. */
   leap: (p, c, t, w) => {
     const k = clamp(c.k);
@@ -230,6 +237,9 @@ function reel(p, t, a, still, m) {
   p.shift('hips', 0, 2.2 * hic, 0);
 }
 
+/** Sunflower seeds: how long after the shell leaves his lips it lands. */
+const SPIT = 0.55;
+
 /** Poses on top of the stance, round and round. w: how still he stands. Returns how far the left hand lets go of the weapon, if it does. */
 const FIDGETS = {
   /** A look around through the scope, later a hand to the beret and a nod. */
@@ -280,6 +290,46 @@ const FIDGETS = {
     p.add('chest', 0, sin(q * 34 - 1) * 5 * brr);
     return 0;
   },
+  /**
+   * Only while he sits: the finka goes into the cardboard, a pinch of seeds out of the paper cone, one seed after the other between the
+   * teeth and the shell spat out, the finka back into the hand, and a long pull at the beer to wash it all down.
+   */
+  seeds(p, t, w, st, fig) {
+    const { info } = fig.model;
+    const k = smooth(clamp((fig.sat - 0.9) * 10)) * w;
+    if (!info.bite || k <= 0) return 0;
+    const q = (t + 11) % 14; // he has sat a little while before he starts
+    const to = (side, bone, point, much) => { if (much > 0.001) p.reach.push({ side, bone, rel: fig.sk.relative(bone, point), k: much * k }); };
+    to('R', 'root', info.stick, span(q, 0.3, 0.9, 1.1, 1.6) + span(q, 5.9, 6.5, 6.7, 7.3));
+    to('R', 'root', info.cone, span(q, 1.1, 1.7, 2, 2.6));
+    to('R', 'head', info.bite, span(q, 2, 2.6, 5.4, 5.9));
+    show(p, 'weaponR', q < 0.95 || q >= 6.6);
+    show(p, 'stuck', q >= 0.95 && q < 6.6);
+    show(p, 'pinch', q >= 1.85 && q < 5.4);
+    // three seeds: the hand comes to the teeth and draws back a little, a jerk of the head, and the shell flies
+    [2.6, 3.5, 4.4].forEach((at, i) => {
+      const crack = span(q, at, at + 0.1, at + 0.16, at + 0.3) * k;
+      p.add('head', 9 * crack, 0, (i - 1) * 5 * crack);
+      p.add('foreR', 12 * span(q, at + 0.2, at + 0.4, at + 0.6, at + 0.8) * k);
+      const fly = (q - at - 0.3) / SPIT;
+      if (fly <= 0 || fly >= 1 || k < 0.5) return;
+      const bone = `husk${i + 1}`;
+      show(p, bone, true);
+      p.shift(bone, (i - 1) * 12 * fly, 22 * fly - 72 * fly * fly, 34 * fly);
+      p.add(bone, fly * 500, fly * 300, 0);
+    });
+    // the beer: head back, three swallows
+    const lift = span(q, 7.8, 8.6, 10.4, 11.2);
+    to('L', 'head', info.sip, lift);
+    p.toward(st.sit.drink, lift * k);
+    const gulp = sin((q - 8.6) * 9) * span(q, 8.6, 8.9, 10.2, 10.4) * k;
+    p.add('head', -22 * lift * k + gulp * 4);
+    p.add('chest', -9 * lift * k + gulp * 1.5);
+    // and the eyes go up the street and down it
+    const look = span(q, 11.6, 12.2, 13.2, 13.9) * k;
+    p.add('head', 6 * look, sin((q - 11.6) * 2.7) * 34 * look, 0);
+    return 0;
+  },
   /** The bomb goes up, turns over and comes back; later the detonator is waved about and he laughs at what he could do with it. */
   sapper(p, t, w) {
     const q = t % 9;
@@ -326,6 +376,9 @@ const CHAINS = {
   earR: { n: 3, back: [0, 0, 0], run: [-34, -16, -10], wave: 3 },
 };
 
+/** Longer than the pause between two blows, or somebody who fights would bob up and down. */
+const SIT_AFTER = 1.6;
+
 const skeletons = new Map();
 const skeletonOf = (model) => {
   let s = skeletons.get(model.id);
@@ -348,6 +401,8 @@ export class Figure {
     this.tipAt = info.tip ? this.sk.relative(info.tipBone ?? 'weaponR', info.tip) : null;
     this.mouths = info.mouths?.map(([bone, at]) => ({ bone, rel: this.sk.relative(bone, at) })); // two heads take turns
     this.blow = 0;
+    this.idle = 0; // seconds with nothing to do, and how far down somebody has sat who sits then (0..1)
+    this.sat = 0;
     this.solid = /^(weapon|hand)/.test(info.tipBone ?? 'weaponR') && this.tipAt ? info.tipBone ?? 'weaponR' : null; // stops at the ground
     this.lay = this.solid ? { [this.solid]: {}, weaponL: {} } : null;
     this.grip = null; // how firmly the left hand holds the weapon of the right one
@@ -371,6 +426,7 @@ export class Figure {
     const { info } = this.model;
     this.blow = s.blow ?? 0;
     p.clear();
+    if (this.stance.sit) this.settle(s, dt);
     const k = 1 - exp(-dt * 7);
     this.swayX += ((s.move ?? 0) - this.swayX) * (dt ? k : 1);
     this.swayY += (clamp(s.turn ?? 0, -1, 1) - this.swayY) * (dt ? k : 1);
@@ -397,6 +453,14 @@ export class Figure {
     if (info.arrow === 'hold') p.size('arrow', (s.atk?.[0] === 'swing' && s.atk[1] < 0.8) || s.cast?.after > 0 || s.dead > 0.3 ? 0.001 : 1);
     else if (info.arrow) p.size('arrow', s.atk?.[0] === 'wind' || s.cast ? 1 : 0.001);
     this.solver.solve(p, at);
+  }
+
+  /** Down on the cardboard after a moment of peace, up at once when something happens. A single picture (dt 0) shows him sitting. */
+  settle(s, dt) {
+    const busy = (s.move ?? 0) > 0.05 || s.atk || s.cast || s.leap || s.dead || (s.stun ?? 0) > 0.05;
+    this.idle = busy ? 0 : dt ? this.idle + dt : Infinity;
+    const want = this.idle > SIT_AFTER ? 1 : 0;
+    this.sat = dt ? this.sat + clamp(want - this.sat, -dt / 0.16, dt / 0.45) : want;
   }
 
   /** From one thing to the next without a jump: a cancelled blow, a spell in the middle of a step, a fall in the middle of a blow. */
@@ -597,7 +661,7 @@ const RIGS = {
     p.both('arm', 0, 0, 9);
     p.both('fore', -16);
     p.toward(st.idle, 1);
-    for (const part of ['flask', 'swig', 'spare']) show(p, part, false);
+    for (const part of ['flask', 'swig', 'spare', 'card', 'stuck', 'pinch', 'husk1', 'husk2', 'husk3']) show(p, part, false);
     p.add('chest', breath * 1.3 * still, sin(t * 0.7) * 2 * still);
     p.add('head', -breath * still, sin(t * 0.53) * 9 * still * max(0, sin(t * 0.21)), 0);
     p.both('arm', 0, 0, breath * 1.2 * still);
@@ -629,6 +693,16 @@ const RIGS = {
       }
     }
     if (st.drunk && !s.stun && !s.dead) reel(p, t, a, still, m);
+    if (st.sit && fig.sat > 0) {
+      const down = smooth(fig.sat);
+      p.toward(st.sit.pose, down);
+      p.shift('hips', 0, -st.sit.drop * down, 0);
+      p.add('chest', breath * 1.3 * down, 0, 0);
+      p.add('head', 0, sin(t * 0.53) * 16 * max(0, sin(t * 0.21)) * down, 0);
+      for (const [side, [bone, at]] of Object.entries(st.sit.rest)) p.reach.push({ side, bone, rel: fig.sk.relative(bone, at), k: down });
+      show(p, 'card', true); // it unrolls under him
+      p.size('card', down);
+    }
     p.size('sac', 1 + max(0, sin(t * 2.3)) * 0.1 + (s.cast ? 0.4 * smooth(clamp(s.cast.k)) * (1 - smooth(clamp((s.cast.after ?? 0) / AFTER))) : 0)); // the throat of a frog
     let grip = st.grip === 'always' ? 1 - (st.letGo ?? 0) * m : 0;
     if (s.atk) {

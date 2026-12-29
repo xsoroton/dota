@@ -108,7 +108,8 @@ def record(script, o):
 
 SAME = {'alright': 'all right', 'goodnight': 'good night', 'ok': 'okay', 'grey': 'gray', 'everyone': 'everybody', 'cannot': 'can not', "i'm": 'i am', "don't": 'do not', "it's": 'it is', "that's": 'that is',
         "who's": 'who is', "i'll": 'i will', "you're": 'you are', "there's": 'there is', "let's": 'let us', 'hmm': 'hm', 'hmmm': 'hm', 'hrm': 'hm', 'shh': 'sh', 'shhh': 'sh', 'shhhh': 'sh', 'buuurp': 'burp',
-        'bott': 'bot', 'bought': 'bot', 'mitt': 'mid', 'roshin': 'roshan', 'roshon': 'roshan', 'rochonne': 'roshan', 'range': 'ranged', 'malay': 'melee', 'maylay': 'melee', 'maelee': 'melee', '1': 'one', '2': 'two', '3': 'three', '4': 'four'}
+        'bott': 'bot', 'bought': 'bot', 'mitt': 'mid', 'roshin': 'roshan', 'roshon': 'roshan', 'rochonne': 'roshan', 'range': 'ranged', 'malay': 'melee', 'maylay': 'melee', 'maelee': 'melee',
+        'blatt': 'blyat', 'blat': 'blyat', 'blyad': 'blyat', 'blight': 'blyat', 'shukir': 'shukher', 'shukar': 'shukher', 'shukur': 'shukher', 'bled': 'blyat', 'blech': 'blyat', 'ladna': 'ladno', 'bazar': 'basar', 'bazaar': 'basar', 'friar': 'fraer', 'frayer': 'fraer', 'warobushki': 'vorobushki', 'gonna': 'going to', 'gotta': 'got', '1': 'one', '2': 'two', '3': 'three', '4': 'four'}
 
 
 def words(text):

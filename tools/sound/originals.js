@@ -14,8 +14,9 @@ const coldfire = (g = 1, t = 0.8, f = 220) => mix(ghostly(0.8 * g, t), flame(0.5
 const spit = (g = 1, o = {}) => mix(take(['beast/spit_*', 'wet/slime_*'], g, { t: 0.25, z: 0.1, ...o }), hush(0.3 * g, 0.12, 1400, 6000));
 /** A thin blade of silver that sings. */
 const silver = (g = 1, t = 0.4, k = 1) => mix(clink(0.5 * g, { k: 1.1 * k, t }), take(['vsco/*triangle6-hit*', 'vcsl/*finger_cymbals*'], 0.35 * g, { k: 0.8 * k, t, z: t * 0.6 }));
-/** Something soft and long that shoots out. */
-const whip = (g = 1) => mix(swish(g, { k: 1.4, t: 0.18 }), squelch(0.5 * g, { k: 1.4, t: 0.15 }).at(0.02));
+/** Riki, after the seeds and the beer. Three of the dry ones out of a long recording: where one begins and how long it is. */
+const FARTS = [[8.4, 0.54], [0, 1.43], [13.27, 0.8]];
+const fart = (i, g = 1) => take(['gastric-distress/*'], g, { whole: true, from: FARTS[i][0], t: FARTS[i][1] });
 /** A beak, a rattle, bones: dry clicks. */
 const rattle = (times, g = 1, k = 1) => at(times, () => wood(g * rnd(0.6, 1), { k: k * rnd(1.4, 1.9), t: 0.07, z: 0.04 }));
 /** Dried peas in a gourd. */
@@ -46,8 +47,8 @@ export const ORIGINAL_SOUNDS = {
   'cast:brine_jet': { v: 0.38, wet: 0.3, make: () => mix(roar(0.8, 'big', { k: 0.85, t: 0.35 }), splash(1, { t: 0.5 }).at(0.08), bubbles(0.5, 0.3)) },
   'cast:claw_sweep': { v: 0.36, make: () => mix(chain(0.8, 0.3), heave(1, { t: 0.4 }).at(0.05), roar(0.4, 'big', { t: 0.3 })) },
   'cast:undertow': { v: 0.66, wet: 0.6, reach: 2.2, make: () => mix(brass([87, 131], 0.9, 1.1, { a: 0.12, bright: 0.8 }), gust(0.8, 1.1, { lo: 120, hi: 1800 }), bubbles(0.5, 1, { k: 0.7 })) },
-  'cast:ink_cloud': { v: 0.34, wet: 0.25, make: () => mix(snap(0.7, 1.2), hush(1, 0.4, 300, 3500).at(0.05), heave(0.5, { t: 0.35 })) },
-  'cast:tongue_snatch': { v: 0.3, make: () => whip(1) },
+  'cast:ink_cloud': { n: 3, v: 0.5, wet: 0.12, make: (i) => fart(i) },
+  'cast:tongue_snatch': { v: 0.3, make: () => mix(draw(0.8, { k: 1.3, t: 0.3 }), swish(0.7, { k: 1.2, t: 0.2 }).at(0.1)) },
   'cast:poison_darts': { v: 0.26, make: () => mix(bubbles(0.8, 0.5, { k: 1.2 }), hiss(0.6, 0.35)) },
   'cast:nettle_patch': { v: 0.42, wet: 0.35, reach: 1.2, make: () => mix(spit(1), bubbles(0.8, 0.8).at(0.15), hiss(0.5, 0.5), leaves(0.4, 0.5).at(0.1)) },
   'cast:deep_thorn': { v: 0.44, wet: 0.35, make: () => mix(hiss(1, 0.5), dark(0.6, 0.4, { k: 1.1 }), rattle([0.05, 0.12, 0.17, 0.25, 0.3, 0.36], 0.5)) },
@@ -119,7 +120,7 @@ export const ORIGINAL_SOUNDS = {
   rattle: { n: 2, v: 0.5, wet: 0.25, make: () => mix(chain(0.9, 0.4), splash(0.6, { t: 0.4 }), rattle([0, 0.06, 0.11, 0.19], 0.4, 0.8)) },
   sweep: { n: 2, v: 0.54, wet: 0.25, make: () => mix(heave(1, { k: 0.7, t: 0.45 }), clank(0.5, { k: 0.8, t: 0.4 }).at(0.1), chain(0.5, 0.3), splash(0.4, { t: 0.4 }).at(0.08)) },
   tide: { v: 0.95, wet: 0.6, reach: 2.6, make: () => mix(gust(0.8, 0.8, { lo: 100, hi: 2500 }), take(['vcsl/*oceandrum_sus*'], 0.7, { t: 1.6, a: 0.3, z: 0.8, whole: true }), splash(1, { k: 0.6, t: 1.2, z: 0.8 }).at(0.42), splash(0.7, { k: 0.8, t: 1 }).at(0.5), boom(0.8, 1.2, { k: 0.65 }).at(0.42)) },
-  tongue: { n: 2, v: 0.5, make: () => mix(whip(0.8), squelch(1, { k: 1.2, t: 0.3 }).at(0.1), thud(0.5, { t: 0.15 }).at(0.12)) },
+  tongue: { n: 2, v: 0.5, make: () => mix(swish(0.9, { k: 1.3, t: 0.22 }), slice(1, { k: 1.1 }).at(0.1), squelch(0.45, { k: 1.2, t: 0.25 }).at(0.12), thud(0.5, { t: 0.15 }).at(0.12)) },
   stab: { n: 3, v: 0.5, wet: 0.2, make: () => mix(slice(1, { k: 1.1 }), clink(0.35, { t: 0.2 }), crunch(0.4, { k: 1.2 }), thud(0.6), squelch(0.4).at(0.02)) },
   fade: { n: 2, v: 0.24, wet: 0.35, make: () => mix(sparkle(0.7, 0.5, { k: 1.2 }), hush(0.6, 0.4, 700, 5000)) },
   viperhit: { v: 0.62, wet: 0.35, reach: 1.2, make: () => mix(thud(1, { k: 0.85 }), crunch(0.6), squelch(1).at(0.03), hiss(0.6, 0.4).at(0.05), dark(0.4, 0.4, { down: true }), low(0.7, 180, 50, 0.2)) },

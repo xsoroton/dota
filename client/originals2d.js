@@ -181,6 +181,33 @@ export const ORIGINAL_WEAPONS = {
 
 /** Heroes who need both hands for it. o: { hand(x, y), arm(rest, raised, end), up } */
 export const ORIGINAL_ARMS = {
+  /** Riki: striped sleeves, a finka in the right hand and a beer in the left. */
+  finka(c, S, L, a, o) {
+    const sleeve = (x, y, m) => {
+      line(c, -0.02 * S, 0.74 * m * S, x, y, 0.3 * S, L.body);
+      for (const q of [-0.08, 0, 0.08]) line(c, -0.02 * S, (0.74 * m + q) * S, x - 0.12 * S, y + q * S, 0.035 * S, L.tracksuit);
+    };
+    const jab = a.windup !== null ? -0.35 * a.windup : a.swing !== null ? (a.swing < 0.4 ? 0.8 : 0.8 * (1 - a.swing) / 0.6) : o.up * 0.3;
+    const [x, y] = [(a.rest ? 0.62 : 0.55 + jab) * S, (0.6 - Math.max(0, jab) * 0.25) * S];
+    sleeve(x, y, 1);
+    c.save();
+    c.translate(x, y);
+    c.rotate(a.rest ? 0.35 : -0.05);
+    for (const [i, color] of ['#141212', '#a6261f', '#e39a1e', '#2a62c8', '#a6261f'].entries()) line(c, (-0.16 + i * 0.1) * S, 0, (-0.06 + i * 0.1) * S, 0, 0.15 * S, color);
+    line(c, 0.37 * S, -0.17 * S, 0.37 * S, 0.17 * S, 0.08 * S, '#c99c45');
+    poly(c, [0.4 * S, -0.08 * S, 0.92 * S, -0.08 * S, 1.2 * S, 0.06 * S, 0.9 * S, 0.11 * S, 0.4 * S, 0.1 * S]);
+    fillStroke(c, '#dbe4ee', undefined, 1.6);
+    c.restore();
+    o.hand(x, y);
+    const [bx, by] = [0.58 * S, -0.6 * S];
+    sleeve(bx, by, -1);
+    ellipse(c, bx + 0.04 * S, by, 0.2 * S, 0.14 * S);
+    fillStroke(c, '#7a4510');
+    line(c, bx + 0.18 * S, by, bx + 0.42 * S, by, 0.1 * S, '#7a4510');
+    line(c, bx + 0.4 * S, by, bx + 0.46 * S, by, 0.11 * S, '#c9ccd2');
+    line(c, bx - 0.02 * S, by - 0.11 * S, bx - 0.02 * S, by + 0.11 * S, 0.11 * S, '#d9c98e');
+    o.hand(bx - 0.08 * S, by + 0.08 * S);
+  },
   paws(c, S, L, a, o) {
     const hit = (m) => (m === 1 ? (a.windup ?? 0) * -0.35 + (a.swing !== null ? (1 - a.swing) * 0.85 : 0) : (a.windup ?? 0) * 0.15);
     for (const m of [1, -1]) {
@@ -300,6 +327,21 @@ export function originalWhole(c, S, L, a) {
 /** Behind and below the body: tails, mist, the cat somebody rides, a barrel. */
 export function originalBack(c, S, L, a) {
   const slow = a.walk === null;
+  if (L.cardboard && a.rest) { // a box trodden flat, and shells all over it
+    for (const [x, y, w, h, turn, color] of [[-0.2, 0.05, 2.5, 2.1, 0.12, L.cardboard], [-0.95, -0.7, 0.9, 0.8, -0.3, shade(L.cardboard, -0.18)], [0.9, 0.62, 0.7, 0.75, 0.42, shade(L.cardboard, 0.08)]]) {
+      c.save();
+      c.translate(x * S, y * S);
+      c.rotate(turn);
+      box(c, (-w / 2) * S, (-h / 2) * S, w * S, h * S, 0.06 * S, color);
+      c.restore();
+    }
+    line(c, -1.42 * S, -0.1 * S, 1.02 * S, 0.2 * S, 0.2 * S, '#c2a064');
+    for (let i = 0; i < 22; i++) {
+      ellipse(c, (-0.9 + ((i * 0.618) % 1) * 2.2) * S, (-0.85 + ((i * 0.414) % 1) * 1.7) * S, 0.06 * S, 0.035 * S, i * 2);
+      c.fillStyle = i % 4 ? '#c9c0ae' : '#1b1918';
+      c.fill();
+    }
+  }
   if (L.cat) { // white with rings of night, its head in front of her and its tail curled behind
     const step = a.walk === null ? 0 : sin(a.walk);
     c.beginPath();
@@ -336,17 +378,6 @@ export function originalBack(c, S, L, a) {
     circle(c, (-0.2 - q * (slow ? 0.5 : 1.3)) * S, sin(i * 2.4) * 0.5 * S, (0.32 + q * 0.3) * S);
     c.fill();
   }
-  if (L.scarf) for (const m of [1, -1]) {
-    const w = sin(a.t * (slow ? 2 : 8) + m) * 0.12;
-    const len = slow ? 1.0 : 1.5;
-    c.beginPath();
-    c.moveTo(-0.1 * S, 0.08 * m * S);
-    c.quadraticCurveTo(-0.6 * S, (0.1 * m + w) * S, -len * S, (0.24 * m + w) * S);
-    c.lineTo((-len + 0.08) * S, (0.44 * m + w) * S);
-    c.quadraticCurveTo(-0.55 * S, (0.32 * m + w) * S, -0.05 * S, 0.24 * m * S);
-    c.closePath();
-    fillStroke(c, L.scarf);
-  }
   if (L.fin) { // the tail of a fish
     const w = sin(a.t * (slow ? 1.5 : 6)) * 0.14;
     poly(c, [-0.3 * S, -0.3 * S, -1.05 * S, (w - 0.08) * S, -1.6 * S, (w - 0.42) * S, -1.42 * S, w * S, -1.6 * S, (w + 0.42) * S, -1.05 * S, (w + 0.08) * S, -0.3 * S, 0.3 * S]);
@@ -360,23 +391,6 @@ export function originalBack(c, S, L, a) {
     }
     box(c, -0.98 * S, -0.4 * S, 0.56 * S, 0.8 * S, 0.16 * S, L.pack);
   }
-  if (!L.tail) return;
-  const w = sin(a.t * (slow ? 1.5 : 6)) * 0.12;
-  c.beginPath();
-  c.moveTo(-0.3 * S, 0);
-  c.quadraticCurveTo(-1.0 * S, (0.1 + w) * S, -1.45 * S, (0.25 + w) * S);
-  for (let i = 0; i <= 14; i++) {
-    const q = i / 14;
-    const r = 0.36 * (1 - q * 0.72);
-    c.lineTo((-1.5 - sin(q * 7) * r) * S, (0.62 + w - cos(q * 7) * r) * S);
-  }
-  c.lineCap = 'round';
-  c.strokeStyle = 'rgba(12,9,8,0.75)';
-  c.lineWidth = 0.26 * S;
-  c.stroke();
-  c.strokeStyle = L.tail;
-  c.lineWidth = 0.19 * S;
-  c.stroke();
 }
 
 const DIPPER = [[-0.62, 0.44], [-0.5, 0.2], [-0.42, -0.02], [-0.3, -0.24], [-0.02, -0.4], [-0.12, -0.66], [-0.42, -0.5]];
@@ -482,12 +496,22 @@ export function originalTop(c, S, L, a) {
     poly(c, [-0.95 * S, -0.03 * S, -0.62 * S, -0.1 * S, -0.02 * S, 0, -0.62 * S, 0.1 * S]);
     fillStroke(c, shade(L.hammer, -0.35)); // the fin
   }
-  if (L.turrets) for (const m of [1, -1]) { // eyes that look wherever they like
-    const q = sin(a.t * 1.3 + m * 2) * 0.7;
-    circle(c, 0.2 * S, 0.3 * m * S, 0.17 * S);
-    fillStroke(c, L.turrets);
-    circle(c, (0.2 + cos(q) * 0.08) * S, (0.3 * m + sin(q) * 0.08) * S, 0.08 * S);
-    fillStroke(c, L.eyes);
+  if (L.tracksuit) { // three stripes over each shoulder, a flat cap with its peak, and seeds while he has the time
+    for (const m of [1, -1]) for (const q of [-0.1, 0, 0.1]) line(c, -0.26 * S, (0.74 * m + q) * S, 0.2 * S, (0.74 * m + q) * S, 0.045 * S, L.tracksuit);
+    if (a.rest) for (let i = 0; i < 3; i++) {
+      const k = (a.t * 0.9 + i / 3) % 1;
+      if (k > 0.5) continue;
+      ellipse(c, (0.62 + k * 1.5) * S, (i - 1) * k * 0.6 * S, 0.07 * S, 0.04 * S, k * 14);
+      c.fillStyle = i === 1 ? '#1b1918' : '#e4dccb';
+      c.fill();
+    }
+    ellipse(c, 0.36 * S, 0, 0.27 * S, 0.33 * S);
+    fillStroke(c, shade(L.cap, 0.12));
+    ellipse(c, 0.06 * S, 0, 0.4 * S, 0.45 * S);
+    fillStroke(c, L.cap);
+    for (let i = 0; i < 4; i++) { const q = (i / 4) * Math.PI + 0.4; line(c, (0.04 - cos(q) * 0.36) * S, -sin(q) * 0.4 * S, (0.04 + cos(q) * 0.36) * S, sin(q) * 0.4 * S, 0.028 * S, 'rgba(255,255,255,0.22)'); }
+    circle(c, 0.04 * S, 0, 0.08 * S);
+    fillStroke(c, L.cap, undefined, 1.5);
   }
   if (L.stellar) { // the Great Bear carries the Great Bear
     for (const m of [1, -1]) { circle(c, -0.06 * S, 0.36 * m * S, 0.15 * S); fillStroke(c, L.skin); circle(c, -0.04 * S, 0.36 * m * S, 0.08 * S); c.fillStyle = L.muzzle; c.fill(); }
@@ -639,21 +663,34 @@ export const ORIGINAL_ZONES = {
     c.restore();
     if (fall >= 1 && random() < (0.3 + k * 0.7) * n) fx.part(z.x + rnd(-6, 6), z.y + rnd(-6, 6), { vy: -rnd(60, 220), vx: rnd(-120, 120), c: random() < 0.6 ? '#ffb040' : '#8a8278', add: random() < 0.6, r: rnd(3, 7), life: 0.6, drag: 0.8 });
   },
-  smoke(c, z, { left, age, now }) {
+  smoke(c, z, { left, age, now }) { // the cloud Riki leaves behind
     const a = min(1, age * 5 + 0.2) * min(1, left * 2);
-    c.fillStyle = `rgba(16,10,34,${0.42 * a})`;
+    c.fillStyle = `rgba(104,116,22,${0.34 * a})`;
     circle(c, z.x, z.y, z.radius);
     c.fill();
-    c.strokeStyle = `rgba(150,120,255,${0.55 * a})`;
+    c.strokeStyle = `rgba(206,226,70,${0.6 * a})`;
     c.lineWidth = 4;
     c.stroke();
     for (let i = 0; i < 13; i++) {
       const q = now * (0.2 + (i % 3) * 0.12) * (i % 2 ? 1 : -1) + i * 2.4;
       const d = z.radius * (0.15 + ((i * 0.37) % 0.62));
-      c.fillStyle = `rgba(${12 + (i % 3) * 14},${8 + (i % 2) * 6},${34 + (i % 3) * 24},${0.4 * a})`;
+      c.fillStyle = `rgba(${96 + (i % 3) * 22},${92 + (i % 2) * 24},${18 + (i % 3) * 6},${0.38 * a})`;
       circle(c, z.x + cos(q) * d, z.y + sin(q) * d, z.radius * 0.26 + sin(now * 1.7 + i) * 12);
       c.fill();
     }
+    c.lineCap = 'round';
+    for (let i = 0; i < 6; i++) { // the smell goes up
+      const d = z.radius * (0.2 + ((i * 0.41) % 0.6));
+      const k = (now * 0.55 + i * 0.31) % 1;
+      const [x, y] = [z.x + cos(i * 2.4) * d, z.y + sin(i * 2.4) * d - k * 50];
+      c.beginPath();
+      for (let n = 0; n <= 8; n++) c.lineTo(x + sin(n * 1.5 - now * 5 + i) * 7, y - n * 6);
+      c.strokeStyle = `rgba(222,240,96,${a * sin(k * PI) * 0.85})`;
+      c.lineWidth = 4;
+      c.stroke();
+    }
+    c.fillStyle = `rgba(14,12,8,${a})`; // and the flies have noticed
+    for (let i = 0; i < 6; i++) { circle(c, z.x + sin(now * (3.1 + i * 0.4) + i) * z.radius * 0.6, z.y + cos(now * (2.3 + i * 0.5) + i * 2) * z.radius * 0.6, 3.5); c.fill(); }
   },
   venom(c, z, { left, age, now }) {
     const up = min(1, left * 2);
@@ -915,15 +952,17 @@ export const ORIGINAL_FX = {
     play(e, big === 2 ? 'bigblast' : 'mineblast', x, y);
   },
   lob(e, x, y, p) {
-    const smoke = p.k === 'smoke';
-    const c0 = smoke ? '#5a3ab0' : '#e8d23a';
+    const smoke = p.k === 'smoke'; // no bomb at all: a cloud that rolls over from Riki
+    const c0 = smoke ? '#9aa81e' : '#e8d23a';
     e.anim(p.d, (c, k, now) => {
-      const h = sin(k * PI) * (smoke ? 60 : 190);
+      const h = sin(k * PI) * (smoke ? 0 : 190);
       const [px, py] = [x + (p.x - x) * k, y + (p.y - y) * k];
       ellipse(c, px, py, 16, 11);
       c.fillStyle = 'rgba(6,8,10,0.3)';
       c.fill();
-      if (smoke) { circle(c, px, py - h, 15); fillStroke(c, '#2c2a3c'); } else {
+      if (smoke) {
+        for (let i = 0; i < 5; i++) { c.fillStyle = `rgba(${110 + i * 8},${118 - i * 6},24,0.6)`; circle(c, x + (px - x) * (1 - i * 0.18) + cos(i * 2.4) * 10, y + (py - y) * (1 - i * 0.18) + sin(i * 2.4) * 10, 22 - i * 3); c.fill(); }
+      } else {
         c.save();
         c.translate(px, py - h);
         c.rotate(now * 7);
@@ -1154,18 +1193,31 @@ export const ORIGINAL_FX = {
     setTimeout(() => { const u = e.unit(p.u); if (u) cloud(e, u.px, u.py, 6, 34, '#b8a888', 130); }, p.d * 1000);
     play(e, 'splash', x, y);
   },
+  /** Blink Strike (the server still calls it a tongue): Riki is there at once, the finka first. */
   tongue(e, x, y, p) {
-    e.anim(p.d + 0.16, (c, k) => {
+    e.anim(p.d + 0.18, (c, k) => {
+      const a = e.unit(p.a);
+      if (!a) return;
+      c.lineCap = 'round';
+      for (const [o, w] of [[0, 12], [20, 5], [-20, 5]]) {
+        const l = Math.hypot(a.px - x, a.py - y) || 1;
+        const [ox, oy] = [(-(a.py - y) / l) * o, ((a.px - x) / l) * o];
+        line(c, x + ox, y + oy, a.px + ox, a.py + oy, w * (1 - k), `rgba(200,220,255,${0.8 * (1 - k)})`);
+      }
+    });
+    setTimeout(() => { // the blade goes in
       const [a, b] = [e.unit(p.a), e.unit(p.b)];
       if (!a || !b) return;
-      const g = min(1, k * 6);
-      const [tx, ty] = [a.px + (b.px - a.px) * g, a.py + (b.py - a.py) * g];
-      c.lineCap = 'round';
-      line(c, a.px, a.py, tx, ty, 13, '#7a1a2a');
-      line(c, a.px, a.py, tx, ty, 8, '#e0506a');
-      circle(c, tx, ty, 13);
-      fillStroke(c, '#e0506a');
-    });
+      const w = atan2(b.py - a.py, b.px - a.px);
+      const [tx, ty] = [b.px, b.py];
+      e.anim(0.22, (c, k) => {
+        const d = 34 * k;
+        poly(c, [tx + cos(w) * (26 + d), ty + sin(w) * (26 + d), tx - cos(w) * (60 - d) - sin(w) * 9, ty - sin(w) * (60 - d) + cos(w) * 9, tx - cos(w) * (60 - d) + sin(w) * 9, ty - sin(w) * (60 - d) - cos(w) * 9]);
+        c.fillStyle = `rgba(235,245,255,${1 - k})`;
+        c.fill();
+      });
+      e.burst(tx, ty, 9, 240, { c: '#e02a1a', r: 5 });
+    }, p.d * 1000);
     play(e, 'tongue', x, y);
   },
   backstab(e, x, y, p) {

@@ -215,6 +215,8 @@ export class Renderer {
     const a = { walk: null, windup: null, swing: null, cast: null, t: this.now + (e.id % 17) };
     const moving = e.moveBlend > 0.35;
     if (moving) a.walk = e.walk;
+    if (moving || e.atk || e.casting) e.busy = this.now;
+    a.rest = this.now - (e.busy ?? -9) > 1.6; // long enough with nothing to do to sit down (Riki)
     if (e.atk) {
       const t = rt - e.atk.t;
       const { point, interval } = e.atk;
