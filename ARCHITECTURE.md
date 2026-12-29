@@ -561,7 +561,7 @@ A new hero needs all of this. The tests say what is still missing.
 | What the abilities do | `server/sim/originals.js` |
 | When bots use them, and which lane they take | `server/sim/botskills.js`, `server/sim/bots.js` |
 | Body | `tools/sculpt/heroes/<id>.js`, listed in `tools/sculpt/index.js`, then `node tools/build-models.js <id>` |
-| How the hero stands, strikes and casts | `client/gl/stances.js`. The body names its stance, `GESTURE` has the abilities. Who is not built like a human needs a rig in `client/gl/figure.js`, such as `serpent` or `drake`. A rider stays a human: the body sets `mount`, the bones of the animal under her begin with `m`, and `prowl()` moves them (Luna). A model has at most `MAX_BONES` bones (`client/gl/rig.js`). What one does while standing around can be a `fidget` of the stance (`FIDGETS` in `figure.js`) |
+| How the hero stands, strikes and casts | `client/gl/stances.js`. The body names its stance, `GESTURE` has the abilities. Who is not built like a human needs a rig in `client/gl/figure.js`, such as `serpent` or `drake`. A rider stays a human: the body sets `mount`, the bones of the animal under her begin with `m`, and `prowl()` moves them (Luna). A model has at most `MAX_BONES` bones (`client/gl/rig.js`). What one does while standing around can be a `fidget` of the stance (`FIDGETS` in `figure.js`). A stance with `sit` sits down after a moment of doing nothing (Riki on his cardboard) |
 | Spells and missiles in 3D | `client/originals3d.js` |
 | Figure, weapon, spells and missiles on the flat map | `look` in the data, `client/originals2d.js` |
 | Colour of the magic, sounds of weapon and missile | `client/magic.js` (`HERO_COLOR`), `client/audio.js` (`HERO`, `IMPACT`) |

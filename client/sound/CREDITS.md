@@ -55,6 +55,7 @@ Weapons, spells, beasts, footsteps, birds, wind and water, all from [OpenGameArt
 - [Footsteps Leather, Cloth, Armor](https://opengameart.org/content/footsteps-leather-cloth-armor) by HaelDB
 - [Forest bird sounds](https://opengameart.org/content/forest-bird-sounds) by pauliuw
 - [Freeze Spell](https://opengameart.org/content/freeze-spell-0) by artisticdude
+- [Gastric Distress](https://opengameart.org/content/gastric-distress) by LFA
 - [Ghost breath](https://opengameart.org/content/ghost-breath) by qubodup
 - [Ghost Monster Voice Moaning & Growling](https://opengameart.org/content/ghost-monster-voice-moaning-growling) by qubodup
 - [Glass Break](https://opengameart.org/content/glass-break) by Till Behrend

@@ -19,7 +19,6 @@ const GOLD = [2.2, 1.5, 0.4];
 const MOON = [1.3, 1.8, 3];
 const PINK = [2.2, 0.35, 1.2];
 const VENOM = [0.75, 1.5, 0.14];
-const INK = [0.05, 0.035, 0.11];
 const FOAM = [0.75, 1, 1.1];
 const WISP = [0.85, 2.2, 0.32]; // the light in the lanterns of the Witch Doctor
 const CURSE = [1.5, 0.36, 1.9];
@@ -28,8 +27,32 @@ const FROST = [0.55, 1.25, 2.1];
 const PALE = [0.62, 0.86, 1.05]; // breath in cold air
 const LAVA = [2.3, 0.75, 0.13];
 
+const STINK = [0.2, 0.23, 0.035]; // what comes out of Riki
+const STINK_BROWN = [0.24, 0.15, 0.03];
+const GAS = [1.1, 1.05, 0.08]; // the fresh one, bright enough to be seen on any ground
+
 const spot = (r) => { const a = random() * TAU; const d = sqrt(random()) * r; return [cos(a) * d, sin(a) * d]; };
 const play = (e, name, x, z) => e.g.sound.play(name, { px: x, py: z });
+
+/** Riki lets one go: a blast out of his behind, which is turned towards the spot, and it rolls over there. */
+function fart(e, x, z, p) {
+  const l = Math.hypot(p.x - x, p.y - z) || 1;
+  const [c, s] = [(p.x - x) / l, (p.y - z) / l];
+  const a = [x + c * 26, e.ground(x, z) + 48, z + s * 26];
+  const b = [p.x, e.ground(p.x, p.y) + 30, p.y];
+  for (let i = 0; i < 44; i++) {
+    const side = rnd(-0.55, 0.55);
+    const v = rnd(60, 440);
+    e.bit(...a, { kind: P.smoke, c: random() < 0.25 ? STINK_BROWN : GAS, a: 1, r: rnd(22, 40), vx: (c - s * side) * v, vz: (s + c * side) * v, vy: rnd(-20, 110), life: rnd(0.7, 1.4), drag: 3, grow: 48, add: 0.3 });
+  }
+  e.flash(...a, 70, GAS, 0.25);
+  e.show3(p.d + 0.12, (sh, k) => {
+    const q = min(1, k * 1.6);
+    const at = [lerp(a[0], b[0], q), lerp(a[1], b[1], q), lerp(a[2], b[2], q)];
+    if (random() < 0.8) e.bit(at[0] + rnd(-12, 12), at[1] + rnd(-12, 12), at[2] + rnd(-12, 12), { kind: P.smoke, c: GAS, a: 0.9, r: rnd(24, 40), vy: rnd(0, 40), life: 0.8, grow: 34, add: 0.25 });
+    sh.ribbon([a, at], (t) => 18 * t * (1 - k), [0.55, 0.66, 0.08], (1 - k) * 0.7, R.solid);
+  });
+}
 
 // --- what flies -----------------------------------------------------------------------------------------------
 
@@ -189,17 +212,25 @@ export const ORIGINAL_ZONES3 = {
     for (let i = count(dt * (40 + k * 90)); i > 0; i--) e.bit(z.x, top, z.y, { kind: P.spark, stretch: 5, c: [3, 1.9, 0.6], r: 3, vx: rnd(-170, 170), vz: rnd(-170, 170), vy: rnd(40, 300), g: 520, life: 0.45 });
     if (random() < dt * (7 + k * 16)) e.bit(z.x + rnd(-8, 8), top, z.y + rnd(-8, 8), { kind: P.smoke, c: [0.3, 0.27, 0.25], a: 0.4, r: rnd(9, 16), vy: rnd(60, 130), vx: rnd(-20, 20), vz: rnd(-20, 20), life: 0.9, grow: 32, add: 0 });
   },
+  /** The cloud Riki leaves behind: green and brown, with flies in it and the smell going up in wavy lines. */
   smoke(e, s, z, left, age, now, dt) {
     const a = min(1, age * 5 + 0.2) * clamp(left / 0.5);
-    s.mark(D.scorch, z.x, z.y, z.radius * 1.12, [0.02, 0.014, 0.05], a * 0.8, { seed: (z.id * 0.13) % 1, add: 0 });
-    s.mark(D.fumes, z.x, z.y, z.radius, [0.045, 0.03, 0.11], a, { add: 0 });
-    s.mark(D.ring, z.x, z.y, z.radius, [0.4, 0.3, 1.1], a * 0.8, { x: 30, y: 3, z: 0.04, add: 0.6 });
-    for (let i = count(dt * 62 * (age < 0.4 ? 4 : 1)); i > 0; i--) {
+    s.mark(D.scorch, z.x, z.y, z.radius * 1.12, [0.04, 0.035, 0.006], a * 0.7, { seed: (z.id * 0.13) % 1, add: 0 });
+    s.mark(D.fumes, z.x, z.y, z.radius, [0.11, 0.13, 0.015], a, { add: 0 });
+    s.mark(D.ring, z.x, z.y, z.radius, [0.7, 0.85, 0.1], a * 0.8, { x: 30, y: 3, z: 0.04, add: 0.6 });
+    for (let i = count(dt * 56 * (age < 0.4 ? 4 : 1)); i > 0; i--) {
       const [px, pz] = spot(z.radius * 0.94);
       const y = e.ground(z.x + px, z.y + pz);
-      e.bit(z.x + px, y + rnd(10, 80), z.y + pz, { kind: P.smoke, c: random() < 0.25 ? [0.1, 0.06, 0.24] : INK, a: 0.75, r: rnd(36, 64), vx: -pz * 0.28, vz: px * 0.28, vy: rnd(4, 26), life: rnd(0.9, 1.6), drag: 0.5, grow: 16, spin: 0.6, add: 0 });
+      e.bit(z.x + px, y + rnd(10, 80), z.y + pz, { kind: P.smoke, c: random() < 0.3 ? STINK_BROWN : STINK, a: 0.68, r: rnd(36, 64), vx: -pz * 0.28, vz: px * 0.28, vy: rnd(4, 26), life: rnd(0.9, 1.6), drag: 0.5, grow: 16, spin: 0.6, add: 0 });
     }
-    if (random() < dt * 9) { const [px, pz] = spot(z.radius * 0.8); e.bit(z.x + px, e.ground(z.x + px, z.y + pz) + 50, z.y + pz, { kind: P.star, c: [0.7, 0.5, 1.9], r: 7, vy: 30, life: 0.7 }); }
+    for (let i = 0; i < 7; i++) {
+      const d = z.radius * (0.2 + ((i * 0.37) % 0.6));
+      const [x, y] = [z.x + cos(i * 2.4) * d, z.y + sin(i * 2.4) * d];
+      const k = (now * 0.55 + i * 0.31) % 1;
+      const h = e.ground(x, y) + 40 + k * 90;
+      s.ribbon(Array.from({ length: 8 }, (_, n) => [x + sin(n * 1.5 - now * 5 + i) * 10, h + n * 9, y]), (q) => 4.5 * sin(q * PI), [0.85, 1.05, 0.14], a * sin(k * PI) * 0.8, R.solid);
+    }
+    if (random() < dt * 14) { const [px, pz] = spot(z.radius * 0.7); e.bit(z.x + px, e.ground(z.x + px, z.y + pz) + rnd(40, 110), z.y + pz, { kind: P.flake, c: [0.015, 0.015, 0.012], r: 3.4, vx: rnd(-110, 110), vz: rnd(-110, 110), vy: rnd(-40, 40), life: 0.45, add: 0 }); }
   },
   /** Pools of venom that bubble and smoke. */
   venom(e, s, z, left, age, now, dt) {
@@ -452,7 +483,7 @@ const BUFF = {
     if (often(13)) e.flame(u.px + rnd(-18, 18), u.py + rnd(-18, 18), y + rnd(6, top * 0.7), 11);
     if (often(9)) e.bit(u.px + rnd(-20, 20), y + rnd(20, top * 0.8), u.py + rnd(-20, 20), { kind: P.flake, c: [1.6, 0.55, 0.05], r: rnd(3, 6), g: 260, life: 0.8, add: 0.3 });
   },
-  ink_cloud(e, s, u, b, { y, top, often }) { if (often(9)) e.bit(u.px + rnd(-14, 14), y + top * 0.85, u.py + rnd(-14, 14), { kind: P.smoke, c: INK, a: 0.7, r: rnd(12, 20), vy: 16, life: 0.7, grow: 12, add: 0 }); },
+  ink_cloud(e, s, u, b, { y, top, often }) { if (often(9)) e.bit(u.px + rnd(-14, 14), y + top * 0.85, u.py + rnd(-14, 14), { kind: P.smoke, c: STINK, a: 0.7, r: rnd(12, 20), vy: 16, life: 0.7, grow: 12, add: 0 }); },
   poison_darts(e, s, u, b, { y, top, often }) {
     if (often(3 + 3 * b.stacks)) e.bit(u.px + rnd(-20, 20), y + rnd(10, top * 0.8), u.py + rnd(-20, 20), { kind: random() < 0.5 ? P.ring : P.glow, c: VENOM, a: 0.85, r: rnd(3, 6 + b.stacks * 0.5), vy: rnd(20, 50), life: 0.8, drag: 0.6 });
   },
@@ -532,7 +563,7 @@ export const AURAS3 = { body: BODY, buff: BUFF };
 
 /** What an effect does to the colour of a body: tint and light around the edges, each [r, g, b, how much]. */
 export const BUFF_LOOK = {
-  dormancy: { tint: [0.5, 1.25, 1.1, 0.4], rim: [0.3, 1.5, 1.25, 0.7] }, sticky_stew: { tint: [0.95, 0.8, 0.2, 0.34] }, treacle: { tint: [1.1, 0.55, 0.1, 0.32] }, ink_cloud: { tint: [0.14, 0.09, 0.34, 0.6] },
+  dormancy: { tint: [0.5, 1.25, 1.1, 0.4], rim: [0.3, 1.5, 1.25, 0.7] }, sticky_stew: { tint: [0.95, 0.8, 0.2, 0.34] }, treacle: { tint: [1.1, 0.55, 0.1, 0.32] }, ink_cloud: { tint: [0.42, 0.5, 0.06, 0.45] },
   'hot_wax:burn': { tint: [0.6, 0.85, 1.5, 0.34], rim: [0.6, 1.1, 2.4, 0.5] }, hot_wax: { tint: [0.65, 0.9, 1.6, 0.55] }, poison_darts: { tint: [0.6, 1.2, 0.2, 0.26] }, deep_thorn: { tint: [0.7, 1.35, 0.2, 0.42], rim: [0.9, 1.9, 0.2, 0.6] }, brine_jet: { tint: [0.45, 0.8, 1.05, 0.3] },
   maledict: { tint: [0.95, 0.4, 1.3, 0.3], rim: [1.3, 0.25, 1.7, 0.55] }, paralyzing_cask: { tint: [1.2, 0.85, 0.5, 0.34] }, ice_path: { tint: [0.55, 0.9, 1.5, 0.55] }, 'dual_breath:ice': { tint: [0.5, 0.8, 1.35, 0.32] },
   dual_breath: { rim: [1.9, 0.6, 0.1, 0.5] }, liquid_fire: { tint: [1.3, 0.5, 0.12, 0.26], rim: [2, 0.65, 0.1, 0.5] }, macropyre: { tint: [1.4, 0.45, 0.1, 0.36], rim: [2.3, 0.7, 0.1, 0.7] },
@@ -591,8 +622,9 @@ export const ORIGINAL_FX3 = {
     e.g.shake(big === 2 ? 14 : 7);
     play(e, big === 2 ? 'bigblast' : 'mineblast', x, z);
   },
-  /** A bomb full of glue, or a smoke bomb, thrown to a spot. */
+  /** A bomb full of glue, thrown to a spot; or what Riki sends over instead. */
   lob(e, x, z, p) {
+    if (p.k === 'smoke') return fart(e, x, z, p);
     const u = e.unit(p.u);
     const a = u ? e.tipOf(u) : [x, e.ground(x, z) + 70, z];
     const b = [p.x, e.ground(p.x, p.y) + 6, p.y];
@@ -977,17 +1009,24 @@ export const ORIGINAL_FX3 = {
     setTimeout(() => { const u = e.unit(p.u); if (u) e.dust(u.px, u.py, 7, 22, 140); }, p.d * 1000);
     play(e, 'splash', x, z);
   },
+  /** Blink Strike (the server still calls it a tongue): Riki is there at once, the finka first. */
   tongue(e, x, z, p) {
-    e.show3(p.d + 0.16, (s, k) => {
+    const from = [x, e.ground(x, z) + 56, z];
+    e.show3(p.d + 0.18, (s, k) => {
+      const a = e.unit(p.a);
+      if (!a) return;
+      const to = e.unitMid(a, 0.55);
+      for (const [h, w] of [[0, 10], [26, 4], [-24, 4]]) s.ribbon([[from[0], from[1] + h, from[2]], [to[0], to[1] + h, to[2]]], (q) => w * q, [1.3, 1.6, 2], (1 - k) * 0.85);
+    });
+    setTimeout(() => { // the blade goes in
       const [a, b] = [e.unit(p.a), e.unit(p.b)];
       if (!a || !b) return;
-      const from = a.fig?.joint('head', [0, 0, 0]) ?? e.unitMid(a, 0.8);
-      const to = e.unitMid(b, 0.6);
-      const g = min(1, k * 6);
-      const pts = Array.from({ length: 9 }, (_, i) => { const q = (i / 8) * g; return [lerp(from[0], to[0], q), lerp(from[1], to[1], q) - sin(q * PI) * 14 * (1 - k), lerp(from[2], to[2], q)]; });
-      s.ribbon(pts, 7, [0.95, 0.16, 0.26], 1, R.solid);
-      s.dot(...pts.at(-1), 15, [0.95, 0.16, 0.26], 1, P.flake, { add: 0 });
-    });
+      const [u, v] = [e.unitMid(a, 0.6), e.unitMid(b, 0.55)];
+      const past = v.map((q, i) => q + (q - u[i]) * 0.5);
+      e.show3(0.2, (s, k) => s.ribbon([u.map((q, i) => lerp(q, v[i], k)), past], (q) => 12 * sin(q * PI) * (1 - k), [2.6, 2.9, 3.3], 1 - k));
+      e.flash(...v, 90, [2, 2.3, 2.8], 0.14);
+      e.spray(...v, 10, 260, { kind: P.spark, stretch: 4, c: [1.9, 0.12, 0.06], r: 3.4, g: 600, life: 0.35 });
+    }, p.d * 1000);
     e.dust(x, z, 5, 16, 100);
     play(e, 'tongue', x, z);
   },

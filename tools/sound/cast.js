@@ -3,6 +3,7 @@
 //   who: the person behind the voice, as one would describe it to an actor
 //   how: directions for single occasions; the others are in HOW, or in DEEP
 //   deep: a voice that must stay low, see DEEP. calm: exclamation marks are read as full stops, which also keeps a voice down
+//   native: words that are read out in their own spelling
 //   heads: several voices in one hero, who take turns: the first line of every list belongs to the first of them, the next to the second ...
 //   pitch: how high the voice should be (Hz); of several takes the one that comes close is chosen. Otherwise the middle of all takes
 //   room: where the voice is heard, and how much of the place, see tools/sound/speech.js
@@ -120,8 +121,14 @@ export const CAST = {
     pitch: 95, deep: true,
   },
   zilk: {
-    who: 'A sly young thief, male, about twenty-five. Light, quick, smooth tenor voice, smug half-whisper, always amused.',
-    how: { attack: 'Whispers it smugly from behind.', ult: 'A gleeful, triumphant whisper.' },
+    who: 'A young Russian street tough, a gopnik, male, about twenty-five, speaking English with a very thick Russian accent: hard rolled r, flat hard vowels, v instead of w. Low-pitched, rough, hoarse chest voice of a heavy smoker, lazy and cocky, never high, never squeaky, but every word clear.',
+    pitch: 120, calm: true,
+    // his swearing and slang are read from Russian letters, or the model makes mush of it; the bubble above his head keeps the Latin ones
+    native: { 'yebushki vorobushki': 'ебушки воробушки', blyat: 'блять', suka: 'сука', shukher: 'шухер', ladno: 'ладно', basar: 'базар', bratan: 'братан', fraer: 'фраер', zona: 'зона', atas: 'атас' },
+    how: {
+      start: 'The battle is about to begin: squats, looks up, lazy, cocky and low.', order: 'Bored and grumbling, casual, at a relaxed speaking volume.', attack: 'A low street threat through the teeth, quick and sharp, without shouting.',
+      kill: 'Mocking, pleased with himself.', ult: 'A low hissed warning, then gloating.',
+    },
   },
   bryony: {
     who: 'A venomous snake woman, female. Husky, sensual, raspy voice, slow and hissing, stretches every s, sweet and dangerous.',
@@ -204,7 +211,8 @@ export function script(lines) {
     const { heads = [cast] } = cast;
     const speaker = (i) => heads[i % heads.length];
     const voice = (c) => (heads.length > 1 ? { voice: `${who} ${heads.indexOf(c) + 1}` } : {});
-    const add = (c, id, key, text, say, how, cry = false) => out.push({ who, id, key, text, say: SAY[text] ?? say, how: `${c.who} ${how}`, pitch: c.pitch, cry, ...voice(c) });
+    const native = (c, say) => Object.entries(c.native ?? {}).reduce((t, [latin, own]) => t.replace(new RegExp(latin, 'gi'), own), say);
+    const add = (c, id, key, text, say, how, cry = false) => out.push({ who, id, key, text, say: SAY[text] ?? native(c, say), how: `${c.who} ${how}`, pitch: c.pitch, cry, ...voice(c) });
     if (who === 'announcer') {
       for (const [mood, list] of Object.entries(NEWS)) list.forEach((t, i) => add(cast, `${mood}${i}`, t, t, `${t[0].toUpperCase()}${t.slice(1)}.`, NEWS_HOW[mood]));
       continue;
