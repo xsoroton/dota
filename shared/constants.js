@@ -1,7 +1,7 @@
 // Values shared by the authoritative server and the browser client.
 
 // shown in the lobby; the same as --product-version in cmd/lancients/main.go (a test compares them)
-export const VERSION = '0.4.1';
+export const VERSION = '0.4.2';
 
 export const TICK_RATE = 30;
 export const DT = 1 / TICK_RATE;
