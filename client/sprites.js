@@ -191,7 +191,7 @@ export function humanoid(c, L, a) {
       c.save();
       c.translate(0.34 * S, 0.68 * m * S);
       c.rotate((armAngle(a, 0.3, 1.45, -0.95) - castUp * 0.6) * m);
-      WEAPONS.hatchet(c, S, m > 0 ? '#8d97a4' : '#c8302a', m);
+      WEAPONS.hatchet(c, S, m > 0 ? '#8d97a4' : '#7c3530', m);
       hand(0, 0);
       c.restore();
     }
@@ -291,9 +291,10 @@ export function humanoid(c, L, a) {
     for (let x = -0.46; x < 0.5; x += 0.18) line(c, x * S, -0.9 * S, x * S, 0.9 * S, 0.08 * S, L.stripes);
     c.restore();
   }
-  if (L.quilt) { // a padded jacket, the scarf in front and the bottle in its pocket
+  if (L.quilt) { // a padded jacket with a number on the chest and a bottle in its pocket
     for (const y of [-0.56, -0.28, 0.28, 0.56]) line(c, -0.4 * S, y * S, 0.3 * S, y * S, 0.05 * S, L.quilt);
-    line(c, 0.2 * S, -0.08 * S, 0.66 * S, -0.16 * S, 0.17 * S, L.muffler);
+    line(c, 0.32 * S, 0.12 * S, 0.32 * S, 0.42 * S, 0.13 * S, '#a39d8d');
+    line(c, 0.32 * S, 0.17 * S, 0.32 * S, 0.37 * S, 0.05 * S, '#26282c');
     c.save();
     c.translate(0.2 * S, -0.5 * S);
     c.rotate(-0.35);
@@ -361,18 +362,28 @@ export function humanoid(c, L, a) {
       c.fill();
     }
     circle(c, 0.53 * S, 0, 0.11 * S);
-    c.fillStyle = '#c4463c';
+    c.fillStyle = '#b0574a';
     c.fill();
     line(c, 0.46 * S, -0.15 * S, 0.47 * S, 0.16 * S, 0.06 * S, '#35100f');
     line(c, 0.47 * S, -0.09 * S, 0.47 * S, -0.04 * S, 0.06 * S, '#f0dfa8');
-    ellipse(c, -0.04 * S, 0.42 * S, 0.22 * S, 0.16 * S);
+    ellipse(c, -0.04 * S, 0.44 * S, 0.24 * S, 0.17 * S);
+    fillStroke(c, L.fur);
+    ellipse(c, -0.05 * S, 0.42 * S, 0.16 * S, 0.1 * S);
+    c.fillStyle = L.ushanka;
+    c.fill();
+    ellipse(c, -0.08 * S, -0.58 * S, 0.21 * S, 0.33 * S, 0.3);
+    fillStroke(c, L.fur);
+    ellipse(c, -0.08 * S, -0.56 * S, 0.13 * S, 0.24 * S, 0.3);
+    c.fillStyle = L.ushanka;
+    c.fill();
+    // fur all around, the cloth crown with its crossing seams inside
+    ellipse(c, -0.03 * S, 0, 0.42 * S, 0.47 * S);
+    fillStroke(c, L.fur);
+    ellipse(c, -0.08 * S, 0, 0.29 * S, 0.35 * S);
     fillStroke(c, L.ushanka);
-    ellipse(c, -0.08 * S, -0.55 * S, 0.17 * S, 0.3 * S, 0.3);
-    fillStroke(c, L.ushanka);
-    ellipse(c, -0.04 * S, 0, 0.37 * S, 0.44 * S);
-    fillStroke(c, L.ushanka);
-    ellipse(c, 0.2 * S, 0, 0.13 * S, 0.3 * S);
-    fillStroke(c, '#b9b0a0');
+    line(c, -0.35 * S, 0, 0.19 * S, 0, 0.03 * S, L.quilt);
+    line(c, -0.22 * S, -0.29 * S, 0.06 * S, 0.29 * S, 0.03 * S, L.quilt);
+    line(c, -0.22 * S, 0.29 * S, 0.06 * S, -0.29 * S, 0.03 * S, L.quilt);
   }
   if (L.beret) { // pulled to the right, the badge in front on the left
     ellipse(c, 0.02 * S, 0.08 * S, 0.42 * S, 0.48 * S);
