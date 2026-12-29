@@ -340,7 +340,7 @@ export const HEROES = {
     start: ['tango', 'gauntlets', 'quelling', 'ring_prot'],
     build: ['boots', 'bulwark', 'phase_boots', 'blink', 'thorn_mail', 'spellbreaker', 'cuirass', 'titan_heart'],
     blurb: 'Jumps into the enemy team, forces everyone to hit him and spins them to death.',
-    look: { body: '#b3372b', trim: '#8b9099', skin: '#c8402f', hair: '#1c1412', weapon: 'axe', size: 1.12, mane: 0.75, eyes: '#ffe2a0' },
+    look: { body: '#5b5b59', trim: '#5b5b59', skin: '#d0a28b', hair: '#6b5a4f', weapon: 'axes', size: 1.12, ushanka: '#46474a', fur: '#6e6156', quilt: '#333436', bottle: '#4d7a5c' },
   }),
   morg: H({
     name: 'Pudge', title: 'the Butcher', roles: ['Tank', 'Ganker'], attr: 'str', melee: true, complexity: 2,

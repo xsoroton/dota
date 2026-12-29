@@ -33,8 +33,13 @@ const DEEP = {
 
 export const CAST = {
   korgath: {
-    who: 'Very deep male bass voice, extremely low pitch, rough and gravelly. A brutal, grim barbarian, about forty.',
-    pitch: 100, deep: true,
+    who: 'A Russian village man, male, about fifty, speaking English with a Russian accent. Low, hoarse, husky voice. Cheerfully tipsy, but he pronounces every word clearly and distinctly.',
+    pitch: 110, calm: true,
+    how: {
+      start: 'Proud and a little offended, speaking to the whole village, every word clear.', order: 'A short, good-natured, casual answer, clear.',
+      attack: 'Picks a fight: belligerent and rough, every word clear.', kill: 'Pleased with himself, mocking, clear.', ult: 'A big, proud announcement from deep in the chest, clear.',
+      death: 'Dying: weak and sad, slowly, the words fall apart into a last sigh.', respawn: 'Just woke up with a hangover, groaning but clear.',
+    },
   },
   morg: {
     who: 'Extremely low-pitched male bass voice, wet, gurgling and throaty, slow and greedy, with a hungry chuckle. A fat butcher demon.',

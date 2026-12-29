@@ -11,17 +11,12 @@ export const TEAM_COLOR = ['#f0c24a', '#e0503c', '#b0a890'];
 // --- weapons: drawn at the hand, pointing towards +x, in units of half a shoulder width ------------------
 
 const WEAPONS = {
-  axe(c, S) {
-    line(c, -0.5 * S, 0, 1.25 * S, 0, 0.14 * S, '#5b3d22');
-    for (const m of [1, -1]) {
-      c.beginPath();
-      c.moveTo(0.78 * S, 0.05 * m * S);
-      c.quadraticCurveTo(0.62 * S, 0.5 * m * S, 0.55 * S, 0.62 * m * S);
-      c.quadraticCurveTo(1.05 * S, 0.78 * m * S, 1.4 * S, 0.42 * m * S);
-      c.quadraticCurveTo(1.12 * S, 0.3 * m * S, 1.12 * S, 0.05 * m * S);
-      c.closePath();
-      fillStroke(c, '#c9ced6');
-    }
+  /** One of Axe's two, smaller than the war axe: a hatchet with its edge to the outside. */
+  hatchet(c, S, head, side) {
+    line(c, -0.3 * S, 0, 0.95 * S, 0, 0.13 * S, '#8a5a2e');
+    poly(c, [0.58 * S, 0, 0.5 * S, 0.52 * side * S, 1.08 * S, 0.54 * side * S, 0.92 * S, 0, 0.9 * S, -0.14 * side * S, 0.62 * S, -0.14 * side * S]);
+    fillStroke(c, head);
+    line(c, 0.53 * S, 0.49 * side * S, 1.04 * S, 0.51 * side * S, 0.07 * S, '#e8eef4');
   },
   cleaver(c, S) {
     line(c, -0.3 * S, 0, 0.5 * S, 0, 0.16 * S, '#4b2f1c');
@@ -190,6 +185,16 @@ export function humanoid(c, L, a) {
       hand(0, 0);
       c.restore();
     }
+  } else if (w === 'axes') {
+    // one in each hand, and they take turns
+    for (const m of [1, -1]) {
+      c.save();
+      c.translate(0.34 * S, 0.68 * m * S);
+      c.rotate((armAngle(a, 0.3, 1.45, -0.95) - castUp * 0.6) * m);
+      WEAPONS.hatchet(c, S, m > 0 ? '#8d97a4' : '#7c3530', m);
+      hand(0, 0);
+      c.restore();
+    }
   } else if (w === 'bow') {
     const pull = a.windup ?? 0;
     const bx = 0.72 * S;
@@ -230,7 +235,7 @@ export function humanoid(c, L, a) {
     }
   } else if (ORIGINAL_ARMS[w]) ORIGINAL_ARMS[w](c, S, L, a, { hand, arm: (...o) => armAngle(a, ...o), up: castUp });
   else {
-    const twoHanded = ['greatsword', 'longsword', 'totem', 'axe', 'katana', 'hammer', 'anchor'].includes(w);
+    const twoHanded = ['greatsword', 'longsword', 'totem', 'katana', 'hammer', 'anchor'].includes(w);
     const ang = armAngle(a, 0.55, 1.55, -1.05) - castUp * 0.6;
     const ranged = ['staff', 'crook', 'scythe', 'bomb', 'bolt'].includes(w);
     c.save();
@@ -286,6 +291,18 @@ export function humanoid(c, L, a) {
     for (let x = -0.46; x < 0.5; x += 0.18) line(c, x * S, -0.9 * S, x * S, 0.9 * S, 0.08 * S, L.stripes);
     c.restore();
   }
+  if (L.quilt) { // a padded jacket with a number on the chest and a bottle in its pocket
+    for (const y of [-0.56, -0.28, 0.28, 0.56]) line(c, -0.4 * S, y * S, 0.3 * S, y * S, 0.05 * S, L.quilt);
+    line(c, 0.32 * S, 0.12 * S, 0.32 * S, 0.42 * S, 0.13 * S, '#a39d8d');
+    line(c, 0.32 * S, 0.17 * S, 0.32 * S, 0.37 * S, 0.05 * S, '#26282c');
+    c.save();
+    c.translate(0.2 * S, -0.5 * S);
+    c.rotate(-0.35);
+    ellipse(c, 0, 0, 0.21 * S, 0.11 * S);
+    fillStroke(c, L.bottle);
+    line(c, 0.14 * S, 0, 0.36 * S, 0, 0.08 * S, L.bottle);
+    c.restore();
+  }
   for (const m of [1, -1]) {
     ellipse(c, -0.02 * S, 0.74 * m * S, 0.36 * S, 0.28 * S);
     fillStroke(c, L.trim);
@@ -334,6 +351,40 @@ export function humanoid(c, L, a) {
       fillStroke(c, '#9fe0ff', '#c9a25a', 2);
     }
   }
+  if (L.ushanka) {
+    // the face of a long night, then the hat with its flaps: one lies, the other stands out
+    ellipse(c, 0.36 * S, 0.17 * S, 0.14 * S, 0.12 * S);
+    c.fillStyle = '#5b2a66';
+    c.fill();
+    for (const m of [1, -1]) {
+      circle(c, 0.38 * S, 0.15 * m * S, 0.045 * S);
+      c.fillStyle = '#1a1210';
+      c.fill();
+    }
+    circle(c, 0.53 * S, 0, 0.11 * S);
+    c.fillStyle = '#b0574a';
+    c.fill();
+    line(c, 0.46 * S, -0.15 * S, 0.47 * S, 0.16 * S, 0.06 * S, '#35100f');
+    line(c, 0.47 * S, -0.09 * S, 0.47 * S, -0.04 * S, 0.06 * S, '#f0dfa8');
+    ellipse(c, -0.04 * S, 0.44 * S, 0.24 * S, 0.17 * S);
+    fillStroke(c, L.fur);
+    ellipse(c, -0.05 * S, 0.42 * S, 0.16 * S, 0.1 * S);
+    c.fillStyle = L.ushanka;
+    c.fill();
+    ellipse(c, -0.08 * S, -0.58 * S, 0.21 * S, 0.33 * S, 0.3);
+    fillStroke(c, L.fur);
+    ellipse(c, -0.08 * S, -0.56 * S, 0.13 * S, 0.24 * S, 0.3);
+    c.fillStyle = L.ushanka;
+    c.fill();
+    // fur all around, the cloth crown with its crossing seams inside
+    ellipse(c, -0.03 * S, 0, 0.42 * S, 0.47 * S);
+    fillStroke(c, L.fur);
+    ellipse(c, -0.08 * S, 0, 0.29 * S, 0.35 * S);
+    fillStroke(c, L.ushanka);
+    line(c, -0.35 * S, 0, 0.19 * S, 0, 0.03 * S, L.quilt);
+    line(c, -0.22 * S, -0.29 * S, 0.06 * S, 0.29 * S, 0.03 * S, L.quilt);
+    line(c, -0.22 * S, 0.29 * S, 0.06 * S, -0.29 * S, 0.03 * S, L.quilt);
+  }
   if (L.beret) { // pulled to the right, the badge in front on the left
     ellipse(c, 0.02 * S, 0.08 * S, 0.42 * S, 0.48 * S);
     fillStroke(c, L.beret);
@@ -347,7 +398,7 @@ export function humanoid(c, L, a) {
   if (L.mask) {
     ellipse(c, 0.34 * S, 0, 0.17 * S, 0.3 * S);
     fillStroke(c, L.mask);
-  } else if (!L.hat && !L.beret) {
+  } else if (!L.hat && !L.beret && !L.ushanka) {
     c.fillStyle = L.eyes ?? '#1a1210';
     for (const m of [1, -1]) {
       circle(c, 0.4 * S, 0.14 * m * S, 0.055 * S);

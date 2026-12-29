@@ -30,23 +30,28 @@ const KNEEL = { legL: [-86, 0, 10], shinL: [92, 0, 0], footL: [-6, 0, 0], legR: 
 export const STANCES = {
   // --- the heroes, one by one ------------------------------------------------------------------------------------
 
-  /** Axe: legs apart, the axe low at his side so that everybody sees his face. */
-  axe: {
-    grip: 'always', trail: ['R'], wide: 12, step: 1.25,
-    idle: { armR: [-20, 0, -24], foreR: [-60, 0, 0], weaponR: [50, 34, 0], chest: [7, -14, 0], head: [-2, 12, 0] },
-    run: { armR: [-2, 0, -28], foreR: [-50, 0, 0], weaponR: [50, 46, 0] }, lean: 13,
-    blows: [
-      [
-        { armR: [-152, 8, -36], foreR: [-58, 0, 0], weaponR: [-22, 0, 0], chest: [-12, -38, -7], spine: [-10, -16, -4], hips: [0, -12, 0] },
-        { armR: [-74, 0, 14], foreR: [-10, 0, 0], weaponR: [54, 0, 0], chest: [22, 2, 4], spine: [16, 3, 2], hips: [8, 6, 0] },
-        { armR: [-34, 0, 34], foreR: [-8, 0, 0], weaponR: [44, -10, 0], chest: [30, 34, 6], spine: [22, 14, 2], hips: [10, 12, 0] },
-      ],
-      [
-        { armR: [-66, 0, 54], foreR: [-56, 0, 0], weaponR: [44, 62, 0], chest: [4, 50, 0], spine: [4, 22, 0], hips: [0, 14, 0] },
-        { armR: [-84, 0, -8], foreR: [-8, 0, 0], weaponR: [78, 12, 0], chest: [10, 8, 0], spine: [8, 1, 0], hips: [2, -1, 0] },
-        { armR: [-78, 0, -62], foreR: [-10, 0, 0], weaponR: [74, -26, 0], chest: [6, -50, 0], spine: [6, -22, 0], hips: [0, -12, 0] },
-      ],
-    ],
+  /** Axe: a drunk with an axe in each hand. Right, left, then both at once; when there is nothing to do, he has a drink. */
+  drunk: {
+    trail: ['R', 'L', 'LR'], wide: 12, step: 1.25, drunk: 1, fidget: 'drinker',
+    idle: { armR: [-14, 0, -38], foreR: [-84, 0, 0], weaponR: [6, 24, 0], armL: [-4, 0, 48], foreL: [-42, 0, 0], weaponL: [22, -34, 0], chest: [6, -6, 0], head: [2, 6, 0] },
+    run: { armR: [4, 0, -38], foreR: [-46, 0, 0], weaponR: [52, 26, 0], armL: [4, 0, 38], foreL: [-46, 0, 0], weaponL: [52, -26, 0] }, swing: 0.9, lean: 14,
+    blows: (() => {
+      const chop = [
+        { armR: [-158, 8, -38], foreR: [-62, 0, 0], weaponR: [-22, 0, 0], armL: [-46, 0, 46], foreL: [-60, 0, 0], weaponL: [40, -20, 0], chest: [-14, -40, -8], spine: [-10, -16, -4], hips: [0, -12, 0] },
+        { armR: [-72, 0, 14], foreR: [-8, 0, 0], weaponR: [56, 0, 0], armL: [24, 0, 40], foreL: [-50, 0, 0], weaponL: [60, -10, 0], chest: [24, 4, 5], spine: [18, 3, 2], hips: [8, 6, 0] },
+        { armR: [-30, 0, 34], foreR: [-8, 0, 0], weaponR: [46, -10, 0], armL: [38, 0, 46], foreL: [-54, 0, 0], weaponL: [70, 0, 0], chest: [34, 38, 8], spine: [24, 16, 3], hips: [10, 12, 0] },
+      ];
+      const hack = [
+        { armR: [-66, 0, -84], foreR: [-56, 0, 0], weaponR: [44, -62, 0], armL: [-40, 0, 30], foreL: [-60, 0, 0], chest: [4, -54, 0], spine: [4, -24, 0], hips: [0, -14, 0] },
+        { armR: [-84, 0, 8], foreR: [-8, 0, 0], weaponR: [78, -12, 0], armL: [20, 0, 40], foreL: [-50, 0, 0], chest: [12, -6, 0], spine: [8, -1, 0], hips: [2, 1, 0] },
+        { armR: [-78, 0, 62], foreR: [-12, 0, 0], weaponR: [74, 26, 0], armL: [34, 0, 48], foreL: [-40, 0, 0], chest: [8, 52, 0], spine: [6, 22, 0], hips: [0, 12, 0] },
+      ];
+      return [chop, mirrored(hack), [
+        { armR: [-156, 0, -54], foreR: [-70, 0, 0], weaponR: [-14, 0, 0], armL: [-156, 0, 54], foreL: [-70, 0, 0], weaponL: [-14, 0, 0], chest: [-20, 0, 0], spine: [-16, 0, 0], hips: [-4, 0, 0], head: [-10, 0, 0] },
+        { armR: [-74, 0, 14], foreR: [-6, 0, 0], weaponR: [60, 0, 0], armL: [-74, 0, -14], foreL: [-6, 0, 0], weaponL: [60, 0, 0], chest: [28, 0, 0], spine: [22, 0, 0], hips: [10, 0, 0], head: [-18, 0, 0] },
+        { armR: [-22, 0, -30], foreR: [-10, 0, 0], weaponR: [60, 0, 0], armL: [-22, 0, 30], foreL: [-10, 0, 0], weaponL: [60, 0, 0], chest: [38, 0, 0], spine: [28, 0, 0], hips: [12, 0, 0], head: [-10, 0, 0] },
+      ]];
+    })(),
   },
 
   /** Sven: the great sword rests on his shoulder until it is needed. */
@@ -612,11 +617,11 @@ export const GESTURES = {
     wind: { armR: [-172, 0, -10], foreR: [-20, 0, 0], weaponR: [10, 0, 0], armL: [-60, 0, 30], foreL: [-30, 0, 0], chest: [-20, -14, 0], spine: [-14, -6, 0], head: [-6, 14, 0] },
     go: { armR: [-66, 0, 14], foreR: [-8, 0, 0], weaponR: [58, 0, 0], armL: [30, 0, 40], foreL: [-40, 0, 0], chest: [34, 24, 0], spine: [26, 12, 0], hips: [10, 8, 0], head: [-34, -26, 0], legL: [-48, 0, 6], shinL: [48, 0, 0], legR: [28, 0, -6], footR: [22, 0, 0] },
   },
-  /** An axe comes down from as high as he can jump. */
+  /** Both axes come down from as high as he can jump. */
   execute: {
-    both: 1, up: 24, down: 12,
-    wind: { armR: [-170, 0, -12], foreR: [-56, 0, 0], weaponR: [-30, 0, 0], chest: [-22, -12, 0], spine: [-16, -6, 0], hips: [-6, 0, 0], head: [16, 12, 0], legL: [-54, 0, 6], shinL: [80, 0, 0], legR: [10, 0, -6], shinR: [70, 0, 0], footL: [20, 0, 0], footR: [30, 0, 0] },
-    go: { armR: [-58, 0, 12], foreR: [-6, 0, 0], weaponR: [-25, 0, 0], chest: [36, 18, 0], spine: [28, 8, 0], hips: [12, 6, 0], head: [-40, -18, 0], legL: [-66, 0, 8], shinL: [70, 0, 0], legR: [20, 0, -8], shinR: [40, 0, 0], footR: [30, 0, 0] },
+    up: 24, down: 12,
+    wind: { armR: [-168, 0, -26], foreR: [-64, 0, 0], weaponR: [-30, 0, 0], armL: [-168, 0, 26], foreL: [-64, 0, 0], weaponL: [-30, 0, 0], chest: [-24, 0, 0], spine: [-18, 0, 0], hips: [-6, 0, 0], head: [12, 0, 0], legL: [-54, 0, 6], shinL: [80, 0, 0], legR: [10, 0, -6], shinR: [70, 0, 0], footL: [20, 0, 0], footR: [30, 0, 0] },
+    go: { armR: [-56, 0, 6], foreR: [-6, 0, 0], weaponR: [-20, 0, 0], armL: [-56, 0, -6], foreL: [-6, 0, 0], weaponL: [-20, 0, 0], chest: [38, 0, 0], spine: [30, 0, 0], hips: [12, 0, 0], head: [-40, 0, 0], legL: [-66, 0, 8], shinL: [70, 0, 0], legR: [20, 0, -8], shinR: [40, 0, 0], footR: [30, 0, 0] },
   },
   /** Arms up and from one leg to the other: what he has planted dances better if he does. */
   jig: {
