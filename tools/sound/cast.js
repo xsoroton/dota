@@ -56,9 +56,9 @@ export const CAST = {
     how: { attack: 'Sharp and focused, one short breath before the cut.', kill: 'Quiet, without pride, putting the sword away.', ult: 'Low, fierce and focused, a storm held back.' },
   },
   boltz: {
-    who: 'Gruff, raspy voice of a stout old man, about sixty, rather low pitch, Scottish accent, hearty, quick, cheeky and cheerful. A hunter with a big beard.',
-    pitch: 190, calm: true,
-    how: { attack: 'Grumbles it at an enemy, quick and cheeky.', ult: 'Holds his breath and aims: gruff, tense glee, low.' },
+    who: 'A Russian paratrooper, male, about thirty, speaking English with a clear Russian accent. Low to medium pitch, firm, confident, a little rough, calm and dry humour, a soldier.',
+    pitch: 120, calm: true,
+    how: { attack: 'Says it low and quick while looking through the scope.', ult: 'Holds his breath and aims: very calm, quiet, tense.', start: 'Proud, strong, like the motto of his unit.' },
   },
   vesper: {
     who: 'A deadly assassin, female, about thirty. Low, breathy, silky half-whisper, close to the ear, cold and seductive, never loud.',

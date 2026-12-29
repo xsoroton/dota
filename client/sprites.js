@@ -64,16 +64,28 @@ const WEAPONS = {
     circle(c, 1.42 * S, 0.09 * S, 0.06 * S);
     c.fill();
   },
-  rifle(c, S) {
+  rifle(c, S) { // the SVD: skeleton stock, wooden handguard, long barrel, scope
+    c.beginPath(); // the stock with its hole
+    c.moveTo(-0.7 * S, -0.1 * S);
+    c.lineTo(0, -0.08 * S);
+    c.lineTo(0, 0.08 * S);
+    c.lineTo(-0.7 * S, 0.22 * S);
+    c.closePath();
+    fillStroke(c, '#a4561c');
+    line(c, -0.55 * S, 0.06 * S, -0.2 * S, 0.02 * S, 0.07 * S, '#3a1e0c');
     c.beginPath();
-    c.roundRect(-0.65 * S, -0.13 * S, 0.8 * S, 0.26 * S, 0.06 * S);
-    fillStroke(c, '#6d4424');
+    c.roundRect(0, -0.11 * S, 0.62 * S, 0.22 * S, 0.04 * S);
+    fillStroke(c, '#2b3038');
     c.beginPath();
-    c.roundRect(0.05 * S, -0.09 * S, 1.75 * S, 0.18 * S, 0.04 * S);
-    fillStroke(c, '#8b9099');
+    c.roundRect(0.6 * S, -0.1 * S, 0.5 * S, 0.2 * S, 0.06 * S);
+    fillStroke(c, '#a4561c');
+    line(c, 1.1 * S, 0, 1.95 * S, 0, 0.08 * S, '#4a525c');
+    line(c, 1.95 * S, 0, 2.15 * S, 0, 0.13 * S, '#2b3038');
     c.beginPath();
-    c.roundRect(0.2 * S, -0.2 * S, 0.5 * S, 0.12 * S, 0.05 * S);
-    fillStroke(c, '#caa24c');
+    c.roundRect(0.08 * S, -0.24 * S, 0.68 * S, 0.13 * S, 0.05 * S);
+    fillStroke(c, '#1c1b1a');
+    circle(c, 0.76 * S, -0.175 * S, 0.075 * S);
+    fillStroke(c, '#8fe6ff');
   },
   dagger(c, S) {
     line(c, -0.18 * S, 0, 0.1 * S, 0, 0.12 * S, '#221c3a');
@@ -267,6 +279,13 @@ export function humanoid(c, L, a) {
   ellipse(c, 0.06 * S, -0.12 * S, 0.26 * S, 0.5 * S);
   c.fillStyle = shade(L.body, 0.2);
   c.fill();
+  if (L.stripes) { // a telnyashka
+    c.save();
+    ellipse(c, -0.04 * S, 0, 0.5 * S, 0.86 * S);
+    c.clip();
+    for (let x = -0.46; x < 0.5; x += 0.18) line(c, x * S, -0.9 * S, x * S, 0.9 * S, 0.08 * S, L.stripes);
+    c.restore();
+  }
   for (const m of [1, -1]) {
     ellipse(c, -0.02 * S, 0.74 * m * S, 0.36 * S, 0.28 * S);
     fillStroke(c, L.trim);
@@ -315,10 +334,20 @@ export function humanoid(c, L, a) {
       fillStroke(c, '#9fe0ff', '#c9a25a', 2);
     }
   }
+  if (L.beret) { // pulled to the right, the badge in front on the left
+    ellipse(c, 0.02 * S, 0.08 * S, 0.42 * S, 0.48 * S);
+    fillStroke(c, L.beret);
+    circle(c, 0.3 * S, -0.16 * S, 0.09 * S);
+    c.fillStyle = '#cf2b22';
+    c.fill();
+    circle(c, 0.33 * S, -0.16 * S, 0.045 * S);
+    c.fillStyle = '#ffd24a';
+    c.fill();
+  }
   if (L.mask) {
     ellipse(c, 0.34 * S, 0, 0.17 * S, 0.3 * S);
     fillStroke(c, L.mask);
-  } else if (!L.hat) {
+  } else if (!L.hat && !L.beret) {
     c.fillStyle = L.eyes ?? '#1a1210';
     for (const m of [1, -1]) {
       circle(c, 0.4 * S, 0.14 * m * S, 0.055 * S);

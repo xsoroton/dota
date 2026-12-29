@@ -9,6 +9,12 @@ import { D, P, R } from './gl/sparks.js';
 import { EMBER, FIRE, TAU, clamp, col, count, jagged, lerp, lightning, mixed, out3, put, rnd } from './magickit.js';
 import { AURAS3, ORIGINAL_FX3, ORIGINAL_LINES3, ORIGINAL_SHOTS3, ORIGINAL_ZONES3 } from './originals3d.js';
 
+/** A point of the sculpted figure that model.info names, on the weapon, in the world. */
+function pointOf(fig, name) {
+  const at = fig.model.info[name];
+  return at ? fig.solver.point('weaponR', fig.sk.relative('weaponR', at), [0, 0, 0]) : null;
+}
+
 /** The colour everybody connects with a hero: weapon trails, backgrounds. */
 export const HERO_COLOR = {
   korgath: '#d8482e', morg: '#7aa83a', aldric: '#4a8cf0', terrok: '#b88c48', ryuken: '#f07a3a', boltz: '#f0a63a',
@@ -114,6 +120,7 @@ export class Magic extends Effects {
           this.flash(...from, sprite === 'snipe' ? 90 : 46, [3, 1.9, 0.8]);
           this.light(from[0], from[2], 260, [2.4, 1.4, 0.6], 0.16);
           this.puff(from[0], from[2], from[1], { c: '#b8b0a4', r: 12, vh: 20, life: 0.8, a: 0.4 });
+          if (s?.type === 'boltz' && s.fig && !s.has(F.HEX)) this.svdShot(s, t, from, sprite === 'snipe');
         } else if (S.light && volley.n === 1) this.light(from[0], from[2], S.light * 1.3, col(S.c, 1.6), 0.24);
         break;
       }
@@ -148,6 +155,23 @@ export class Magic extends Effects {
       }
       default: super.handle(ev);
     }
+  }
+
+  /** A flame out of the slots of the flash hider, and the empty case flies out to the right. */
+  svdShot(u, target, from, big) {
+    const to = target ? this.unitMid(target, 0.55) : [from[0] + cos(u.angle) * 100, from[1], from[2] + sin(u.angle) * 100];
+    const d = [to[0] - from[0], to[1] - from[1], to[2] - from[2]];
+    const l = hypot(...d) || 1;
+    const along = (q, side = 0) => [from[0] + (d[0] / l) * q - (d[2] / l) * side, from[1] + (d[1] / l) * q, from[2] + (d[2] / l) * q + (d[0] / l) * side];
+    const long = big ? 130 : 62;
+    this.show3(big ? 0.16 : 0.09, (s, k) => {
+      s.ribbon([from, along(long)], (q) => (big ? 17 : 9) * (1 - q), [3.4, 2.1, 0.8], (q) => (1 - q * 0.6) * (1 - k), R.beam);
+      for (const side of [-1, 1]) s.ribbon([from, along(long * 0.25, side * long * 0.4)], (q) => (big ? 9 : 5) * (1 - q), [3, 1.5, 0.5], () => 1 - k, R.beam);
+    });
+    const breech = pointOf(u.fig, 'breech');
+    if (!breech) return;
+    const a = u.angle + PI / 2 + rnd(-0.25, 0.25);
+    this.bit(...breech, { kind: P.chip, c: [2.4, 1.6, 0.45], r: 3.2, vx: cos(a) * rnd(110, 170), vz: sin(a) * rnd(110, 170), vy: rnd(150, 230), g: 900, drag: 0.2, life: 0.9, spin: 14, add: 0, floor: 1 });
   }
 
   damage([, id, amount, type, crit, src]) {
@@ -447,6 +471,20 @@ export class Magic extends Effects {
     view.crowd.add(q.fig, { group: 2, team: TEAM[q.team] ?? TEAM[2], alpha: 1 - last, tint: [0.35, 0.36, 0.42, 0.35 * lie], glow: 1 - lie * 0.7, seed: q.seed });
   }
 
+  /** Assassinate: the sun catches the lens, and a thin red line goes from the scope to the one it is meant for. */
+  scope(s, u, fig, now) {
+    const c = u.casting;
+    if (c?.ab !== 'assassinate') return;
+    const k = (this.g.state.rt - c.t) / c.point;
+    if (k < 0.15 || k >= 1) return;
+    const lens = pointOf(fig, 'lens');
+    const target = this.unit(c.target);
+    if (!lens) return;
+    const glint = max(0, sin(k * PI * 5)) ** 8;
+    s.dot(...lens, 14 + 46 * glint, [2.2, 2.8, 3.2], 0.5 + 0.5 * glint, P.flare, { seed: (now * 0.6) % 1 });
+    if (target) s.ribbon([lens, this.unitMid(target, 0.55)], 1.6, [3.2, 0.25, 0.15], (q) => (0.25 + 0.55 * k) * (1 - q * 0.4), R.beam);
+  }
+
   /** Effects that belong to a unit. fig: its figure as drawn in this frame. */
   around(view, e, fig, now) {
     const s = view.sparks;
@@ -483,6 +521,7 @@ export class Magic extends Effects {
     if (e.isHero && e.moveBlend > 0.6 && often(7) && y < -22) this.spray(e.px, -20, e.py, 3, 90, { kind: P.flake, c: [0.7, 0.9, 0.95], a: 0.6, r: 3, life: 0.4, g: 300, add: 0.4 }, 1);
 
     // spells that stay
+    if (e.type === 'boltz' && e.isHero && !e.has(F.HEX)) this.scope(s, e, fig, now);
     if ((e.isHero && !e.has(F.HEX)) || e.kind === K.WARD) AURAS3.body[e.type]?.(this, s, e, fig, { y, mid, top, often, now }); // a toad has nothing of the hero
     for (const b of e.buffList) AURAS3.buff[b.id]?.(this, s, e, b, { y, mid, top, often, now });
     if (e.hasBuff('rot_cloud')) {
