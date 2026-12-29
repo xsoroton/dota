@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// LANcients server.  node server/index.js [--port=8080] [--host=0.0.0.0]
+// LAN MOBA server.  node server/index.js [--port=8080] [--host=0.0.0.0]
 import { createServer } from 'node:http';
 import { readFileSync } from 'node:fs';
 import { networkInterfaces } from 'node:os';
@@ -47,7 +47,7 @@ server.on('error', (e) => {
 });
 
 server.listen(port, host, () => {
-  console.log('\n  LANcients is running\n');
+  console.log('\n  LAN MOBA is running\n');
   console.log(`    On this computer:   http://localhost:${port}`);
   if (isWsl()) {
     console.log('\n    You are inside WSL2, so other computers cannot reach this server directly.');

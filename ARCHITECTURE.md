@@ -1,6 +1,6 @@
 # Architecture
 
-How LANcients is built, for everybody who wants to change it. [README.md](README.md) explains how to play and to host it.
+How LAN MOBA is built, for everybody who wants to change it. [README.md](README.md) explains how to play and to host it.
 
 - [The big picture](#the-big-picture) · [Folders](#folders) · [Two ways to host, one game](#two-ways-to-host-one-game)
 - [From the lobby to the end of a match](#from-the-lobby-to-the-end-of-a-match) · [Messages](#messages)

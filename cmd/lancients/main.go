@@ -1,6 +1,6 @@
-// LANcients in one file: hosts the game for everybody on the network. No Node, no installation, no other files.
+// LAN MOBA in one file: hosts the game for everybody on the network. No Node, no installation, no other files.
 //
-//	lancients [--port=8080] [--host=0.0.0.0] [--no-browser]
+//	lanmoba [--port=8080] [--host=0.0.0.0] [--no-browser]
 package main
 
 import (
@@ -23,7 +23,7 @@ import (
 )
 
 // icon and name of the program in Windows, written to rsrc_windows_*.syso; icon.png is client/icon.svg
-//go:generate go run github.com/tc-hib/go-winres@v0.3.3 simply --arch amd64,arm64 --icon icon.png --product-name LANcients --file-description LANcients --original-filename LANcients.exe --file-version 0.4.0 --product-version 0.4.0
+//go:generate go run github.com/tc-hib/go-winres@v0.3.3 simply --arch amd64,arm64 --icon icon.png --product-name "LAN MOBA" --file-description "LAN MOBA" --original-filename LanMOBA.exe --file-version 0.4.0 --product-version 0.4.0
 
 const defaultPort = 8080 // as DEFAULT_PORT in shared/constants.js
 
@@ -48,7 +48,7 @@ func main() {
 func play(ctx context.Context, host string, port int, browser bool) error {
 	listener, err := listen(host, port)
 	if running, ok := err.(alreadyRunning); ok {
-		fmt.Printf("\n  LANcients is already running on this computer: %s\n", running.url)
+		fmt.Printf("\n  LAN MOBA is already running on this computer: %s\n", running.url)
 		if browser {
 			openBrowser(running.url)
 		}
@@ -76,7 +76,7 @@ func play(ctx context.Context, host string, port int, browser bool) error {
 	go server.Serve(listener)
 	defer server.Close()
 
-	fmt.Printf("\n  LANcients is running\n\n    On this computer:   %s\n", home)
+	fmt.Printf("\n  LAN MOBA is running\n\n    On this computer:   %s\n", home)
 	switch {
 	case isWSL():
 		fmt.Print("\n    You are inside WSL2, so other computers cannot reach this server directly.\n    For LAN play start the Windows program instead.\n")
@@ -112,7 +112,7 @@ func handler(ctx context.Context, g *game, files fs.FS) http.Handler {
 // alreadyRunning is the error of firstFree when the game was started twice.
 type alreadyRunning struct{ url string }
 
-func (a alreadyRunning) Error() string { return "LANcients is already running at " + a.url }
+func (a alreadyRunning) Error() string { return "LAN MOBA is already running at " + a.url }
 
 // listen opens the wanted port, or without a wish (0) the first free one from 8080 on.
 func listen(host string, port int) (net.Listener, error) {
@@ -131,7 +131,7 @@ func firstFree(host string, from int) (net.Listener, error) {
 	for port := from; port < from+20; port++ {
 		// Windows lets two programs share a port when one of them only listens on this computer, so ask first
 		if here := "127.0.0.1:" + strconv.Itoa(port); answers(here) {
-			if isLancients(here) {
+			if isOurGame(here) {
 				return nil, alreadyRunning{fmt.Sprintf("http://localhost:%d", port)}
 			}
 			last = fmt.Errorf("another program uses port %d", port)
@@ -155,7 +155,7 @@ func answers(addr string) bool {
 	return true
 }
 
-func isLancients(addr string) bool {
+func isOurGame(addr string) bool {
 	client := http.Client{Timeout: time.Second}
 	r, err := client.Get("http://" + addr + "/")
 	if err != nil {
@@ -163,7 +163,7 @@ func isLancients(addr string) bool {
 	}
 	defer r.Body.Close()
 	start, _ := io.ReadAll(io.LimitReader(r.Body, 4096))
-	return bytes.Contains(start, []byte("<title>LANcients</title>"))
+	return bytes.Contains(start, []byte("<title>LAN MOBA</title>"))
 }
 
 // logger returns a function that prints a line with the time. It never waits: Windows stops programs that print while

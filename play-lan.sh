@@ -1,5 +1,5 @@
 #!/bin/sh
-# Hosts LANcients for everybody on your network.
+# Hosts LAN MOBA for everybody on your network.
 #
 # On Linux and macOS this simply starts the server. Inside WSL2 the server has to run with the
 # Windows version of Node, because WSL sits behind its own virtual network that other computers

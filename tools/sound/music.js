@@ -1,4 +1,4 @@
-// The music of LANcients, written for this game and played by recorded instruments.
+// The music of LAN MOBA, written for this game and played by recorded instruments.
 // A piece is a list of layers of the same length, so that the game can fade them in and out while they run in step.
 import { Clip, R, loop, rnd, room, setup, space } from './dsp.js';
 import {
