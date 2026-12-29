@@ -70,7 +70,7 @@ Numbers and descriptions are in `shared/`, behaviour is in `server/sim/`, joined
 | Last twelve heroes ("originals") | `shared/originals.js` | `server/sim/originals.js` |
 | Items | `shared/items.js` | `server/sim/itemfx.js` |
 
-Item pictures are 128x128 PNGs in `client/items/`, named by item id and listed in `PAINTED` in `client/itempic.js`: paintings, or made from the shapes in `tools/sculpt/items.js`. Every item needs one, in the same style: a single object in front of dark, glowing smoke. Items with several pictures (Power Treads, Bottle) add `_` and what `Item.look()` returns. The rim (category) and the golden frame (upgraded) come from `.ware` in `client/style.css`, not from the picture.
+Item pictures are 128x128 PNGs in `client/items/`, named by item id and listed in `PAINTED` in `client/itempic.js`: paintings, or made from the shapes in `tools/sculpt/items.js`. Every item needs one, in the same style: a single object in front of dark, glowing smoke. Items with several pictures (Power Treads, Bottle) add `_` and what `Item.look()` returns. The rim (category) and the golden frame (upgraded) come from `.ware` in `client/style.css`, not from the picture. Abilities can have pictures too: `client/abilities/`, listed in `PAINTED` in `client/abilitypic.js`. None has one yet, so they show their icon from `client/icons.js`.
 
 The comments at the top of `shared/heroes.js` and `server/sim/skills.js` define the data format and the hooks (`cast`, `passive`, `toggle`, `periodic`). Client parts of the twelve originals are in `client/originals2d.js` and `client/originals3d.js`, their sounds in `tools/sound/originals.js`; the general modules merge these tables into their own.
 

@@ -262,7 +262,7 @@ export function levelAbility(w, h, slot) {
 export function nearShop(p) {
   const h = p.hero;
   const f = FOUNTAINS[p.team];
-  return h.dead || Math.hypot(h.x - f.x, h.y - f.y) < SHOP_RADIUS;
+  return h.dead || p.shopAnywhere || Math.hypot(h.x - f.x, h.y - f.y) < SHOP_RADIUS;
 }
 
 const itemsChanged = (p) => {

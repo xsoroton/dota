@@ -383,6 +383,10 @@ export const ORIGINALS = {
         dispel(w, me);
       },
     }),
+    cast(w, u, ab) {
+      w.fx('harden', u.x, u.y, { u: u.id });
+      addBuff(w, u, { id: 'barnacled_shell', dur: ab.val('duration'), dispel: false, props: { plate: ab.val('block'), msPct: -ab.val('slow') } }, u);
+    },
   },
   claw_sweep: {
     cast(w, u, ab) {
@@ -397,14 +401,28 @@ export const ORIGINALS = {
   },
   undertow: {
     cast(w, u, ab) {
-      const r = ab.def.radius;
-      w.fx('tide', u.x, u.y, { r });
-      hitAll(w, u, u.x, u.y, r, ab.val('damage'), (e) => {
-        if (e.immune) return;
-        const d = D(e, u) - 130;
-        if (e.kind !== K.BOSS && d > 10) knockback(w, e, Math.atan2(u.y - e.y, u.x - e.x), d, 0.5);
-        stun(w, u, e, ab.val('stun'), 'undertow');
-      });
+      const [x, y, r, speed] = [u.x, u.y, ab.def.radius, ab.def.speed];
+      const [amount, dur] = [ab.val('damage') * ultAmp(u), ab.val('stun')];
+      const hit = new Set();
+      const start = w.time;
+      let front = 0;
+      w.fx('tide', x, y, { r, s: speed });
+      // the wave runs outwards: whoever stands behind it when it has passed is safe
+      const run = () => {
+        if (u.dead) return; // the tentacles go with him
+        const back = front - 120;
+        front = Math.min(r, speed * (w.time - start));
+        for (const e of w.enemiesIn(u, x, y, front)) {
+          if (hit.has(e.id) || e.immune || Math.hypot(e.x - x, e.y - y) < back) continue; // somebody immune is tried again until the wave has passed
+          hit.add(e.id);
+          dealDamage(w, u, e, amount, 'magic', { aggro: true });
+          if (e.dead) continue;
+          stun(w, u, e, dur, 'undertow');
+          if (e.kind !== K.BOSS) w.fx('toss', e.x, e.y, { u: e.id, d: 0.5, h: 170 });
+        }
+        if (front < r) w.after(0, run);
+      };
+      w.after(0, run);
     },
   },
 

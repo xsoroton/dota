@@ -632,7 +632,7 @@ export const GESTURE = {
   firecracker: 'throw', treacle: 'throw', pep_pie: 'bless',
   skipping_spark: 'strike', sky_needle: 'smite', whole_sky: 'raise',
   hot_wax: 'throw',
-  brine_jet: 'spit', claw_sweep: 'spin', undertow: 'slam',
+  brine_jet: 'spit', barnacled_shell: 'roar', claw_sweep: 'spin', undertow: 'slam',
   ink_cloud: 'throw', tongue_snatch: 'strike',
   nettle_patch: 'spit', deep_thorn: 'spit',
   ground_pound: 'slam', frenzy: 'roar', too_angry: 'roar',

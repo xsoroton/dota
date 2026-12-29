@@ -43,3 +43,9 @@ export function lightning(s, a, b, c, w, alpha, now) {
   s.ribbon(jagged(a, b, t), w, [3, 3, 3.4], alpha);
   s.ribbon(jagged(a, b, t + 7, 40), w * 1.6, c, alpha * 0.6);
 }
+
+/** Where the tentacles of Ravage come up: five rings around him, [direction, distance, size]. */
+export const tentacles = (r) => [1, 2, 3, 4, 5].flatMap((i) => {
+  const n = 2 + i * 4;
+  return Array.from({ length: n }, (_, k) => [((k + (i % 2) / 2) / n) * TAU + rnd(-0.06, 0.06), (r * i) / 5 - rnd(15, 55), rnd(1, 1.3)]);
+});

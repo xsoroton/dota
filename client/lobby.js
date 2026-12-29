@@ -1,6 +1,7 @@
 // The waiting room: seats, hero selection, bots, chat.
 import { SPEEDS, TEAM_NAMES, TEAM_SIZE, VERSION } from '/shared/constants.js';
 import { ABILITIES, HEROES, HERO_IDS } from '/shared/heroes.js';
+import { abilityPic } from './abilitypic.js';
 import { $, cls, copy, el, esc, text } from './dom.js';
 import { iconSvg } from './draw.js';
 import { keyFor } from './keys.js';
@@ -62,6 +63,10 @@ export class Lobby {
       return row;
     }));
     this.random = el('button', { onclick: () => net.send({ t: 'hero', id: null }), html: `${iconSvg('perspective-dice-six')}<span>${tr`Random hero`}</span>` });
+    this.demo = el('button', { title: tr`Try out this hero on an enemy that stands still, with levels, gold and items at once`, onclick: () => {
+      g.sound.unlock();
+      net.send({ t: 'demo', hero: this.demoHero });
+    } });
     this.info = el('div.heroinfo');
     this.stand = el('canvas.stand', { hidden: true });
     this.card = el('div.herocard', {}, this.info, this.stand);
@@ -92,7 +97,7 @@ export class Lobby {
             el('div.versus', {}, this.teams[0], this.teams[1]),
             el('div.controls', {}, this.speed, this.fillBtn, this.clearBtn, this.startBtn),
             this.hint),
-          el('div.right', {}, el('div.pickhead', {}, el('h2', {}, tr`Choose your hero`), this.random), this.heroes, this.card,
+          el('div.right', {}, el('div.pickhead', {}, el('h2', {}, tr`Choose your hero`), el('div', {}, this.demo, this.random)), this.heroes, this.card,
             el('div.assist', {}, el('b', {}, tr`New to this kind of game?`), assist('autoBuy', tr`Buy items for me`), assist('autoSkill', tr`Learn abilities for me`),
               el('button.link', { onclick: () => g.showHelp() }, tr`Show controls`)))),
         el('footer', {}, this.invite, el('div.talk', {}, this.online, this.log, form))),
@@ -118,6 +123,9 @@ export class Lobby {
     }
     return null;
   }
+
+  /** The hero to try out: the picked one, otherwise the one on the card. */
+  get demoHero() { return this.seat?.hero ?? this.shown; }
 
   // --- actions ----------------------------------------------------------------------------------------
 
@@ -180,6 +188,7 @@ export class Lobby {
     if (this.shown === id) return;
     this.shown = id;
     const h = HEROES[id];
+    text(this.demo, tr`Demo ${HEROES[this.demoHero].name}`);
     const key = (i) => { const k = keyFor(this.g.settings, `ability${i}`); return k ? `${esc(k)} · ` : ''; };
     this.info.replaceChildren(
       el('div.title', {}, el('h3', {}, h.name), el('span', {}, tr(h.title)), el('em', { style: { color: ATTR[h.attr][1] } }, `${ATTR[h.attr][0]} · ${h.melee ? tr`Melee` : tr`Ranged`} · ${h.roles.filter((r) => r !== 'Ranged').map((r) => tr(r)).join(', ')}`,
@@ -187,7 +196,7 @@ export class Lobby {
       el('p', {}, tr(h.blurb)),
       el('ul', {}, ...h.abilities.map((a, i) => {
         const d = ABILITIES[a];
-        return el('li', { html: `<span class="tile" style="--c:${d.color}">${iconSvg(d.icon)}</span><div><b>${key(i)}${esc(d.name)}</b><p>${describe(d, 0)}</p></div>` });
+        return el('li', { html: `<span class="tile" style="--c:${d.color}">${abilityPic(d)}</span><div><b>${key(i)}${esc(d.name)}</b><p>${describe(d, 0)}</p></div>` });
       })),
     );
   }
@@ -224,6 +233,8 @@ export class Lobby {
     }
     this.random.hidden = !mine?.hero;
     if (!this.shown) this.show(mine?.hero ?? HERO_IDS[0]);
+    text(this.demo, tr`Demo ${HEROES[this.demoHero].name}`);
+    this.demo.hidden = !host;
     this.level.refresh(host);
     this.speed.refresh(host);
     const humans = data.seats.flat().filter((s) => s && !s.bot).length;

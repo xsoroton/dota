@@ -95,12 +95,12 @@ The whole game is one ready-to-run program. There is nothing to install, and onc
 
 | Your computer | Download (44 MB) | How to start it |
 |---|---|---|
-| Windows 10 or 11 | [LanMOBA-v0.4.0-windows-x64.zip](https://github.com/xsoroton/dota/releases/download/v0.4.0/LanMOBA-v0.4.0-windows-x64.zip) | Double-click `LanMOBA.exe` |
-| Windows on ARM | [LanMOBA-v0.4.0-windows-arm64.zip](https://github.com/xsoroton/dota/releases/download/v0.4.0/LanMOBA-v0.4.0-windows-arm64.zip) | Double-click `LanMOBA.exe` |
-| Mac with an M chip | [LanMOBA-v0.4.0-macos-apple-silicon.zip](https://github.com/xsoroton/dota/releases/download/v0.4.0/LanMOBA-v0.4.0-macos-apple-silicon.zip) | Double-click `LanMOBA` |
-| Mac with an Intel chip | [LanMOBA-v0.4.0-macos-intel.zip](https://github.com/xsoroton/dota/releases/download/v0.4.0/LanMOBA-v0.4.0-macos-intel.zip) | Double-click `LanMOBA` |
-| Linux, any distribution | [LanMOBA-v0.4.0-linux-x64.zip](https://github.com/xsoroton/dota/releases/download/v0.4.0/LanMOBA-v0.4.0-linux-x64.zip) | Run `./lanmoba` in a terminal |
-| Linux on ARM, such as a Raspberry Pi 5 | [LanMOBA-v0.4.0-linux-arm64.zip](https://github.com/xsoroton/dota/releases/download/v0.4.0/LanMOBA-v0.4.0-linux-arm64.zip) | Run `./lanmoba` in a terminal |
+| Windows 10 or 11 | [LanMOBA-v0.4.1-windows-x64.zip](https://github.com/xsoroton/dota/releases/download/v0.4.1/LanMOBA-v0.4.1-windows-x64.zip) | Double-click `LanMOBA.exe` |
+| Windows on ARM | [LanMOBA-v0.4.1-windows-arm64.zip](https://github.com/xsoroton/dota/releases/download/v0.4.1/LanMOBA-v0.4.1-windows-arm64.zip) | Double-click `LanMOBA.exe` |
+| Mac with an M chip | [LanMOBA-v0.4.1-macos-apple-silicon.zip](https://github.com/xsoroton/dota/releases/download/v0.4.1/LanMOBA-v0.4.1-macos-apple-silicon.zip) | Double-click `LanMOBA` |
+| Mac with an Intel chip | [LanMOBA-v0.4.1-macos-intel.zip](https://github.com/xsoroton/dota/releases/download/v0.4.1/LanMOBA-v0.4.1-macos-intel.zip) | Double-click `LanMOBA` |
+| Linux, any distribution | [LanMOBA-v0.4.1-linux-x64.zip](https://github.com/xsoroton/dota/releases/download/v0.4.1/LanMOBA-v0.4.1-linux-x64.zip) | Run `./lanmoba` in a terminal |
+| Linux on ARM, such as a Raspberry Pi 5 | [LanMOBA-v0.4.1-linux-arm64.zip](https://github.com/xsoroton/dota/releases/download/v0.4.1/LanMOBA-v0.4.1-linux-arm64.zip) | Run `./lanmoba` in a terminal |
 
 1. Download the file for your computer, unpack it and start the program.
 2. The first time, Windows and macOS ask whether you trust it, because the program is not signed. On Windows, click *More info* and then
@@ -109,6 +109,9 @@ The whole game is one ready-to-run program. There is nothing to install, and onc
 
 **New to this kind of game?** Tick *Buy items for me* and *Learn abilities for me* in the lobby, choose *Easy* bots, and start with a simple hero such as
 Sven.
+
+**Trying out a hero:** pick one and press **Demo** next to the title *Choose your hero*. You stand in front of an enemy that does not fight back and can give
+yourself levels, gold and spells without cooldowns.
 
 **Your language:** the interface comes in English, Spanish and Russian, and starts in the language of your browser. You can choose another one at the top
 of the lobby and in the menu (<kbd>Esc</kbd>). Voices and the names from Dota are always English.

@@ -1,9 +1,9 @@
 // Small things with a job: wards, the healing totem, runes, thrown weapons.
 import { around, bead, links } from './anatomy.js';
-import { aim, blade, block, crescent, place, shard, sheet, slab, strand, turned } from './geo.js';
+import { aim, along, blade, block, crescent, place, shard, sheet, slab, strand, turned } from './geo.js';
 import { cask, lantern } from './heroes/witch_doctor.js';
 import { Model } from './model.js';
-import { smoothOutline } from './sdf.js';
+import { smoothOutline, spline } from './sdf.js';
 
 const { sin, cos, PI } = Math;
 const MATS = {
@@ -119,6 +119,20 @@ export const mine = () => thing('mine', 60, POWDER, { bob: 0, turn: 0, top: 50 }
   m.geo({ mat: 'team', bone: 'root' }, place(turned([14.4, 25.8, 15.8, 25.4, 18.6, 21.8, 18.2, 20.8], 28), T));
   m.geo({ mat: 'brass', bone: 'root' }, ...around(5, (a) => place(aim(turned([0, 6.4, 1.7, 5.6, 2.1, 3.6, 1.3, 2.2, 1.6, 0, 2.6, -1], 9, { crease: 50 }), [sin(a) * 15, 23, cos(a) * 15], [sin(a) * 19, 27.4, cos(a) * 19]), T)), place(turned([4.6, 30.4, 6, 29.6, 6.4, 27.4, 5.6, 26.6], 16), T));
   m.geo({ mat: 'lamp', bone: 'root' }, place(bead([0, 30, 0], 4.6, 12), T));
+});
+/** An arm of whatever lives below: it comes out of the ground for the Ravage of Tidehunter and curls towards +z. */
+export const fx_tentacle = small('fx_tentacle', 190, { hide: ['#1f7f78', { pat: 'skin', rough: 0.22 }], ridge: ['#12525c', { pat: 'skin', rough: 0.28 }], belly: ['#a9dcc0', { pat: 'skin', rough: 0.3 }], sucker: ['#f0e2c4', { rough: 0.25 }] }, (m) => {
+  const path = [[0, -24, 6], [0, 34, -12], [0, 92, -20], [0, 146, -4], [0, 178, 32], [0, 168, 66], [0, 140, 70], [0, 132, 52]];
+  const wide = [23, 19, 15.5, 12.5, 9.6, 7, 4.4, 1];
+  m.geo({ mat: 'hide', bone: 'root', color: (u) => (Math.abs(u - 0.5) < 0.17 ? 'belly' : Math.abs(u - 0.5) > 0.4 ? 'ridge' : 'hide') }, strand(path, wide, { sides: 12, n: 28, up: [1, 0, 0], crease: 80 }));
+  const p = spline(path, 6);
+  for (let i = 6; i < p.length - 3; i += 2) {
+    const [a, b] = [p[i - 1], p[i + 1]];
+    const l = Math.hypot(b[1] - a[1], b[2] - a[2]);
+    const o = [-(b[2] - a[2]) / l, (b[1] - a[1]) / l]; // away from the hide, on the inside of the curl
+    const w = along(wide, i / (p.length - 1));
+    for (const x of [-0.36, 0.36]) m.geo({ mat: 'sucker', bone: 'root' }, strand([[x * w, p[i][1] + o[0] * w * 0.8, p[i][2] + o[1] * w * 0.8], [x * w * 1.15, p[i][1] + o[0] * w * 1.12, p[i][2] + o[1] * w * 1.12]], [w * 0.2, w * 0.3], { sides: 7, n: 2, up: [1, 0, 0] }));
+  }
 });
 /** The bomb every mole has in his paw. */
 export const fx_bomb = small('fx_bomb', 40, POWDER, (m) => bomb(m, 10));
