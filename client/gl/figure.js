@@ -122,6 +122,13 @@ const LIVE = {
     p.add('armR', 0, 0, q * 16 * w * f);
     p.add('jaw', abs(q) * 8 * w * f);
   },
+  cackle: (p, c, t, w, f) => {
+    const q = sin(t * 26) * w * f;
+    p.add('chest', q * 4);
+    p.add('head', -q * 6);
+    p.add('jaw', (16 + q * 12) * w * f);
+    p.shift('hips', 0, abs(q) * 2.2, 0);
+  },
   around: (p, c) => {
     const rise = c.rise ?? RISE;
     const u = c.k < 1 ? clamp((c.k - rise) / (1 - rise)) * 0.3 : 0.3 + clamp((c.after ?? 0) / 0.28) * 0.7;
@@ -166,6 +173,46 @@ function perform(st, p, c, t, still, ride) {
   p.legs = 1;
   return g.both ? 1 : 0;
 }
+
+// --- what somebody does who stands around with nothing to do ------------------------------------------------------------
+
+const ease = (t, from, to) => smooth(clamp((t - from) / (to - from)));
+/** 0 before `a`, up to 1 at `b`, stays until `c`, gone at `d`. */
+const span = (t, a, b, c, d) => ease(t, a, b) * (1 - ease(t, c, d));
+
+/** Poses on top of the stance, round and round. w: how still he stands. */
+const FIDGETS = {
+  /** The bomb goes up, turns over and comes back; later the detonator is waved about and he laughs at what he could do with it. */
+  sapper(p, t, w) {
+    const q = t % 9;
+    const reach = span(q, 1.5, 1.9, 3.1, 3.5) * w;
+    p.toward({ armR: [-24, 0, -34], foreR: [-68, 0, 0] }, reach);
+    const dip = span(q, 1.8, 2.05, 2.05, 2.2) * w;
+    const flick = span(q, 2.1, 2.28, 2.4, 2.7) * w;
+    p.add('foreR', 16 * dip - 30 * flick);
+    p.add('armR', 6 * dip - 14 * flick);
+    const air = clamp((q - 2.2) / 0.85);
+    if (air > 0 && air < 1) {
+      const up = 4 * air * (1 - air) * 34 * w;
+      // the hand is turned by everything it hangs on, so "up" has to be turned back
+      const i = p.sk.index;
+      const a = ['hips', 'spine', 'chest', 'armR', 'foreR', 'handR'].reduce((v, b) => v + p.a[i[b] * 3], 0) * (PI / 180);
+      p.shift('arrow', 0, up * cos(a), -up * sin(a));
+      p.add('arrow', air * 360);
+      p.add('head', -18 * sin(air * PI) * w, -20 * sin(air * PI) * w);
+    }
+    const show = span(q, 5, 5.6, 7.4, 8) * w;
+    p.toward({ armL: [-128, 0, 36], foreL: [-62, 0, 0], handL: [-14, 0, 0], chest: [-10, 8, 0], head: [-14, -14, 0] }, show);
+    const press = span(q, 5.9, 6, 6.1, 6.2) + span(q, 6.35, 6.45, 6.55, 6.65);
+    p.add('handL', -26 * press * w);
+    const laugh = span(q, 6.6, 6.8, 7.3, 7.7) * w;
+    const shake = sin(q * 24) * laugh;
+    p.add('head', -10 * laugh + shake * 6);
+    p.add('chest', -6 * laugh + shake * 4);
+    p.add('jaw', (14 + shake * 10) * laugh);
+    p.shift('hips', 0, abs(shake) * 2, 0);
+  },
+};
 
 // --- cloth, hair, tails: chains of bones that lag behind -----------------------------------------------------------
 
@@ -477,6 +524,7 @@ const RIGS = {
       gaze(p, max(...size));
       if (st.grip) grip = max(grip, phase === 'wind' ? smooth(clamp(k * 2.6)) : 1 - smooth(clamp((k - 0.45) / 0.4)));
     } else if (s.cast) grip = perform(st, p, s.cast, t, legs ? still : 0, info.ride);
+    else if (st.fidget && !s.stun && !s.dead && !s.leap && still > 0.01) FIDGETS[st.fidget](p, t, still);
     if (s.leap) {
       const q = sin(clamp(s.leap) * PI);
       p.toward({ legL: [-70, 0, 12], legR: [-34, 0, -12], shinL: [96, 0, 0], shinR: [78, 0, 0], footL: [24, 0, 0], footR: [30, 0, 0], armL: [-50, 0, 74], armR: [-50, 0, -74], foreL: [-40, 0, 0], foreR: [-40, 0, 0], spine: [14, 0, 0], chest: [8, 0, 0], head: [-18, 0, 0] }, smooth(clamp(q * 1.8)));

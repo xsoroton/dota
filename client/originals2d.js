@@ -309,10 +309,13 @@ export function originalBack(c, S, L, a) {
     poly(c, [-0.3 * S, -0.3 * S, -1.05 * S, (w - 0.08) * S, -1.6 * S, (w - 0.42) * S, -1.42 * S, w * S, -1.6 * S, (w + 0.42) * S, -1.05 * S, (w + 0.08) * S, -0.3 * S, 0.3 * S]);
     fillStroke(c, L.fin);
   }
-  if (L.barrel) {
-    box(c, -0.98 * S, -0.42 * S, 0.62 * S, 0.84 * S, 0.16 * S, L.barrel);
-    for (const x of [-0.86, -0.56]) line(c, x * S, -0.4 * S, x * S, 0.4 * S, 0.07 * S, '#50535e');
-    for (const y of [-0.26, 0, 0.26]) { circle(c, -0.72 * S, y * S, 0.12 * S); fillStroke(c, '#dc3a2c'); circle(c, -0.72 * S, y * S, 0.05 * S); c.fillStyle = '#ffc21f'; c.fill(); }
+  if (L.pack) { // rockets sticking out of it
+    for (const y of [-0.26, 0, 0.26]) {
+      line(c, -0.8 * S, y * S, -1.25 * S, y * 1.5 * S, 0.09 * S, '#56622f');
+      poly(c, [-1.16 * S, (y * 1.35 - 0.11) * S, -1.52 * S, y * 1.75 * S, -1.16 * S, (y * 1.35 + 0.11) * S]);
+      fillStroke(c, '#56622f');
+    }
+    box(c, -0.98 * S, -0.4 * S, 0.56 * S, 0.8 * S, 0.16 * S, L.pack);
   }
   if (!L.tail) return;
   const w = sin(a.t * (slow ? 1.5 : 6)) * 0.12;
@@ -337,16 +340,19 @@ const DIPPER = [[-0.62, 0.44], [-0.5, 0.2], [-0.42, -0.02], [-0.3, -0.24], [-0.0
 
 /** On top of the body and the head: hats, crowns, fins, ears. */
 export function originalTop(c, S, L, a) {
-  if (L.helmet) { // of a miner, and the star of a star-nosed mole in front of it
-    for (let i = 0; i < 9; i++) { const q = i * 0.698; line(c, 0.6 * S, 0, (0.6 + cos(q) * 0.21) * S, sin(q) * 0.21 * S, 0.07 * S, '#f0a0a0'); }
-    circle(c, 0.6 * S, 0, 0.1 * S);
-    fillStroke(c, '#ff7f8a');
-    circle(c, 0.06 * S, 0, 0.5 * S);
-    fillStroke(c, L.helmet, undefined, 2);
-    line(c, -0.36 * S, 0, 0.36 * S, 0, 0.12 * S, shade(L.helmet, 0.3));
-    circle(c, 0.4 * S, 0, 0.12 * S);
-    fillStroke(c, '#fff3b8', '#a8792c');
-    glow(c, 0.5 * S, 0, 0.75 * S, '#fff0a8', 0.75);
+  if (L.turban) { // a sapper: beard to the front, blocks of charge round his middle, a turban wound on top
+    poly(c, [0.3 * S, -0.34 * S, 0.62 * S, -0.3 * S, 1.02 * S, 0, 0.62 * S, 0.3 * S, 0.3 * S, 0.34 * S]);
+    fillStroke(c, L.beard);
+    for (const q of [1, -1]) for (const x of [-0.18, 0.12]) {
+      box(c, x * S, (q * 0.56 - 0.13) * S, 0.24 * S, 0.26 * S, 0.05 * S, '#dc3a2c');
+      line(c, (x + 0.12) * S, (q * 0.56 - 0.12) * S, (x + 0.12) * S, (q * 0.56 + 0.12) * S, 0.07 * S, '#f2e2be');
+    }
+    circle(c, 0.04 * S, 0, 0.47 * S);
+    fillStroke(c, L.turban, undefined, 2);
+    for (const [x, r] of [[-0.08, 0.36], [0.02, 0.24], [0.08, 0.13]]) { circle(c, x * S, 0, r * S); c.lineWidth = 0.05 * S; c.strokeStyle = shade(L.turban, -0.22); c.stroke(); }
+    circle(c, 0.44 * S, 0, 0.09 * S);
+    fillStroke(c, '#dc3a2c', '#dca446');
+    glow(c, 0, 0, 0.5 * S, '#ff5030', 0.25 + 0.25 * sin(a.t * 6));
   }
   if (L.feathers) for (let i = 0; i < 15; i++) {
     const q = 0.62 + (i / 14) * (TAU - 1.24);

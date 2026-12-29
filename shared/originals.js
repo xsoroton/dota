@@ -317,7 +317,7 @@ export const ORIGINAL_HEROES = {
     start: ['tango', 'clarity', 'mantle', 'branch', 'branch'],
     build: ['boots', 'null_talisman', 'arcane_boots', 'aether_lens', 'force_staff', 'sages_focus', 'archmage_scepter', 'hex_scythe', 'core_of_echoes'],
     blurb: 'Covers the map with hidden mines. One careless step is all it takes.',
-    look: { body: '#3f6286', trim: '#ffc21f', skin: '#f0a0a0', hair: '#6b5a66', weapon: 'bomb', size: 0.9, helmet: '#ffb61e', barrel: '#96643a', eyes: '#4ac8c0' },
+    look: { body: '#b9a57c', trim: '#4a5236', skin: '#b98058', hair: '#1d1714', weapon: 'bomb', size: 0.8, turban: '#e0d6ba', beard: '#1d1714', pack: '#7a4c2e' },
   }),
   mycel: H({
     name: 'Necrophos', title: "Rotund'jere", roles: ['Healer', 'Nuker'], attr: 'int', melee: false, complexity: 2,
