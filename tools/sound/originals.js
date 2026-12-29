@@ -20,12 +20,14 @@ const whip = (g = 1) => mix(swish(g, { k: 1.4, t: 0.18 }), squelch(0.5 * g, { k:
 const rattle = (times, g = 1, k = 1) => at(times, () => wood(g * rnd(0.6, 1), { k: k * rnd(1.4, 1.9), t: 0.07, z: 0.04 }));
 /** Dried peas in a gourd. */
 const shaker = (times, g = 1, k = 1) => at(times, () => take(['vcsl/*lshaker_*', 'vcsl/*shakerdouble_*', 'vcsl/*shaker_slap*'], g * rnd(0.7, 1), { k, t: 0.22, z: 0.12, lo: 400 }));
-/** A drum played by hand, as they do it in the bog. */
+/** A drum played by hand, as a healer does over the sick. */
 const skin = (times, g = 1, k = 1, t = 0.4) => at(times, (i) => take(['vcsl/*frame_drum*_hit*'], g * (i ? rnd(0.65, 0.9) : 1), { k, t, z: t * 0.6 }));
 /** Good spirits: two quick drums and a cheer from the chest. */
 const cheer = (g = 1) => mix(drum(0.8 * g, 74, 0.35), drum(0.9 * g, 78, 0.4).at(0.13), roar(0.4 * g, 'big', { k: 1.15, t: 0.4 }).at(0.05));
 
 export const ORIGINAL_SOUNDS = {
+  // --- the great cat that Luna rides, when it goes down --------------------------------------------------------------------
+  'die:cat': { n: 2, v: 0.4, wet: 0.35, reach: 1.3, make: () => roar(1, 'bear', { k: 1.35, t: 0.9 }) },
   // --- the gesture before the spell -------------------------------------------------------------------------------------
   'cast:buried_pot': { v: 0.26, make: () => mix(snap(0.8), snap(0.5, 1.3).at(0.1), dirt(0.8, { k: 0.9 }).at(0.02)) },
   'cast:sticky_stew': { v: 0.34, wet: 0.25, make: () => mix(squelch(1, { k: 0.85 }).at(0.06), heave(0.7, { t: 0.36 }), fuse(0.25, 0.36)) },

@@ -1,9 +1,10 @@
-// Wraith King: all that is left of him is what he wore. A crown that floats above two cold eyes, a robe of state with nobody inside, gauntlets
-// that hang in the air and a sword too heavy for the living. Below the belt the cloth turns into mist; he has no feet and needs none.
-import { add, around, bead, cuff, fists, hoop, seg } from '../anatomy.js';
+// Wraith King: an old king who did not stop when he died. A bare skull with a braided white beard under a tall crown, a ribcage with a cold
+// soul fire burning where the heart was, the ermine and wine red of his office hanging from the bones, iron greaves, and a sword too heavy
+// for the living.
+import { add, around, bead, fists, hoop, seg } from '../anatomy.js';
 import { blade, block, place, sheet, slab, strand, turned } from '../geo.js';
 import { Model, chain, chainWeights, humanoid } from '../model.js';
-import { ball, box, cap, cyl, ell, half, smoothOutline } from '../sdf.js';
+import { ball, box, cap, cut, cyl, ell, smoothOutline, union } from '../sdf.js';
 
 const { sin, cos, PI, abs, max } = Math;
 const rnd = (i) => (((sin(i * 91.7) * 43758.5453) % 1) + 1) % 1;
@@ -11,84 +12,138 @@ const rnd = (i) => (((sin(i * 91.7) * 43758.5453) % 1) + 1) % 1;
 export default function tallow() {
   const m = new Model('tallow', { height: 164, dark: 0.8 });
   m.materials({
-    robe: ['#6e1c3e', { pat: 'cloth' }], wine: ['#3c0f28', { pat: 'cloth' }], ermine: ['#cbc5bd', { pat: 'fur', rough: 0.8 }], spot: ['#2a2430', { pat: 'fur' }], gold: ['#f3bd42', { pat: 'metal', rough: 0.2, metal: 0.95 }], old: ['#a8792c', { pat: 'metal', rough: 0.4, metal: 0.88 }], steel: ['#8d97ab', { pat: 'metal', rough: 0.24, metal: 0.92 }], edge: ['#f1f6ff', { pat: 'metal', rough: 0.1, metal: 0.95 }],
-    void: ['#0c0a18', { rough: 0.95 }], mist: ['#9fc4ff', { pat: 'spirit', glow: 0.42 }], haze: ['#5f7fd8', { pat: 'spirit', glow: 0.3 }], eye: ['#c4ecff', { glow: 1 }], rune: ['#86c8ff', { glow: 0.95 }], sapphire: ['#3f8cff', { glow: 0.5, rough: 0.08 }], ruby: ['#ff4560', { glow: 0.35, rough: 0.08 }], grip: ['#3a2230', { pat: 'leather' }], team: ['#ffffff', { pat: 'team' }],
+    bone: ['#ddd0ae', { pat: 'bone', rough: 0.55 }], aged: ['#b3a07c', { pat: 'bone', rough: 0.6 }], socket: ['#17121f', { rough: 0.95 }], tooth: ['#e8dcb4', { pat: 'bone', rough: 0.35 }],
+    hair: ['#e6e3da', { pat: 'fur', rough: 0.75 }], grey: ['#b9b6ae', { pat: 'fur', rough: 0.8 }],
+    robe: ['#6e1c3e', { pat: 'cloth' }], wine: ['#3c0f28', { pat: 'cloth' }], ermine: ['#cbc5bd', { pat: 'fur', rough: 0.8 }], spot: ['#2a2430', { pat: 'fur' }], gold: ['#f3bd42', { pat: 'metal', rough: 0.2, metal: 0.95 }], old: ['#a8792c', { pat: 'metal', rough: 0.4, metal: 0.88 }], steel: ['#8d97ab', { pat: 'metal', rough: 0.24, metal: 0.92 }], iron: ['#5b6275', { pat: 'metal', rough: 0.38, metal: 0.9 }], edge: ['#f1f6ff', { pat: 'metal', rough: 0.1, metal: 0.95 }],
+    soul: ['#6f6cff', { pat: 'spirit', glow: 0.95 }], core: ['#d8e8ff', { glow: 1 }], mist: ['#9fc4ff', { pat: 'spirit', glow: 0.42 }], eye: ['#c4ecff', { glow: 1 }], rune: ['#86c8ff', { glow: 0.95 }], sapphire: ['#3f8cff', { glow: 0.5, rough: 0.08 }], ruby: ['#ff4560', { glow: 0.35, rough: 0.08 }], grip: ['#3a2230', { pat: 'leather' }], team: ['#ffffff', { pat: 'team' }],
   });
-  humanoid(m, { hip: 62, torso: 50, neck: 2, shoulder: 24, upper: 28, fore: 27, hipW: 10, lean: 3, foot: 8 });
-  chain(m, 'cape', 'chest', [[0, 112, -12], [0, 84, -21], [0, 54, -28], [0, 24, -33]]);
-  chain(m, 'tail', 'hips', [[0, 60, 0], [0, 48, -1], [0, 36, -3], [0, 24, -5], [0, 12, -8]]); // the mist below the belt
-  m.bone('crown', 'head', [0, 131, 2]);
+  humanoid(m, { hip: 62, torso: 46, neck: 7, shoulder: 23, upper: 27, fore: 26, hipW: 10.5, lean: 4, foot: 8 });
+  chain(m, 'cape', 'chest', [[0, 108, -11], [0, 80, -20], [0, 50, -27], [0, 22, -32]]);
+  const h = m.j('head');
+  const p = (x, y, z) => add(h, x, y, z);
+  m.bone('jaw', 'head', p(0, 4.5, 0));
+  m.bone('crown', 'head', p(0, 21, -0.5));
   const [A, E, H] = ['armL', 'foreL', 'handL'].map((j) => m.j(j));
-  const side = (s, p) => (s === 'L' ? p : [-p[0], p[1], p[2]]);
+  const [L, S, F] = ['legL', 'shinL', 'footL'].map((j) => m.j(j));
+  const side = (s, q) => (s === 'L' ? q : [-q[0], q[1], q[2]]);
+  const mirrored = (fn) => { fn('L', (q) => q); fn('R', (q) => [-q[0], q[1], q[2]]); };
+  /** A long bone: thin in the middle, thick at its two ends. */
+  const long = (bone, a, b, r, knob) => m.geo({ mat: 'bone', bone }, strand([a, seg(a, b, 0.14), seg(a, b, 0.5), seg(a, b, 0.86), b], [knob * 0.9, r * 1.15, r, r * 1.15, knob * 0.9], { sides: 8, n: 10 }), bead(a, knob, 9), bead(b, knob, 9));
 
-  // --- a doublet that keeps its shape although nobody fills it
-  m.piece('body', 1.15, 4600);
-  m.part({ mat: 'robe', k: 6, name: 'torso' }, [['chest', ell([0, 100, 1], [23, 17, 14.6])], ['spine', ell([0, 78, 0.6], [16, 16, 12.4])], ['hips', ell([0, 64, 0], [16.4, 9, 13.4])]]);
-  m.over('torso', 'wine', 0.9, half(box([0, 86, 12], [6.4, 26, 14], 2), [0, 86, 4], [0, 0, -1]));
-  for (const x of [1, -1]) m.over('torso', 'gold', 1.4, half(box([x * 7.4, 86, 12], [0.9, 26, 14], 0.4), [0, 86, 4], [0, 0, -1]));
-  m.geo({ mat: 'gold', bone: 'chest' }, ...[97, 89].map((y) => place(slab([0, 3.4, 2.6, 0, 0, -3.4, -2.6, 0], 0.8, { edge: 0.6 }), { at: [0, y, 17.6 - (97 - y) * 0.1] })));
-  m.geo({ mat: 'gold', bone: 'spine' }, place(slab([0, 3.4, 2.6, 0, 0, -3.4, -2.6, 0], 0.8, { edge: 0.6 }), { at: [0, 80, 14.4] }));
-  // sleeves: wide, cut open, trimmed with ermine; between sleeve and gauntlet there is only light
-  m.part({ mat: 'robe', sym: true, k: 3 }, [['armL', ball(add(A, 0, -1), 11)], ['armL', cap(add(A, 1, -2), E, 10, 8.4)], ['foreL', cyl(add(E, 0, 1), seg(E, H, 0.6), 7.6, 12.6, 1.4)]]);
-  m.part({ mat: 'void', sym: true }, [['foreL', cyl(seg(E, H, 0.5), seg(E, H, 0.63), 10.4, 11, 0.6)]]);
-  m.geo({ mat: 'mist', bone: 'foreL', sym: true }, strand([seg(E, H, 0.5), seg(E, H, 0.8), seg(E, H, 1.04)], [5.4, 3.4, 4.4], { sides: 9, n: 7 }));
+  // --- the bones: a column of vertebrae, a basket of ribs that stands open in front, a hip bowl, arms and legs
+  const column = (t) => [0, 63 + t * 48, -5.5 + sin(t * PI) * -2.4 + max(0, t - 0.8) * 26];
+  for (let i = 0; i <= 13; i++) {
+    const t = i / 13;
+    const bone = t < 0.3 ? 'spine' : t < 0.82 ? 'chest' : 'neck';
+    m.geo({ mat: i % 2 ? 'aged' : 'bone', bone }, place(turned([0, 1.9, 2.6, 1.7, 3.3, 0, 2.6, -1.7, 0, -1.9], 10, { crease: 40 }), { at: column(t), rot: [(t - 0.5) * 16, 0, 0] }));
+  }
+  for (let i = 0; i < 6; i++) {
+    const y = 104 - i * 4.7;
+    const wide = [11.5, 15.4, 17.6, 17.8, 16.4, 13.6][i];
+    const deep = [7.6, 10, 11.6, 12, 11, 8.6][i];
+    const end = i < 4 ? 0.06 : 0.3 + (i - 4) * 0.22; // the lowest ribs do not reach the breastbone
+    mirrored((s, q) => m.geo({ mat: 'bone', bone: i < 5 ? 'chest' : 'spine' }, strand(around(7, (a) => q([sin(a) * wide, y - (1 - cos(a)) * -0.4 - (PI - a) * 0.4 - cos(a) * 3.4, -cos(a) * deep * (a < PI / 2 ? 0.62 : 1) - 1.5 + (a > PI / 2 ? 1 : 0)]), 0.34, PI - end), [1.9, 1.75, 1.3], { sides: 6, n: 16 })));
+  }
+  m.geo({ mat: 'bone', bone: 'chest' }, strand([[0, 103.5, 7.4], [0, 96, 11.6], [0, 87, 12.4]], [3.4, 2.6, 1.6], { sides: 4, flat: 0.55, up: [0, 0, 1], n: 8 }));
+  mirrored((s, q) => m.geo({ mat: 'bone', bone: 'chest' }, strand([q([1.4, 104, 8]), q([11, 107.4, 4.4]), q([20, 105, 1])], [1.9, 1.5, 2.1], { sides: 7, n: 10 }), place(blade([[0, 4, 0], [1, -3, 0], [0, -10, 0]], [5.4, 4.4, 0.6], 1.6, { up: [0, 0, 1], n: 6 }), { at: q([11.6, 101, -9]), rot: [6, s === 'L' ? -16 : 16, s === 'L' ? -14 : 14] })));
+  m.piece('pelvis', 0.6, 900);
+  m.part({ mat: 'bone', k: 2.4 }, [['hips', cut(ell([0, 64, -1], [13.4, 7.6, 8.6]), ell([0, 68.4, 0.6], [10.4, 7.6, 7.6]), 1.2)], ['hips', cap([0, 60, -3], [0, 66, -5.4], 3.4, 4)]]);
+  mirrored((s, q) => {
+    long(`arm${s}`, q(add(A, 0.4, -1)), q(E), 2.5, 4.3);
+    long(`fore${s}`, q(add(E, 0.6, -0.4, 1.7)), q(add(H, 0.4, 0.4, 1.3)), 1.5, 2.4);
+    long(`fore${s}`, q(add(E, -0.6, -0.6, -1.7)), q(add(H, -0.6, -0.4, -1.3)), 1.5, 2.4);
+    long(`leg${s}`, q(add(L, 0, -0.5)), q(S), 2.9, 4.8);
+    long(`shin${s}`, q(add(S, 1.3, -1, 0.4)), q(add(F, 1.2, 1, 0)), 2, 3);
+    long(`shin${s}`, q(add(S, -1.3, -1.4, -0.6)), q(add(F, -1.2, 1, -0.4)), 1.3, 2);
+  });
+  // gauntlets of steel around the finger bones
+  m.piece('hands', 0.9, 2600);
+  fists(m, { mat: 'steel', s: 1.2 });
   for (const s of ['L', 'R']) {
     const [e, q] = [side(s, E), side(s, H)];
-    m.geo({ mat: 'gold', bone: `fore${s}` }, cuff(e, q, 0.6, 12.4, 1.7, 1.2, 22), cuff(e, q, 0.5, 11.4, 0.8, 0.7, 22));
-    m.geo({ mat: 'steel', bone: `hand${s}` }, cuff(e, q, 0.93, 7, 4, 1.3, 14));
-    m.geo({ mat: 'gold', bone: `hand${s}` }, cuff(e, q, 0.8, 8.2, 1.2, 1.3, 14));
+    m.geo({ mat: 'iron', bone: `fore${s}` }, strand([seg(e, q, 0.56), seg(e, q, 0.8), seg(e, q, 0.95)], [6.2, 4.8, 5.2], { sides: 10, n: 6 }));
+    m.geo({ mat: 'gold', bone: `fore${s}` }, place(hoop([0, 0, 0], 6, 0.9, { segs: 18 }), { at: seg(e, q, 0.58), rot: [0, 0, s === 'L' ? 43 : -43] }));
   }
-  m.piece('hands', 0.95, 2600);
-  fists(m, { mat: 'steel', s: 1.24 });
+  // iron greaves and sabatons
+  mirrored((s, q) => {
+    m.geo({ mat: 'iron', bone: `shin${s}` }, strand([q(seg(S, F, 0.16)), q(seg(S, F, 0.42)), q(seg(S, F, 0.7)), q(seg(S, F, 0.94))], [4.6, 6.2, 4.6, 5.6], { sides: 10, n: 9 }));
+    m.geo({ mat: 'gold', bone: `shin${s}` }, strand([q(seg(S, F, 0.14)), q(seg(S, F, 0.21))], [5.6, 5.4], { sides: 10, n: 2 }), bead(q(add(S, 0.4, -1.2, 4.6)), 3.6, 9));
+    m.geo({ mat: 'iron', bone: `foot${s}` }, strand([q(add(F, 0, -0.4, -3.6)), q(add(F, 0.6, -3, 3)), q(add(F, 1, -4.6, 11)), q(add(F, 1, -5.6, 17.4))], [5.2, 6.4, 5, 0.7], { sides: 8, flat: 0.72, n: 12 }));
+  });
 
-  // --- the belt, and below it the skirts of the robe: torn, and thinner with every step he took since he died
-  m.part({ mat: 'grip' }, [['hips', cyl([0, 60, 0.4], [0, 68, 0.6], 17.2, 16.4, 1.6)]]);
-  m.geo({ mat: 'gold', bone: 'hips' }, hoop([0, 60.4, 0.4], 17.2, 1), hoop([0, 67.6, 0.6], 16.5, 1), place(turned([0, 3, 4.4, 2.6, 7, 1, 8, -0.4], 6, { crease: 20 }), { at: [0, 64, 16.8], rot: [90, 0, 0] }));
-  m.geo({ mat: 'sapphire', bone: 'hips' }, place(turned([0, 2, 1.8, 1.4, 2.8, 0], 6, { crease: 10 }), { at: [0, 64, 19.4], rot: [90, 0, 0], s: 1.3 }));
-  const trail = (layer, mat, tip, r0, r1, bottom, folds, start) => m.geo({ mat, weights: (u, v) => chainWeights('tail', 5, v, 'hips'), color: (u, v) => (v > start + sin(u * 41 + layer) * 0.06 ? tip : mat) }, sheet(44, 14, (u, v) => {
-    const a = u * PI * 2;
-    const w = 1 + sin(a * folds + layer) * 0.09 * v + sin(a * 3 + layer * 2) * 0.05 * v;
-    const torn = v > 0.99 ? abs(sin(a * folds * 0.8 + layer)) * 17 + abs(sin(a * 5.3)) * 6 : v > 0.9 ? abs(sin(a * folds * 0.8 + layer)) * 5 : 0;
-    const q = v ** 0.8;
-    return [sin(a) * (r0 + (r1 - r0) * q) * w, 64 - v * (64 - bottom) + torn, cos(a) * (r0 * 0.84 + (r1 * 0.9 - r0 * 0.84) * q) * w - v * v * 9];
-  }, 1.1, { closed: true, crease: 60 }));
-  trail(1, 'robe', 'wine', 16.4, 27, 17, 9, 0.72);
-  trail(2, 'haze', 'haze', 14, 21, 5, 7, 2);
-  trail(3, 'mist', 'mist', 10, 13, -2, 5, 2);
-  for (const s of [1, -1]) m.geo({ mat: 'team', weights: (u, v) => chainWeights('tail', 5, v * 0.75, 'hips'), color: (u, v) => (v > 0.92 || u < 0.12 || u > 0.88 ? 'gold' : 'team') }, sheet(6, 10, (u, v) => [(u - 0.5) * (15 - v * 1.5) * s, 63 - v * 41 - (0.5 - abs(u - 0.5)) * v * 11, s * (17.8 + v * 7) - v * v * 6], 1.1));
+  // --- the soul fire that keeps him up
+  m.geo({ mat: 'core', bone: 'chest' }, bead([0, 92, 3], 5.6, 14));
+  m.geo({ mat: 'soul', bone: 'chest' }, bead([0, 91.5, 2.4], 8.6, 14), ...around(7, (a, i) => blade([[sin(a) * 4.4, 91, 2.4 + cos(a) * 4], [sin(a + 0.7) * 10.4, 99 + rnd(i) * 3, 2.4 + cos(a + 0.7) * 7], [sin(a + 1.5) * 5.6, 110 + rnd(i + 3) * 7, 3 + cos(a + 1.5) * 5]], [5, 4.2, 0.2], 1.6, { up: [sin(a), 0, cos(a)], n: 7 })));
+
+  // --- what is left of the dress of state: a belt, a long cloth before and behind it with the colours of his side, and the ragged robe at the hips
+  m.piece('belt', 1, 700);
+  m.part({ mat: 'grip' }, [['hips', cut(cyl([0, 60, -0.6], [0, 67, -0.4], 14.6, 14, 1.4), cyl([0, 55, -0.6], [0, 72, -0.4], 11.4, 11.2, 1))]]);
+  m.geo({ mat: 'gold', bone: 'hips' }, hoop([0, 60.4, -0.6], 14.6, 0.9, { s: [1, 1, 0.82] }), hoop([0, 66.6, -0.4], 14.2, 0.9, { s: [1, 1, 0.82] }), place(turned([0, 3, 4.4, 2.6, 7, 1, 8, -0.4], 6, { crease: 20 }), { at: [0, 63.6, 11.4], rot: [90, 0, 0] }));
+  m.geo({ mat: 'sapphire', bone: 'hips' }, place(turned([0, 2, 1.8, 1.4, 2.8, 0], 6, { crease: 10 }), { at: [0, 63.6, 14], rot: [90, 0, 0], s: 1.3 }));
+  for (const s of [1, -1]) m.geo({ mat: 'team', weights: (u, v) => chainWeights('cape', 4, v * 0.45, 'hips'), color: (u, v) => (v > 0.9 || u < 0.14 || u > 0.86 ? 'gold' : 'team') }, sheet(6, 10, (u, v) => [(u - 0.5) * (14 - v * 1.5) * s, 61 - v * 36 - (0.5 - abs(u - 0.5)) * v * 11, s * (12.6 + v * 5) - v * v * 4 - 0.6], 1.1));
+  // over the hips the torn skirts of the robe: open in front, so that the legs can be seen
+  m.geo({ mat: 'robe', weights: () => ({ hips: 1 }), color: (u, v) => (v > 0.74 + sin(u * 41) * 0.06 ? 'wine' : 'robe') }, sheet(30, 9, (u, v) => {
+    const a = 0.72 + u * (PI * 2 - 1.44);
+    const torn = v > 0.99 ? abs(sin(a * 7)) * 11 + abs(sin(a * 5.3)) * 5 : 0;
+    const w = 1 + sin(a * 9) * 0.09 * v;
+    return [sin(a) * (15 + v * 9) * w, 64 - v * 34 + torn, cos(a) * (12.4 + v * 8) * w - 0.6 - v * v * 4];
+  }, 1.1, { crease: 60 }));
 
   // --- the collar of ermine, over it the chain of his office
   for (let r = 0; r < 2; r++) around(20, (a) => {
     const [s, c] = [sin(a), cos(a)];
-    const R = 12.4 + r * 6;
-    const p = [s * R * 1.32, 118 - r * 4.4 - max(0, c) * 7 - abs(s) * r * 1.6, 1 + c * R * 0.86];
-    m.geo({ mat: 'ermine', bone: r === 1 && abs(s) > 0.75 ? (s > 0 ? 'padL' : 'padR') : 'chest' }, blade([p, add(p, s * 5, -2.4, c * 4), add(p, s * 8, -9.6, c * 6)], [5, 6, 1.4], 3.4, { up: [s, 0.8, c], n: 4 }));
-    if (Math.round((a * 20) / (PI * 2) + r) % 2) m.geo({ mat: 'spot', bone: r === 1 && abs(s) > 0.75 ? (s > 0 ? 'padL' : 'padR') : 'chest' }, blade([add(p, s * 6.6, -2.6, c * 5.6), add(p, s * 8.4, -5, c * 6.8), add(p, s * 9.2, -8.4, c * 7.2)], [0.9, 1.4, 0.2], 0.9, { up: [s, 0.6, c], n: 3 }));
+    const R = 10.6 + r * 6;
+    const q = [s * R * 1.55, 114 - r * 4.4 - max(0, c) * 4 - abs(s) * r * 1.6, -1 + c * R * 0.74];
+    const bone = r === 1 && abs(s) > 0.75 ? (s > 0 ? 'padL' : 'padR') : 'chest';
+    if (c > 0.82) return; // open at the throat: the fire is to be seen
+    m.geo({ mat: 'ermine', bone }, blade([q, add(q, s * 5, -2.4, c * 4), add(q, s * 8, -9.6, c * 6)], [5, 6, 1.4], 3.4, { up: [s, 0.8, c], n: 4 }));
+    if (Math.round((a * 20) / (PI * 2) + r) % 2) m.geo({ mat: 'spot', bone }, blade([add(q, s * 6.6, -2.6, c * 5.6), add(q, s * 8.4, -5, c * 6.8), add(q, s * 9.2, -8.4, c * 7.2)], [0.9, 1.4, 0.2], 0.9, { up: [s, 0.6, c], n: 3 }));
   });
-  around(13, (a, i) => { const p = [sin(a) * 20, 104 - cos(a) * 11 - 2, 8 + cos(a) * 11.4]; m.geo({ mat: i % 2 ? 'gold' : 'old', bone: 'chest' }, place(turned([0, 1.6, 2.2, 1.3, 3, 0, 2.2, -1], 8, { crease: 25 }), { at: p, rot: [70, (a * 180) / PI, 0] })); }, -1.35, 1.35);
-  m.geo({ mat: 'gold', bone: 'chest' }, place(turned([0, 1.8, 4.4, 1.5, 6.2, 0, 5, -1.4], 8, { crease: 25 }), { at: [0, 84.6, 20.2], rot: [82, 0, 0] }));
-  m.geo({ mat: 'ruby', bone: 'chest' }, place(turned([0, 2.4, 2, 1.7, 3.2, 0], 8, { crease: 15 }), { at: [0, 84.8, 21.8], rot: [82, 0, 0] }));
+  around(8, (a, i) => { const q = [sin(a) * 21, 105 - cos(a) * 9, 5 + cos(a) * 9]; m.geo({ mat: i % 2 ? 'gold' : 'old', bone: 'chest' }, place(turned([0, 1.6, 2.2, 1.3, 3, 0, 2.2, -1], 8, { crease: 25 }), { at: q, rot: [70, (a * 180) / PI, 0] })); }, -1.45, -0.55);
+  around(4, (a, i) => { const q = [sin(a) * 21, 105 - cos(a) * 9, 5 + cos(a) * 9]; m.geo({ mat: i % 2 ? 'gold' : 'old', bone: 'chest' }, place(turned([0, 1.6, 2.2, 1.3, 3, 0, 2.2, -1], 8, { crease: 25 }), { at: q, rot: [70, (a * 180) / PI, 0] })); }, 0.55, 1.45);
 
   // --- the great cloak
   m.geo({ mat: 'robe', weights: (u, v) => chainWeights('cape', 4, v, 'chest'), color: (u, v) => (v > 0.88 || u < 0.07 || u > 0.93 ? ((Math.floor(u * 25) + Math.floor(v * 40)) % 5 === 0 ? 'spot' : 'ermine') : v > 0.8 ? 'gold' : 'robe') }, sheet(28, 16, (u, v) => {
     const a = (u - 0.5) * (2.5 - v * 0.5);
-    return [sin(a) * (21 + v * 21), 112 - v * 92 - abs(u - 0.5) * 8 * (1 - v), -1 - cos(a) * (13 + v * 9) - v * 13 + sin(u * 29) * 1.8 * v];
+    return [sin(a) * (21 + v * 21), 110 - v * 90 - abs(u - 0.5) * 8 * (1 - v), -1 - cos(a) * (13 + v * 9) - v * 13 + sin(u * 29) * 1.8 * v];
   }, 1.6));
 
-  // --- the head: darkness with two eyes in it, and a beard of mist
-  m.piece('head', 0.85, 1800);
-  const h = m.j('head');
-  m.part({ mat: 'void', k: 3 }, [['head', ell(add(h, 0, 9, 0), [9, 11, 9.4])], ['neck', cap(add(h, 0, -8, -1), add(h, 0, 2, 0), 9, 7)]]);
-  m.part({ mat: 'eye', sym: true, detail: 2 }, [['head', ell(add(h, 4, 10, 8), [2.7, 1.25, 1.8], [0, 24, 16])]]);
-  for (const [x, l, z] of [[0, 15, 8], [3.6, 11, 7], [-3.6, 12, 7]]) m.geo({ mat: 'mist', weights: (u, v) => ({ head: 1 - v * 0.4, chest: v * 0.4 }) }, blade([add(h, x * 0.8, 3.4, z), add(h, x * 1.15, -l * 0.4, z + 5), add(h, x * 0.7, -l, z + 7)], [2, 3.2, 0.2], 1.8, { up: [0, 0, 1], n: 6 }));
-  around(7, (a) => m.geo({ mat: 'haze', bone: 'head' }, blade([add(h, sin(a) * 8.6, 12, cos(a) * 8.6), add(h, sin(a) * 11.4, 3, cos(a) * 11.4), add(h, sin(a) * 9.6, -7, cos(a) * 11.4 - 2)], [2.6, 3.8, 0.3], 1.4, { up: [sin(a), 0, cos(a)], n: 5 })), 1.7, PI * 2 - 1.7);
-  // the crown floats by itself: tall points, stones between them
-  const K = add(m.j('crown'), 0, -2, -1);
+  // --- the skull: deep sockets with a cold spark in each, no nose, a row of teeth and a jaw that hangs on its own
+  m.piece('head', 0.52, 3600);
+  const socket = (x) => ball(p(x * 4.5, 12, 10.6), 3.5);
+  const cranium = union([ell(p(0, 14.4, -0.6), [9.8, 9.8, 10.6]), ell(p(0, 9, 3), [8.4, 6.4, 7.6]), box(p(0, 6.4, 6), [5.4, 3.4, 4.2], 2), cap(p(-7, 9.6, 5.4), p(-8.6, 9.4, -1), 2.4, 1.6), cap(p(7, 9.6, 5.4), p(8.6, 9.4, -1), 2.4, 1.6), cap(p(-6.6, 15.4, 8.2), p(6.6, 15.4, 8.2), 2.1)], 1.6);
+  m.part({ mat: 'bone', detail: 1.4 }, [['head', cut(cut(cut(cranium, socket(-1), 0.9), socket(1), 0.9), cap(p(0, 8.8, 11.4), p(0, 7, 11.2), 0.7, 1.7), 0.5)]]);
+  m.paint('socket', socket(-1), { on: ['bone'] });
+  m.paint('socket', socket(1), { on: ['bone'] });
+  m.paint('socket', cap(p(0, 8.8, 10.8), p(0, 7, 10.4), 1, 2), { on: ['bone'] });
+  m.geo({ mat: 'eye', bone: 'head', sym: false }, bead(p(4.4, 11.8, 8.8), 1.55, 10), bead(p(-4.4, 11.8, 8.8), 1.55, 10));
+  m.geo({ mat: 'socket', bone: 'head' }, strand([p(-4.6, 3.6, 7.4), p(0, 3.2, 10), p(4.6, 3.6, 7.4)], [1.6, 1.6], { sides: 6, n: 10 }));
+  for (let i = -3; i <= 3; i++) m.geo({ mat: 'tooth', bone: 'head' }, place(block([0.55, 1.15, 0.6], 0.3), { at: p(i * 1.34, 3.9, 10.6 - i * i * 0.2), rot: [0, i * 9, 0] }));
+  m.geo({ mat: 'bone', bone: 'jaw' }, strand([p(-7.6, 7, 0.6), p(-6.8, 2, 4.6), p(-4, 0.4, 8.6), p(0, 0, 10), p(4, 0.4, 8.6), p(6.8, 2, 4.6), p(7.6, 7, 0.6)], [1.5, 2.1, 1.9, 2.3, 1.9, 2.1, 1.5], { sides: 7, n: 22 }));
+  for (let i = -3; i <= 3; i++) m.geo({ mat: 'tooth', bone: 'jaw' }, place(block([0.5, 0.95, 0.55], 0.25), { at: p(i * 1.3, 2.1, 10 - i * i * 0.2), rot: [0, i * 9, 0] }));
+  // the beard has not stopped growing: two braids held by gold rings, white hair between them, and a moustache
+  const low = (u, v) => ({ jaw: max(0, 1 - v * 1.6), head: max(0, 0.4 - v), chest: v > 0.25 ? v : 0 });
+  for (const [x, l, z, w] of [[0, 23, 12.6, 3.8], [2.8, 18, 11.6, 3], [-2.8, 17, 11.6, 3], [5.4, 12, 9, 2.4], [-5.4, 13, 9, 2.4]]) m.geo({ mat: x ? 'grey' : 'hair', weights: low }, blade([p(x * 0.7, 1.4, z - 3), p(x * 1.05, -l * 0.42, z + 2.4), p(x * 0.72, -l, z + 2)], [w * 0.8, w, 0.2], 2, { up: [0, 0, 1], n: 7 }));
+  for (const x of [1, -1]) {
+    const braid = [p(x * 5.6, 2.4, 7.6), p(x * 6.6, -5, 11.4), p(x * 6, -13, 13), p(x * 5.4, -20, 12.4)];
+    for (let i = 0; i < 9; i++) {
+      const t = i / 8;
+      const k = Math.min(2, Math.floor(t * 3));
+      const at = seg(braid[k], braid[k + 1], t * 3 - k);
+      m.geo({ mat: 'hair', weights: () => ({ jaw: max(0, 0.7 - t), chest: max(0.3, t) }) }, place(turned([0, 1.5, 1.2, 1, 1.7, 0, 1.2, -1, 0, -1.5], 8, { crease: 40 }), { at: add(at, (i % 2 ? 0.55 : -0.55) * x, 0, 0), rot: [0, 0, (i % 2 ? 24 : -24) * x], s: 1.18 - t * 0.3 }));
+    }
+    m.geo({ mat: 'gold', weights: () => ({ chest: 1 }) }, place(turned([1.7, 1.3, 2.1, 0.9, 2.1, -0.9, 1.7, -1.3], 10, { crease: 25 }), { at: add(braid[3], 0, -1.2, 0) }));
+    m.geo({ mat: 'hair', weights: () => ({ jaw: 1 }) }, blade([add(braid[3], 0, -2, 0), add(braid[3], x * 0.2, -5.4, 0), add(braid[3], x * 0.1, -8.6, -0.6)], [1.5, 2, 0.2], 1.2, { up: [0, 0, 1], n: 5 }));
+    m.geo({ mat: 'hair', bone: 'head' }, blade([p(x * 0.6, 6.4, 11), p(x * 5.4, 4.6, 10.4), p(x * 8.4, -1.4, 8.2)], [1.7, 1.6, 0.2], 1.1, { up: [0, 0.3, 1], n: 7 }));
+  }
+  // a few long strands behind the skull
+  around(9, (a) => m.geo({ mat: 'grey', weights: (u, v) => ({ head: 1 - v * 0.5, chest: v * 0.5 }) }, blade([p(sin(a) * 8.6, 17, cos(a) * 9), p(sin(a) * 11.6, 8, cos(a) * 11.4), p(sin(a) * 10.6, -4, cos(a) * 12.6 - 2)], [2, 2.6, 0.2], 1, { up: [sin(a), 0, cos(a)], n: 6 })), 2.0, PI * 2 - 2.0);
+  // the crown: tall points, stones between them
+  const K = add(m.j('crown'), 0, -1.5, -0.5);
   const N = 8;
-  m.geo({ mat: 'gold', bone: 'crown' }, place(turned([12, 5, 13.4, 4.4, 13.2, 1.6, 13.9, 0.4, 13.4, -0.8, 11.8, -0.8, 11.6, 5], 40, { crease: 32 }), { at: K }), ...around(N, (a) => place(slab(smoothOutline([-4.4, 0, -2.8, 7, -3.4, 10, 0, 19, 3.4, 10, 2.8, 7, 4.4, 0], 2), 0.9, { edge: 0.8 }), { at: add(K, sin(a) * 12.6, 4, cos(a) * 12.6), rot: [9, (a * 180) / PI, 0] })), ...around(N, (a) => bead(add(K, sin(a) * 15.6, 23.6, cos(a) * 15.6), 1.6, 7)));
-  m.geo({ mat: 'sapphire', bone: 'crown' }, ...around(N, (a) => place(turned([0, 1.6, 1.4, 1.1, 2.2, 0], 6, { crease: 10 }), { at: add(K, sin(a) * 13.7, 10, cos(a) * 13.7), rot: [82, (a * 180) / PI, 0] })));
-  m.geo({ mat: 'ruby', bone: 'crown' }, ...around(N, (a) => bead(add(K, sin(a + PI / N) * 13.7, 2.8, cos(a + PI / N) * 13.7), 1.5, 7)));
-  m.geo({ mat: 'mist', bone: 'crown' }, ...around(5, (a, i) => blade([add(K, sin(a) * 6, 0, cos(a) * 6), add(K, sin(a + 0.5) * 7, 10, cos(a + 0.5) * 7), add(K, sin(a + 1.2) * 3, 20 + rnd(i) * 7, cos(a + 1.2) * 3)], [2.4, 3.4, 0.2], 1.4, { up: [sin(a), 0, cos(a)], n: 5 })));
+  m.geo({ mat: 'gold', bone: 'crown' }, place(turned([10.4, 4.4, 11.6, 3.9, 11.4, 1.4, 12, 0.4, 11.6, -0.8, 10.2, -0.8, 10, 4.4], 40, { crease: 32 }), { at: K }), ...around(N, (a) => place(slab(smoothOutline([-3.8, 0, -2.4, 6, -3, 9, 0, 17, 3, 9, 2.4, 6, 3.8, 0], 2), 0.9, { edge: 0.8 }), { at: add(K, sin(a) * 10.9, 3.6, cos(a) * 10.9), rot: [9, (a * 180) / PI, 0] })), ...around(N, (a) => bead(add(K, sin(a) * 13.5, 21, cos(a) * 13.5), 1.4, 7)));
+  m.geo({ mat: 'sapphire', bone: 'crown' }, ...around(N, (a) => place(turned([0, 1.6, 1.4, 1.1, 2.2, 0], 6, { crease: 10 }), { at: add(K, sin(a) * 11.8, 8.8, cos(a) * 11.8), rot: [82, (a * 180) / PI, 0] })));
+  m.geo({ mat: 'ruby', bone: 'crown' }, ...around(N, (a) => bead(add(K, sin(a + PI / N) * 11.8, 2.4, cos(a + PI / N) * 11.8), 1.5, 7)));
 
   // --- the sword: along z, its flat side up and down
   const w = m.j('weaponR');
@@ -99,6 +154,6 @@ export default function tallow() {
   m.geo({ mat: 'gold', bone: 'weaponR' }, strand([on(-19, 0, 17), on(-10, 0, 11.4), on(0, 0, 10.4), on(10, 0, 11.4), on(19, 0, 17)], [1.4, 2.7, 3.4, 2.7, 1.4], { sides: 8, n: 14 }), bead(on(-19.6, 0, 17.4), 2.7, 9), bead(on(19.6, 0, 17.4), 2.7, 9), bead(on(0, 0, -21), 4.2, 10), place(block([4.6, 3, 4], 1), { at: on(0, 0, 11) }));
   m.geo({ mat: 'grip', bone: 'weaponR' }, strand([on(0, 0, -19), on(0, 0, 9)], [2.3, 2.5], { sides: 8, n: 2 }));
   m.geo({ mat: 'sapphire', bone: 'weaponR' }, bead(on(0, 3, 11), 2.2, 8), bead(on(0, -3, 11), 2.2, 8));
-  Object.assign(m.info, { stance: 'regal', grip: on(0, 0, -14), tip: on(0, 0, 92), top: 166, float: 6, ghost: 1, light: [130, 180, 255], lightY: 90, show: 0.5, above: 8 });
+  Object.assign(m.info, { stance: 'regal', grip: on(0, 0, -14), tip: on(0, 0, 92), top: 164, light: [130, 140, 255], lightY: 90, show: 0.5 });
   return m;
 }

@@ -31,7 +31,7 @@ export const SKILLS = {
   blood_hunger: {
     cast(w, u, ab, o) {
       const dps = ab.val('dps');
-      w.fx('blood', o.t.x, o.t.y, { u: o.t.id });
+      w.fx('hunger', o.t.x, o.t.y, { u: o.t.id, s: u.id });
       addBuff(w, o.t, {
         id: 'blood_hunger', dur: ab.val('duration'), debuff: true, props: { msPct: -ab.val('slow') }, every: 1,
         onTick: (ww, t) => dealDamage(w, u, t, dps, 'magic'),
@@ -53,7 +53,7 @@ export const SKILLS = {
     cast(w, u, ab, o) {
       const { t } = o;
       const kill = t.hp < ab.val('threshold') && !t.immuneToExecute;
-      w.fx('chop', t.x, t.y, { u: t.id, k: kill ? 1 : 0 });
+      w.fx('chop', t.x, t.y, { u: t.id, s: u.id, k: kill ? 1 : 0 });
       if (!kill) {
         dealDamage(w, u, t, ab.val('damage'), 'magic', { pierce: true });
         return;

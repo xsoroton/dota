@@ -357,7 +357,7 @@ export const ORIGINAL_HEROES = {
     start: ['tango', 'gauntlets', 'quelling', 'ring_prot'],
     build: ['boots', 'bracer', 'phase_boots', 'fury_axe', 'corruptor', 'spellbreaker', 'cuirass', 'executioner'],
     blurb: 'Stuns, strikes hard and gets up again after dying.',
-    look: { body: '#6e1c3e', trim: '#f3bd42', skin: '#0c0a18', hair: '#0c0a18', weapon: 'longsword', size: 1.12, cape: '#6e1c3e', mist: '#9fc4ff', ermine: '#f7f3ea', crown: '#f3bd42', eyes: '#c4ecff' },
+    look: { body: '#6e1c3e', trim: '#f3bd42', skin: '#e8dfc4', hair: '#f4efe2', weapon: 'longsword', size: 1.12, cape: '#6e1c3e', ermine: '#f7f3ea', crown: '#f3bd42', skull: '#e8dfc4', beard: '#f4efe2', eyes: '#b4bcff' },
   }),
   barnacle: H({
     name: 'Tidehunter', title: 'Leviathan', roles: ['Tank', 'Initiator'], attr: 'str', melee: true, complexity: 2,
@@ -407,7 +407,7 @@ export const ORIGINAL_HEROES = {
     start: ['tango', 'slippers', 'circlet', 'branch'],
     build: ['boots', 'wraith_band', 'power_treads', 'storm_edge', 'swift_blade', 'executioner', 'windrider', 'eye_of_winter'],
     blurb: 'Glaives bounce through whole waves, moonlight does the rest.',
-    look: { body: '#4a2a86', trim: '#cbb8ff', skin: '#d9b49a', hair: '#dfe4f6', weapon: 'crescents', size: 0.98, mane: 1.1, moon: '#e0cd98', tiara: '#f4e6b4', eyes: '#6a4ad0' },
+    look: { body: '#4a2a86', trim: '#cbb8ff', skin: '#d9b49a', hair: '#dfe4f6', weapon: 'crescents', size: 0.98, mane: 1.1, cat: '#a9b1d2', tiara: '#f4e6b4', eyes: '#6a4ad0' },
   }),
   witch_doctor: H({
     name: 'Witch Doctor', title: 'Zharvakko', roles: ['Support', 'Healer', 'Disabler'], attr: 'int', melee: false, complexity: 2,
@@ -417,7 +417,7 @@ export const ORIGINAL_HEROES = {
     start: ['tango', 'clarity', 'clarity', 'mantle', 'branch', 'branch', 'ward'],
     build: ['boots', 'wand', 'arcane_boots', 'aether_lens', 'force_staff', 'guardian_helm', 'archmage_scepter', 'spellbreaker', 'hex_scythe'],
     blurb: 'Heals his friends, curses his enemies and holds them down while his ward does the rest.',
-    look: { body: '#6b4a86', trim: '#d8a848', skin: '#5fae3a', hair: '#e0408a', weapon: 'crook', size: 0.98, toadstool: '#e0408a', spots: '#fff0dc', eyes: '#ffd23c' },
+    look: { body: '#3f9096', trim: '#e2bd62', skin: '#3f9096', hair: '#dfe3ea', weapon: 'crook', size: 0.98, mask: '#a8652f', eyes: '#a4ff4a' },
   }),
   jakiro: H({
     name: 'Jakiro', title: 'the Twin Head Dragon', roles: ['Support', 'Nuker', 'Disabler'], attr: 'int', melee: false, complexity: 2,

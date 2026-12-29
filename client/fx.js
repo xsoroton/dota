@@ -515,7 +515,39 @@ const FX = {
     e.g.shake(4);
     e.burst(x, y, 18, 330, { c: '#ff7a50' });
   },
-  blood(e, x, y) { e.burst(x, y, 20, 170, { c: '#d02030', add: false }); },
+  hunger(e, x, y, p) {
+    const me = e.unit(p.s);
+    if (me) e.ring(me.px, me.py, 110, '#ff3020', 0.45, 12);
+    e.anim(1, (c, k) => {
+      const t = e.unit(p.u);
+      const [tx, ty] = t ? [t.px, t.py] : [x, y];
+      const b = e.unit(p.s);
+      c.save();
+      if (b && k < 0.25) {
+        const head = Math.min(1, k * 6);
+        c.strokeStyle = `rgba(255,48,32,${1 - k * 3.5})`;
+        c.lineWidth = 7;
+        c.beginPath();
+        c.moveTo(b.px + (tx - b.px) * Math.max(0, head - 0.5), b.py - 30 + (ty - b.py) * Math.max(0, head - 0.5));
+        c.lineTo(b.px + (tx - b.px) * head, b.py - 30 + (ty - b.py) * head);
+        c.stroke();
+      }
+      const shut = 1 - (1 - Math.min(1, Math.max(0, k - 0.14) / 0.22)) ** 3;
+      const gap = 4 + (1 - shut) * 46;
+      c.globalAlpha = k < 0.14 ? 0 : 1 - Math.max(0, k - 0.72) / 0.28;
+      c.fillStyle = '#e8202a';
+      for (const side of [-1, 1]) {
+        // a crescent with three teeth
+        c.beginPath();
+        c.moveTo(tx + side * gap, ty - 62);
+        c.quadraticCurveTo(tx + side * (gap + 48), ty - 30, tx + side * gap, ty + 2);
+        for (const [dx, dy] of [[8, -12], [-4, -20], [8, -28], [-4, -36], [8, -44], [-4, -52]]) c.lineTo(tx + side * (gap + dx), ty + dy);
+        c.closePath();
+        c.fill();
+      }
+      c.restore();
+    });
+  },
   spin(e, x, y, p) {
     e.anim(0.32, (c, k) => {
       const u = e.unit(p.u);
@@ -530,18 +562,48 @@ const FX = {
     e.g.sound.play('swoosh', { px: x, py: y });
   },
   chop(e, x, y, p) {
-    e.anim(0.45, (c, k) => {
+    const me = e.unit(p.s);
+    const a = me ? Math.atan2(y - me.py, x - me.px) : -Math.PI / 2;
+    const colour = p.k ? '255,56,40' : '255,170,90';
+    e.anim(0.5, (c, k) => {
+      const f = 1 - (1 - Math.min(1, k * 5)) ** 3;
       c.save();
-      c.translate(x, y - 60 * (1 - Math.min(1, k * 3)));
+      c.translate(x, y - 24);
+      c.rotate(a);
+      c.lineCap = 'round';
+      // the two strokes come together on the victim
+      for (const side of [-1, 1]) {
+        c.strokeStyle = `rgba(${colour},${1 - Math.max(0, k - 0.3) / 0.7})`;
+        c.lineWidth = 15 * (1 - k) + 3;
+        c.beginPath();
+        c.moveTo(-95, side * 70);
+        c.quadraticCurveTo(-95 + 80 * f, side * 70 * (1 - f * 0.6), -95 + 125 * f, side * 70 * (1 - f));
+        c.stroke();
+      }
+      c.rotate(-a);
       c.globalAlpha = 1 - Math.max(0, k - 0.5) * 2;
-      drawIcon(c, 'battle-axe', 0, 0, 150, p.k ? '#ff4030' : '#d8d8e0');
+      drawIcon(c, 'battle-axe', 0, -36 * (1 - Math.min(1, k * 3)) - 20, p.k ? 130 : 100, p.k ? '#ff4030' : '#e8e0d8');
       c.restore();
     });
-    if (p.k) {
-      e.burst(x, y, 40, 380, { c: '#e02020', add: false, r: 7 });
-      e.g.shake(8);
-      e.g.sound.play('execute', { px: x, py: y });
-    }
+    e.ring(x, y, p.k ? 190 : 120, p.k ? '#ff3828' : '#ffb060', 0.45, 10);
+    e.g.shake(p.k ? 10 : 5);
+    if (!p.k) return;
+    e.anim(0.9, (c, k) => {
+      const grow = 1 - (1 - Math.min(1, k * 4)) ** 3;
+      c.save();
+      c.strokeStyle = `rgba(230,32,24,${1 - Math.max(0, k - 0.55) / 0.45})`;
+      c.lineWidth = 11;
+      c.lineCap = 'round';
+      c.beginPath();
+      for (const side of [-1, 1]) {
+        c.moveTo(x - 40 * grow * side, y - 90 - 40 * grow);
+        c.lineTo(x + 40 * grow * side, y - 90 + 40 * grow);
+      }
+      c.stroke();
+      c.restore();
+    });
+    e.burst(x, y, 40, 380, { c: '#e02020', add: false, r: 7 });
+    e.g.sound.play('execute', { px: x, py: y });
   },
   hooked(e, x, y, p) {
     e.burst(x, y, 16, 200, { c: '#b01818', add: false });

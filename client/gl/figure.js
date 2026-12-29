@@ -134,6 +134,13 @@ const LIVE = {
     p.add('jaw', (16 + q * 12) * w * f);
     p.shift('hips', 0, abs(q) * 2.2, 0);
   },
+  /** Off the ground while he gathers himself, down again just as the blow lands. */
+  leap: (p, c, t, w) => {
+    const k = clamp(c.k);
+    const air = sin(PI * k ** 1.15);
+    p.shift('root', 0, 70 * air * p.legs, 44 * smooth(k) * w * p.legs);
+    p.add('root', 16 * air * p.legs);
+  },
   around: (p, c) => {
     const rise = c.rise ?? RISE;
     const u = c.k < 1 ? clamp((c.k - rise) / (1 - rise)) * 0.3 : 0.3 + clamp((c.after ?? 0) / 0.28) * 0.7;
@@ -142,7 +149,7 @@ const LIVE = {
 };
 
 /** Gather, let go, stand there for a moment, back to normal. Returns how firmly both hands hold the weapon. */
-function perform(st, p, c, t, still, ride) {
+function perform(st, p, c, t, still) {
   const name = GESTURE[c.id] ?? 'use';
   const after = c.after ?? 0;
   if (name === 'strike' || name === 'aim') {
@@ -162,7 +169,7 @@ function perform(st, p, c, t, still, ride) {
   let w = all;
   let f = 1;
   if (c.k < 1) {
-    const rise = c.rise ?? RISE;
+    const rise = c.rise ?? g.rise ?? RISE;
     const ease = g.soft ? smooth : heavy;
     f = ease(clamp((c.k - rise) / (1 - rise)));
     w = smooth(clamp(c.k / rise));
@@ -174,7 +181,6 @@ function perform(st, p, c, t, still, ride) {
     if (after < HOLD) p.toward(g.past, sin((after / HOLD) * PI) * w); // a little too far, and back
   }
   p.shift('hips', 0, ((g.up ?? 0) * w * (1 - f) + (g.down ? -g.down : (g.up ?? 0) * 0.6) * w * f) * still, 0);
-  if (ride) p.add('spine', 0, 40 * w); // she stands sideways, her spells go forward
   LIVE[g.live]?.(p, c, t, w, f);
   p.legs = 1;
   return g.both ? 1 : 0;
@@ -470,7 +476,8 @@ export function stepOf(model) {
   if (step !== undefined) return step;
   const fig = new Figure(model);
   const { info } = model;
-  const feet = info.ride || info.ghost || info.float ? [] : ['footL', 'footR', 'ffootL', 'ffootR'].filter((n) => fig.sk.index[n] !== undefined);
+  const walkers = info.mount ? ['mffootL', 'mffootR', 'mbfootL', 'mbfootR'] : ['footL', 'footR', 'ffootL', 'ffootR'];
+  const feet = info.ghost || info.float ? [] : walkers.filter((n) => fig.sk.index[n] !== undefined);
   const N = 60;
   const back = [];
   const path = feet.map(() => []);
@@ -498,20 +505,44 @@ function legsRun(p, a, m, amount = 1) {
   }
 }
 
-/** Like a frog: both feet push off together, the knees come up in the air, and he lands with soft knees. */
-function hop(p, a, m) {
-  const up = max(0, sin(a));
-  const down = max(0, -sin(a));
-  for (const [s, f] of [['L', a], ['R', a - 0.28]]) {
-    p.add(`leg${s}`, (31 * cos(f) - 16 - 26 * max(0, sin(f - 0.35))) * m, 0, (s === 'L' ? 9 : -9) * m);
-    p.add(`shin${s}`, (20 + 66 * max(0, sin(f - 0.15)) + 22 * down) * m);
-    p.add(`foot${s}`, (-4 + 34 * max(0, cos(f)) * (sin(f) > -0.5 ? 1 : 0.4) - 16 * down) * m);
+/** A rider: she sits still, and the great cat under her does the walking. Its bones begin with m. */
+function prowl(p, t, a, m) {
+  const still = 1 - m;
+  // standing: it breathes, looks around, and its jaw drops now and then
+  p.shift('mount', 0, sin(t * 1.7) * 0.7 * still, 0);
+  p.add('mneck', sin(t * 1.7) * 2 * still, sin(t * 0.6) * 9 * still, 0);
+  p.add('mhead', sin(t * 0.9) * 3 * still, sin(t * 0.43) * 14 * still, 0);
+  p.add('mjaw', max(0, sin(t * 0.37) - 0.86) * 150 * still);
+  if (m < 0.01) return;
+  // running: the fore legs reach out together, the hind legs follow and push off
+  for (const [side, o] of [['L', 0], ['R', 0.55]]) {
+    const f = a + o;
+    const b = a + PI * 0.9 + o;
+    p.add(`mfleg${side}`, (-36 * sin(f) - 4) * m);
+    p.add(`mfshin${side}`, 70 * max(0, cos(f)) ** 1.4 * m);
+    p.add(`mffoot${side}`, 24 * max(0, cos(f)) * m);
+    p.add(`mbleg${side}`, (-32 * sin(b) - 2) * m);
+    p.add(`mbshin${side}`, 34 * max(0, cos(b)) ** 1.4 * m);
+    p.add(`mbfoot${side}`, -30 * max(0, cos(b)) * m);
   }
-  p.shift('hips', 0, (-5 - 5 * down) * m, 0);
-  p.shift('root', 0, 13 * up * m, 0);
-  p.add('spine', (6 - 12 * cos(a - 0.4)) * m);
-  p.add('head', 9 * cos(a - 0.4) * m);
-  p.both('arm', 16 * cos(a + 0.6) * m, 0, 10 * up * m);
+  p.shift('mount', 0, (abs(sin(a + 0.4)) * 5 - 2.4) * m, 0);
+  p.add('mount', 5 * sin(a + 0.8) * m);
+  p.add('mchest', -4 * sin(a) * m);
+  p.add('mneck', (8 - 7 * sin(a + 0.8)) * m);
+  p.add('mhead', -6 * m);
+  p.add('mjaw', 10 * m);
+  p.add('hips', -3.5 * sin(a + 0.8) * m); // she keeps herself upright
+}
+
+/** The cat goes down on its knees and rolls over on its side, and she with it. */
+function mountFall(p, d, info) {
+  const side = info.fall ?? 1;
+  const k = smooth(clamp(d / 0.2));
+  const f = heavy(clamp((d - 0.14) / 0.34));
+  p.toward({ mflegL: [-72, 0, 0], mflegR: [-58, 0, 0], mfshinL: [112, 0, 0], mfshinR: [96, 0, 0], mneck: [24, 0, 0], mhead: [10, 0, 0], mjaw: [26, 0, 0], spine: [20, 0, 0], head: [14, 0, 0] }, k);
+  p.toward({ mflegL: [-34, 0, 8], mflegR: [-12, 0, -14], mfshinL: [30, 0, 0], mfshinR: [50, 0, 0], mblegL: [-26, 0, 10], mblegR: [6, 0, -16], mbshinL: [20, 0, 0], mbshinR: [34, 0, 0], mneck: [-8, 16 * side, 0], mhead: [-6, 10 * side, 0], spine: [6, 0, 24 * side], chest: [8, 0, 18 * side], head: [0, 0, 26 * side], armL: [-20, 0, 66], armR: [-10, 0, -40], foreL: [-30, 0, 0], foreR: [-20, 0, 0], weaponR: [70, 0, 0] }, f);
+  p.add('root', 0, 0, -84 * side * f);
+  p.shift('root', -48 * side * f, 16 * f - 6 * k * (1 - f), 0);
 }
 
 /** On all fours although he has hands: the back lies level, the arms are forelegs. */
@@ -543,7 +574,7 @@ const RIGS = {
     const a = s.walk ?? 0;
     const still = 1 - m;
     const breath = sin(t * 1.9);
-    const legs = !info.ghost && !info.ride;
+    const legs = !info.ghost && !info.mount;
     if (legs) {
       // standing: feet apart, weight shifting slowly
       p.both('leg', -2, 0, st.wide * still);
@@ -555,15 +586,8 @@ const RIGS = {
       p.add('footL', 3 * still, 10 * still);
       p.shift('hips', sin(t * 0.7) * 0.9 * still, (-1.6 + breath * 0.5) * still, 0);
       if (st.low) crouch(p, st.low * (1 - m * 0.55));
-    } else if (info.ride) {
-      // like on a wave: side on, one foot in front of the other, knees soft
-      p.add('hips', 0, -46, 0);
-      p.both('leg', -26, 0, 17);
-      p.both('shin', 42);
-      p.both('foot', -18);
-      p.shift('hips', 0, -6 + sin(t * 1.7 - 0.7) * 1.2, 0);
-      p.shift('root', 0, sin(t * 1.7) * 2.2, 0);
-      p.add('root', 7 * m + sin(t * 1.3) * 1.6, 0, sin(t * 0.9) * 2 - (s.turn ?? 0) * 17);
+    } else if (info.mount) {
+      prowl(p, t, a, m);
     } else {
       p.shift('root', 0, sin(t * 1.5) * 1.6, 0);
       p.shift('crown', 0, sin(t * 2.1) * 1.2, 0);
@@ -585,15 +609,14 @@ const RIGS = {
       p.toward(REST, m);
       p.toward(st.run, m);
       const q = sin(a);
-      if (st.hop) hop(p, a, m);
-      else if (legs) {
+      if (legs) {
         legsRun(p, a, m, info.stride ?? 1);
         p.shift('hips', 0, (abs(q) * 4.2 - 2.4) * m, 0);
         p.add('hips', 0, -9 * q * m, 3 * cos(a) * m);
         p.add('chest', abs(cos(a)) * 2.5 * m, 12 * q * m, 0);
         p.add('head', 0, -8 * q * m, 0);
       }
-      p.add('spine', lean * m, (legs && !st.hop ? 6 * q : 0) * m, -(s.turn ?? 0) * 7 * m);
+      p.add('spine', lean * m, (legs ? 6 * q : 0) * m, -(s.turn ?? 0) * 7 * m);
       p.add('chest', lean * 0.5 * m);
       p.add('head', -lean * 1.1 * m);
       if (st.waddle) { p.add('spine', 0, 0, 7 * cos(a) * m); p.add('head', 0, 0, -6 * cos(a) * m); }
@@ -617,11 +640,13 @@ const RIGS = {
       if (legs && !st.snap) footwork(p, size, n % 2 ? 'R' : 'L', (st.step ?? 1) * still);
       gaze(p, max(...size));
       if (st.grip) grip = max(grip, phase === 'wind' ? smooth(clamp(k * 2.6)) : 1 - smooth(clamp((k - 0.45) / 0.4)));
-    } else if (s.cast) grip = perform(st, p, s.cast, t, legs ? still : 0, info.ride);
+    } else if (s.cast) grip = perform(st, p, s.cast, t, legs ? still : 0);
     else if (st.fidget && !s.stun && !s.dead && !s.leap && still > 0.01) grip *= 1 - (FIDGETS[st.fidget](p, t, still, st, fig) ?? 0);
     if (s.leap) {
+      p.legs = info.mount ? 0 : 1;
       const q = sin(clamp(s.leap) * PI);
       p.toward({ legL: [-70, 0, 12], legR: [-34, 0, -12], shinL: [96, 0, 0], shinR: [78, 0, 0], footL: [24, 0, 0], footR: [30, 0, 0], armL: [-50, 0, 74], armR: [-50, 0, -74], foreL: [-40, 0, 0], foreR: [-40, 0, 0], spine: [14, 0, 0], chest: [8, 0, 0], head: [-18, 0, 0] }, smooth(clamp(q * 1.8)));
+      p.legs = 1;
       grip = 0;
     }
     if (s.stun) {
@@ -638,7 +663,7 @@ const RIGS = {
       }
       grip = 0;
     }
-    if (s.dead) (info.ghost ? vanish : s.face ? fallDown : fallBack)(p, s.dead, info);
+    if (s.dead) (info.ghost ? vanish : info.mount ? mountFall : s.face ? fallDown : fallBack)(p, s.dead, info);
     return grip;
   },
 };
@@ -1022,7 +1047,6 @@ function fallBack(p, d, info) {
   p.add('root', -88 * f + 6 * hop, 0, 7 * side * f);
   p.both('arm', -16 * hop);
   p.add('head', -10 * hop);
-  p.size('moon', max(0.001, 1 - hit * 1.2)); // the moon she stood on goes out
 }
 
 /** The strength goes: on his knees first, then forward on his face. */
@@ -1037,7 +1061,6 @@ function fallDown(p, d, info) {
   p.shift('hips', 0, -bind[index.shinL][1] * 0.92 * k, 0);
   p.shift('root', 0, 12 * f + 3 * hop, 0);
   p.add('root', 87 * f - 4 * hop, 0, 5 * side * f);
-  p.size('moon', max(0.001, 1 - k * 1.2));
 }
 
 /** Nobody was ever in there: the cloak goes down in a heap, and the crown a moment later. */

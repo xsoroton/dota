@@ -20,6 +20,8 @@ const HERO = {
   barnacle: ['heavy', 'blunt', 'flesh'], zilk: ['blade', 'dagger', 'flesh'], bryony: [0, 0, 'flesh'], grimbrok: ['claw', 'claw', 'flesh'], hopscotch: [0, 0, 'flesh'],
   witch_doctor: [0, 0, 'flesh'], jakiro: [0, 0, 'flesh'],
 };
+/** What else one hears when a hero goes down: bones, a wooden mask, the cat she rides. */
+const FALLS = { tallow: 'mat:bone', witch_doctor: 'mat:wood', hopscotch: 'die:cat' };
 /** What a missile sounds like when it arrives. */
 export const IMPACT = {
   bullet: 'bullet', snipe: 'bullet', arrow: 'arrow', frostarrow: 'frost', frost: 'frost', fire: 'fire', shadow: 'shadow', creepbolt: 'spark', boulder: 'boulder', tower: 'tower', fountain: 'frost', dagger: 'dagger', feather: 'claw', hammer: 'storm',
@@ -313,6 +315,7 @@ export class Sound {
     if (!u) return;
     if (u.isHero) {
       this.play('death', u);
+      if (FALLS[u.type]) this.play(FALLS[u.type], u, { delay: 0.12 });
       this.talk(u, u.pid === this.g.state.you ? 'death' : '<groan>', { chance: 1, force: true });
     } else if (u.isBuilding) this.play(u.kind === K.ANCIENT ? 'bigcollapse' : 'collapse', u);
     else if (u.kind === K.BOSS) this.play('death:beast', u);

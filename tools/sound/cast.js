@@ -137,7 +137,7 @@ export const CAST = {
     how: { attack: 'A cool, clear command, quick and firm.', ult: 'Calls the moon down: solemn, clear and powerful, rather low.' },
   },
   witch_doctor: {
-    who: 'A very old frog who brews medicine in a swamp, male. Croaky, cracked, raspy voice, rather high, sly and gleeful, chuckles between the words.',
+    who: 'A very old witch doctor who brews medicine over a fire, male. Croaky, cracked, raspy voice, rather high, sly and gleeful, chuckles between the words.',
     how: { attack: 'Says it to a victim with sly pleasure, quick.', ult: 'Shows off his best trick: gleeful, croaking and triumphant.', kill: 'A croaky, satisfied chuckle in the voice.' },
   },
   jakiro: {

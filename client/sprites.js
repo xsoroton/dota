@@ -148,7 +148,7 @@ export function humanoid(c, L, a) {
 
   if (originalWhole(c, S, L, a)) return;
   // feet
-  if (!L.mist && !L.moon) for (const m of [1, -1]) {
+  if (!L.mist && !L.cat) for (const m of [1, -1]) {
     ellipse(c, step * m * S, 0.36 * m * S, 0.36 * S, 0.21 * S);
     fillStroke(c, '#2a1f18');
   }

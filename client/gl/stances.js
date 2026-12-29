@@ -25,7 +25,6 @@ const KNEEL = { legL: [-86, 0, 10], shinL: [92, 0, 0], footL: [-6, 0, 0], legR: 
  * trail: which hands leave a trail in the air, blow by blow. snap: nothing swings, the shot goes off at once (bow); 'hold': and the
  * weapon stays on the target for a while after it (rifle). fidget: what somebody does who has nothing to do, see figure.js. wide: how far apart the feet are.
  * swing: how much the arms swing while running. lean: how far the runner leans forward. step: length of the step into a blow.
- * hop: gets about in leaps, with both feet at once.
  */
 export const STANCES = {
   // --- the heroes, one by one ------------------------------------------------------------------------------------
@@ -321,7 +320,7 @@ export const STANCES = {
 
   /** Wraith King: he does not hurry. The sword trails behind him and comes round like a door that shuts. */
   regal: {
-    grip: 'blow', trail: ['R'], wide: 0, step: 0,
+    grip: 'blow', trail: ['R'], wide: 10, step: 1.2, swing: 0.7, onlyLeft: 1,
     idle: { armR: [-2, 0, -34], foreR: [-30, 0, 0], weaponR: [44, -6, 0], armL: [-30, 0, 34], foreL: [-78, 0, 0], handL: [-24, 0, 0], chest: [-2, -10, 0], head: [2, 10, 0] },
     run: { armR: [34, 0, -36], foreR: [-22, 0, 0], weaponR: [104, -12, 0], armL: [16, 0, 40], foreL: [-40, 0, 0] }, lean: 17,
     blows: [
@@ -395,30 +394,30 @@ export const STANCES = {
     })(),
   },
 
-  /** Luna: one foot in front of the other on her moon. The blades leave the hand like a discus. */
+  /** Luna: astride her cat, her moon in the right hand and the reins in the left. It leaves the hand like a discus. */
   moon: {
     wide: 0, step: 0,
-    idle: { armR: [-20, 0, -44], foreR: [-50, 0, 0], weaponR: [30, 0, 0], armL: [-34, 0, 38], foreL: [-44, 0, 0], weaponL: [30, 0, 0], chest: [4, 26, 0], head: [0, 14, 0] },
-    run: { armR: [18, 0, -52], foreR: [-34, 0, 0], armL: [-30, 0, 46], foreL: [-30, 0, 0], chest: [10, 22, 0] }, lean: 6,
+    idle: { armR: [-4, 0, -78], foreR: [-58, 0, 0], weaponR: [30, -48, 0], armL: [-34, 0, 6], foreL: [-62, 0, 0], handL: [-10, 0, 0], chest: [2, 8, 0], head: [0, 4, 0] },
+    run: { armR: [16, 0, -72], foreR: [-36, 0, 0], weaponR: [20, 0, 0], armL: [-44, 0, 6], foreL: [-52, 0, 0], chest: [12, 6, 0], head: [-8, 0, 0] }, lean: 10,
     blows: [
       [
-        { armR: [30, 0, -80], foreR: [-52, 0, 0], weaponR: [50, 0, 0], armL: [-76, 0, 30], foreL: [-20, 0, 0], chest: [4, -34, -6], spine: [2, -20, 0] },
-        { armR: [-92, 0, -14], foreR: [-4, 0, 0], weaponR: [90, 0, 0], armL: [20, 0, 54], foreL: [-34, 0, 0], chest: [12, 42, 4], spine: [10, 16, 0] },
-        { armR: [-96, 0, 46], foreR: [-16, 0, 0], weaponR: [80, 0, 0], armL: [34, 0, 62], foreL: [-28, 0, 0], chest: [12, 72, 6], spine: [10, 24, 0] },
+        { armR: [40, 0, -84], foreR: [-56, 0, 0], weaponR: [50, 0, 0], chest: [2, -48, -6], spine: [2, -24, 0], head: [0, 40, 0] },
+        { armR: [-92, 0, -20], foreR: [-4, 0, 0], weaponR: [90, 0, 0], chest: [14, 28, 4], spine: [10, 12, 0], head: [-6, -16, 0] },
+        { armR: [-84, 0, 40], foreR: [-20, 0, 0], weaponR: [80, 0, 0], chest: [14, 56, 6], spine: [10, 20, 0], head: [-6, -34, 0] },
       ],
       [
-        { armL: [-60, 0, -56], foreL: [-84, 0, 0], weaponL: [40, 0, 0], armR: [10, 0, -50], foreR: [-50, 0, 0], chest: [8, -20, 0], spine: [6, -16, 0] },
-        { armL: [-92, 0, 20], foreL: [-6, 0, 0], weaponL: [90, 0, 0], armR: [-30, 0, -50], foreR: [-60, 0, 0], chest: [8, 40, 0], spine: [6, 14, 0] },
-        { armL: [-88, 0, 76], foreL: [-6, 0, 0], weaponL: [90, 0, 0], armR: [-40, 0, -54], foreR: [-70, 0, 0], chest: [4, 66, 0], spine: [4, 22, 0] },
+        { armR: [-150, 0, -40], foreR: [-70, 0, 0], weaponR: [30, 0, 0], chest: [-14, -22, 0], spine: [-10, -12, 0], head: [6, 18, 0] },
+        { armR: [-96, 0, -10], foreR: [-4, 0, 0], weaponR: [90, 0, 0], chest: [22, 18, 0], spine: [14, 8, 0], head: [-10, -10, 0] },
+        { armR: [-40, 0, -4], foreR: [-16, 0, 0], weaponR: [90, 0, 0], chest: [30, 30, 0], spine: [18, 10, 0], head: [-12, -18, 0] },
       ],
     ],
   },
 
   /** Witch Doctor: bent over his staff, knees at his ears. He hops where others run, and shakes the lantern at whoever annoys him. */
-  croak: {
-    wide: 21, low: 15, step: 0.8, hop: 1,
-    idle: { armR: [-34, 0, -54], foreR: [-64, 0, 0], weaponR: [-14, -12, 0], armL: [-24, 0, 34], foreL: [-88, 0, 0], handL: [-26, 0, 0], chest: [16, -8, 0], spine: [12, 0, 0], head: [-26, 8, 0] },
-    run: { armR: [-30, 0, -34], foreR: [-66, 0, 0], weaponR: [10, 8, 0], armL: [14, 0, 40], foreL: [-52, 0, 0], head: [-20, 0, 0] }, swing: 0, lean: 16,
+  hunch: {
+    wide: 11, low: 9, step: 0.9, waddle: 1,
+    idle: { armR: [-24, 0, -64], foreR: [-56, 0, 0], weaponR: [-6, -30, 0], armL: [-20, 0, 26], foreL: [-70, 0, 0], handL: [-20, 0, 0], chest: [14, -6, 0], spine: [10, 0, 0], head: [-22, 8, 0] },
+    run: { armR: [-22, 0, -56], foreR: [-60, 0, 0], weaponR: [14, -24, 0], foreL: [-46, 0, 0], head: [-16, 0, 0] }, swing: 0.6, onlyLeft: 1, lean: 15,
     blows: [
       [
         { armR: [-150, 0, -40], foreR: [-62, 0, 0], weaponR: [14, 0, 0], armL: [-50, 0, 44], foreL: [-70, 0, 0], chest: [-6, -26, -6], spine: [-6, -10, 0], hips: [0, -8, 0] },
@@ -618,10 +617,17 @@ export const GESTURES = {
     go: { armR: [-66, 0, 14], foreR: [-8, 0, 0], weaponR: [58, 0, 0], armL: [30, 0, 40], foreL: [-40, 0, 0], chest: [34, 24, 0], spine: [26, 12, 0], hips: [10, 8, 0], head: [-34, -26, 0], legL: [-48, 0, 6], shinL: [48, 0, 0], legR: [28, 0, -6], footR: [22, 0, 0] },
   },
   /** Both axes come down from as high as he can jump. */
-  execute: {
-    up: 24, down: 12,
-    wind: { armR: [-168, 0, -26], foreR: [-64, 0, 0], weaponR: [-30, 0, 0], armL: [-168, 0, 26], foreL: [-64, 0, 0], weaponL: [-30, 0, 0], chest: [-24, 0, 0], spine: [-18, 0, 0], hips: [-6, 0, 0], head: [12, 0, 0], legL: [-54, 0, 6], shinL: [80, 0, 0], legR: [10, 0, -6], shinR: [70, 0, 0], footL: [20, 0, 0], footR: [30, 0, 0] },
-    go: { armR: [-56, 0, 6], foreR: [-6, 0, 0], weaponR: [-20, 0, 0], armL: [-56, 0, -6], foreL: [-6, 0, 0], weaponL: [-20, 0, 0], chest: [38, 0, 0], spine: [30, 0, 0], hips: [12, 0, 0], head: [-40, 0, 0], legL: [-66, 0, 8], shinL: [70, 0, 0], legR: [20, 0, -8], shinR: [40, 0, 0], footR: [30, 0, 0] },
+  /** Axe's Culling Blade: up in the air with both axes behind his head, and down on the neck with all his weight. */
+  cull: {
+    up: 14, down: 18, rise: 0.7, live: 'leap',
+    wind: { armR: [-176, 0, -34], foreR: [-78, 0, 0], weaponR: [-44, 0, 0], armL: [-176, 0, 34], foreL: [-78, 0, 0], weaponL: [-44, 0, 0], chest: [-34, 0, 0], spine: [-26, 0, 0], hips: [-10, 0, 0], head: [18, 0, 0], legL: [-78, 0, 10], shinL: [112, 0, 0], legR: [-44, 0, -10], shinR: [124, 0, 0], footL: [24, 0, 0], footR: [34, 0, 0] },
+    go: { armR: [-46, 0, 10], foreR: [-4, 0, 0], weaponR: [4, 0, 0], armL: [-46, 0, -10], foreL: [-4, 0, 0], weaponL: [4, 0, 0], chest: [46, 0, 0], spine: [36, 0, 0], hips: [14, 0, 0], head: [-48, 0, 0], legL: [-74, 0, 18], shinL: [82, 0, 0], legR: [26, 0, -18], shinR: [48, 0, 0], footR: [30, 0, 0] },
+  },
+  /** Axe's Battle Hunger: both axes clash over his head, then one is thrust at the victim while he bellows. */
+  hunger: {
+    rise: 0.56, live: 'tremble', down: 7,
+    wind: { armR: [-158, 0, 30], foreR: [-58, 0, 0], weaponR: [-8, -38, 0], armL: [-158, 0, -30], foreL: [-58, 0, 0], weaponL: [-8, 38, 0], chest: [-24, 0, 0], spine: [-16, 0, 0], head: [-26, 0, 0], legL: [-18, 0, 14], shinL: [22, 0, 0], legR: [-4, 0, -14], shinR: [20, 0, 0] },
+    go: { armR: [-98, 0, 4], foreR: [-4, 0, 0], weaponR: [92, 0, 0], armL: [44, 0, 82], foreL: [-34, 0, 0], weaponL: [12, -20, 0], chest: [20, 26, 0], spine: [14, 10, 0], head: [-24, -30, 0], legL: [-48, 0, 10], shinL: [44, 0, 0], legR: [38, 0, -10], shinR: [8, 0, 0], footR: [18, 0, 0] },
   },
   /** Arms up and from one leg to the other: what he has planted dances better if he does. */
   jig: {
@@ -649,7 +655,7 @@ export const TWO_HEADS = {
 
 /** Which gesture goes with which ability. 'strike' and 'aim' use the weapon. Items, and whatever is not listed, get 'use'. */
 export const GESTURE = {
-  warlords_taunt: 'shout', blood_hunger: 'point', headsman: 'execute',
+  warlords_taunt: 'shout', blood_hunger: 'hunger', headsman: 'cull',
   chain_hook: 'throw', devour: 'bite',
   storm_hammer: 'throw', war_cry: 'shout', gods_might: 'power',
   fissure: 'slam', titan_grip: 'power', echo_slam: 'slam',

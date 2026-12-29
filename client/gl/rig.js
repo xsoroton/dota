@@ -2,7 +2,7 @@
 //
 // Models are sculpted with half lowered arms. Animations are written for a figure whose arms hang down:
 // x = swing back (+) or forward (-), z = away from the body on the left side, y = turn around the own axis.
-export const MAX_BONES = 48;
+export const MAX_BONES = 56; // a rider and her mount take the most
 const DEG = Math.PI / 180;
 const LEGS = /^(leg|shin|foot)[LR]$/;
 

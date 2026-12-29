@@ -1,7 +1,7 @@
 // Small things with a job: wards, the healing totem, runes, thrown weapons.
 import { around, bead, links } from './anatomy.js';
 import { aim, along, blade, block, crescent, place, shard, sheet, slab, strand, turned } from './geo.js';
-import { cask, lantern } from './heroes/witch_doctor.js';
+import { MASK_MATS, cask, mask } from './heroes/witch_doctor.js';
 import { Model } from './model.js';
 import { smoothOutline, spline } from './sdf.js';
 
@@ -192,34 +192,32 @@ export const fx_die = small('fx_die', 30, { ivory: ['#f8f0dc', { pat: 'bone', ro
   m.geo({ mat: 'pip', bone: 'root' }, ...[[0, 0], [k, k], [-k, -k], [k, -k], [-k, k]].map(([a, b]) => pip([a, b, 11], [90, 0, 0])), ...[[k, k], [-k, -k]].map(([a, b]) => pip([a, b, -11], [-90, 0, 0])), ...[[0, 0], [k, k], [-k, -k]].map(([a, b]) => pip([11, a, b], [0, 0, -90])), ...[[k, k], [-k, -k], [k, -k], [-k, k]].map(([a, b]) => pip([-11, a, b], [0, 0, 90])), ...[[k, k], [-k, -k], [k, -k], [-k, k], [k, 0], [-k, 0]].map(([a, b]) => pip([a, 11, b], [0, 0, 0])), pip([0, -11, 0], [180, 0, 0]));
 });
 
-const BOG = {
-  stave: ['#a8713c', { pat: 'wood' }], potion: ['#ff5ab4', { glow: 0.9, rough: 0.08 }], turnip: ['#f2e6cf', { pat: 'skin', rough: 0.45 }], blush: ['#a83f8a', { pat: 'skin', rough: 0.4 }], wisp: ['#a4ff4a', { glow: 1 }], moss: ['#5a9a2c', { pat: 'leaf' }],
-  bark: ['#5f4530', { pat: 'wood' }], cap: ['#d61f74', { rough: 0.42, glow: 0.08 }], gill: ['#ffd2c4', { pat: 'skin', rough: 0.6 }], bone: ['#f0e6cc', { pat: 'bone', rough: 0.4 }],
+const HEX = {
+  ...MASK_MATS, wood: ['#6e4a2c', { pat: 'wood' }], stave: ['#a8713c', { pat: 'wood' }], potion: ['#ff5ab4', { glow: 0.9, rough: 0.08 }], bark: ['#5f4530', { pat: 'wood' }], bone: ['#f0e6cc', { pat: 'bone', rough: 0.4 }],
 };
 /** The cask that jumps from head to head. Something in it glows through the bung. */
-export const fx_cask = small('fx_cask', 40, BOG, (m) => {
+export const fx_cask = small('fx_cask', 40, HEX, (m) => {
   cask(m, 'root', { s: 1.3 });
   m.geo({ mat: 'potion', bone: 'root' }, strand([[0, 11.6, 0], [2.4, 13, 0.6], [4, 9, 1]], [1.5, 1.7, 1.1], { sides: 6, n: 6 }));
 });
-/** The Death Ward: three turnips on a stake, the biggest one on top, all with the grin of the lantern on the Witch Doctor's staff. */
-export const death_ward = () => thing('death_ward', 150, BOG, { bob: 2.2, turn: 0, top: 158, light: [150, 255, 90], lightY: 112 }, (m) => {
-  m.geo({ mat: 'bark', bone: 'root' }, strand([[2, -6, 0], [-2, 18, 1], [2, 52, -1], [-1, 84, 1], [0, 112, 0]], [6.4, 5, 4.6, 4.2, 3.4], { sides: 8, n: 22 }), ...around(5, (a, i) => strand([[sin(a) * 2, 12, cos(a) * 2], [sin(a) * 9, 5 + (i % 2) * 3, cos(a) * 9], [sin(a + 0.3) * 21, -2, cos(a + 0.3) * 21]], [3.6, 2.8, 0.8], { sides: 6, n: 8 })));
+/** The Death Ward: a totem with the mask of the Witch Doctor three times over, the biggest one on top with its crest of feathers. */
+export const death_ward = () => thing('death_ward', 150, HEX, { bob: 2.2, turn: 0, top: 172, light: [150, 255, 90], lightY: 112 }, (m) => {
+  m.geo({ mat: 'bark', bone: 'root' }, strand([[2, -6, -4], [-2, 18, -3], [2, 52, -5], [-1, 84, -4], [0, 122, -5]], [7.4, 6, 5.6, 5.2, 3.8], { sides: 8, n: 22 }), ...around(5, (a, i) => strand([[sin(a) * 2, 12, cos(a) * 2 - 3], [sin(a) * 10, 5 + (i % 2) * 3, cos(a) * 10 - 3], [sin(a + 0.3) * 23, -2, cos(a + 0.3) * 23 - 3]], [3.6, 2.8, 0.8], { sides: 6, n: 8 })));
   // arms of twigs, thrown up as if it wanted to frighten somebody
   for (const s of [1, -1]) {
-    const hand = [s * 45, 104 + s * 5, 6];
-    m.geo({ mat: 'bark', bone: 'gem2' }, strand([[s * 2, 82, 0], [s * 17, 78, -2], [s * 31, 86, 1], hand], [3.4, 3, 2.5, 1.7], { sides: 7, n: 14 }), ...[[7, 11, 5], [0.5, 15, 1], [-6, 11, -2], [9, 2, 6]].map(([x, y, z]) => strand([hand, [hand[0] + s * x * 0.62, hand[1] + y * 0.5, hand[2] + z * 0.7], [hand[0] + s * x * 0.86, hand[1] + y, hand[2] + z * 1.8]], [1.6, 1.3, 0.2], { sides: 5, n: 6 })), strand([[s * 29, 85, 1], [s * 34, 77, -3], [s * 41, 74, -3]], [1.6, 1, 0.2], { sides: 5, n: 5 }));
-    // the colours of its team hang from both
-    m.geo({ mat: 'team', bone: 'gem2' }, sheet(4, 8, (u, v) => [s * (13 + u * 15 + sin(v * 5) * 1.6), 80.6 + u * 3 - v * (24 + (u > 0.3 && u < 0.7 ? -7 : 3)), -0.6 + sin(v * 4 + u * 2) * 2.4], 0.9));
+    const hand = [s * 45, 100 + s * 5, 4];
+    m.geo({ mat: 'bark', bone: 'gem2' }, strand([[s * 2, 82, -4], [s * 17, 76, -4], [s * 31, 82, -1], hand], [3.4, 3, 2.5, 1.7], { sides: 7, n: 14 }), ...[[7, 11, 5], [0.5, 15, 1], [-6, 11, -2], [9, 2, 6]].map(([x, y, z]) => strand([hand, [hand[0] + s * x * 0.62, hand[1] + y * 0.5, hand[2] + z * 0.7], [hand[0] + s * x * 0.86, hand[1] + y, hand[2] + z * 1.8]], [1.6, 1.3, 0.2], { sides: 5, n: 6 })));
+    // the colours of its team hang from both, feathers from the hands
+    m.geo({ mat: 'team', bone: 'gem2' }, sheet(4, 8, (u, v) => [s * (15 + u * 15 + Math.sin(v * 5) * 1.6), 76.6 + u * 5 - v * (24 + (u > 0.3 && u < 0.7 ? -7 : 3)), -3 + Math.sin(v * 4 + u * 2) * 2.4], 0.9));
+    ['plume', 'jade', 'ochre'].forEach((mat, i) => m.geo({ mat, bone: 'gem2', color: (u, v) => (v > 0.78 ? 'chalk' : mat) }, blade([[hand[0] - s * i * 4.6, hand[1] - i * 2.4, hand[2]], [hand[0] - s * i * 4.2, hand[1] - 9 - i * 2.4, hand[2] + 0.6], [hand[0] - s * (i * 4.4 - 1), hand[1] - 19 - i * 2.4, hand[2]]], [0.5, 2.8, 0.2], 0.8, { up: [0, 0, 1], n: 7 })));
   }
-  lantern(m, 'root', [0, 35, 0], 18, { rot: [-90, 34, 0] });
-  lantern(m, 'gem2', [0, 66, 0], 14.4, { rot: [-90, -38, 4] });
-  lantern(m, 'gem', [0, 113, 1], 27, { rot: [-88, 0, 0] });
-  m.geo({ mat: 'rope', bone: 'root' }, ...[14, 17, 20].map((y) => place(turned([5, 1.6, 6.4, 0, 5, -1.6], 12), { at: [-1.6, y, 0.8], rot: [6, 0, 4] })));
-  // toadstools at its foot, and what is left of the last one who came too close
-  for (const [x, z, r, lean] of [[17, 11, 6.4, 8], [-15, 14, 4.6, -10], [-19, -6, 5.6, -6], [10, -17, 5, 6]]) {
-    const T = { at: [x, 0, z], rot: [0, x * 9, lean], s: r };
-    m.geo({ mat: 'gill', bone: 'root' }, place(turned([0.2, 1.3, 0.24, 0.6, 0.36, 0, 0, -0.1], 9, { crease: 60 }), T));
-    m.geo({ mat: 'cap', bone: 'root', color: (u, v) => (v > 0.72 ? 'gill' : 'cap') }, place(turned([0, 2.1, 0.45, 1.98, 0.86, 1.6, 1, 1.14, 0.9, 1.06, 0.2, 1.26], 14, { crease: 50 }), T));
-  }
-  m.geo({ mat: 'bone', bone: 'root' }, strand([[20, 1.6, -4], [29, 2, 3], [37, 1.4, 4]], [1.7, 1.2, 1.8], { sides: 6, n: 5 }), bead([38, 1.8, 6], 1.9, 7), bead([38.4, 1.6, 2.6], 1.8, 7));
+  mask(m, 'root', [0, 36, 4], { s: 0.72, rot: [-4, 26, 3], feathers: false, fringe: false });
+  mask(m, 'gem2', [0, 66, 3], { s: 0.8, rot: [-4, -26, -3], feathers: false, fringe: false });
+  mask(m, 'gem', [0, 108, 2], { s: 1.34 });
+  m.geo({ mat: 'straw', bone: 'root' }, ...[13, 16, 19].map((y) => place(turned([6.2, 1.6, 7.6, 0, 6.2, -1.6], 12), { at: [-1.6, y, -3], rot: [6, 0, 4] })));
+  m.geo({ mat: 'straw', bone: 'root', color: (u, v) => (v > 0.6 ? 'hay' : 'straw') }, ...around(22, (a, i) => blade([[sin(a) * 6, 18, cos(a) * 6 - 3], [sin(a) * 11, 12 - (i % 3), cos(a) * 11 - 3], [sin(a) * 15, 3 + (i % 3) * 2, cos(a) * 15 - 3]], [1.5, 1.8, 0.3], 0.8, { up: [sin(a), 0, cos(a)], n: 4 })));
+  // what is left of the last one who came too close
+  m.geo({ mat: 'bone', bone: 'root' }, strand([[20, 1.6, -4], [29, 2, 3], [37, 1.4, 4]], [1.7, 1.2, 1.8], { sides: 6, n: 5 }), bead([38, 1.8, 6], 1.9, 7), bead([38.4, 1.6, 2.6], 1.8, 7), bead([-24, 3.4, 12], 4.6, 9), strand([[-22, 1.6, -10], [-30, 1.8, -2]], [1.5, 1.5], { sides: 6, n: 3 }));
+  m.geo({ mat: 'soot', bone: 'root' }, bead([-22.4, 4.2, 15.6], 1.3, 7), bead([-25.8, 4.2, 15.8], 1.3, 7));
 });
+

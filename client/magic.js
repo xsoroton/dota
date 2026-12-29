@@ -707,7 +707,48 @@ const FX3 = {
     e.dust(x, z, 14, 50, 260);
     e.g.shake(4);
   },
-  blood(e, x, z) { e.blood(x, e.ground(x, z) + 60, z, 26, 260); },
+  // Battle Hunger: his cry goes out as a red ring, something flies to the victim, and two blades bite shut over it
+  hunger(e, x, z, p) {
+    const red = [2.4, 0.2, 0.08];
+    const me = e.unit(p.s);
+    if (me) {
+      e.wave(me.px, me.py, 170, red, 0.45, 1, 0.2);
+      e.light(me.px, me.py, 300, red, 0.35);
+      e.dust(me.px, me.py, 12, 40, 220);
+    }
+    let bitten = false;
+    e.show3(1, (s, k) => {
+      const [a, b] = [e.unit(p.u), e.unit(p.s)];
+      const [tx, ty, tz] = a ? e.unitMid(a, 0.7) : [x, e.ground(x, z) + 60, z];
+      const fly = min(1, k * 6);
+      if (b && k < 0.3) {
+        const from = e.unitMid(b, 0.9);
+        const at = (u) => [lerp(from[0], tx, u), lerp(from[1], ty, u) + sin(u * PI) * 70, lerp(from[2], tz, u)];
+        const tail = Array.from({ length: 9 }, (_, j) => at(max(0, fly - (j / 8) * 0.6)));
+        s.ribbon(tail, (u) => 24 * (1 - u), [0.9, 0.05, 0.02], (u) => (1 - u) * (1 - max(0, (k - 0.2) / 0.1)), R.beam);
+        s.ribbon(tail, (u) => 9 * (1 - u), [0.9, 0.05, 0.03], (u) => 1 - u * 0.5, R.solid);
+      }
+      if (k < 0.14) return;
+      const shut = out3(clamp((k - 0.14) / 0.22));
+      const fade = 1 - clamp((k - 0.72) / 0.28);
+      const gap = 6 + (1 - shut) * 90;
+      for (const side of [-1, 1]) {
+        // a crescent blade with three teeth on its inner side: solid, so that it shows on bright ground too
+        const bow = (u) => [tx + side * (gap + sin(u * PI) * 54), ty + 98 - u * 140, tz];
+        const blade = Array.from({ length: 10 }, (_, j) => bow(j / 9));
+        s.ribbon(blade, (u) => 26 * sin(u * PI) + 2, [0.5, 0.01, 0.01], fade, R.beam);
+        s.ribbon(blade, (u) => 13 * sin(u * PI) + 2, [0.85, 0.03, 0.02], fade, R.solid);
+        for (const u of [0.28, 0.5, 0.72]) s.ribbon([bow(u), [tx + side * (gap - 6), ty + 98 - u * 140 - 12, tz]], (v) => 9 * (1 - v) + 1, [0.95, 0.72, 0.62], fade, R.solid);
+      }
+      s.mark(D.ring, a?.px ?? x, a?.py ?? z, 62 + sin(k * 26) * 6, red, fade * 0.9, { y: 3, add: 0.8 });
+      s.lamp(tx, tz, 220, red, fade);
+      if (!bitten && shut > 0.96) {
+        bitten = true;
+        e.blood(tx, ty, tz, 34, 320);
+        e.flash(tx, ty, tz, 80, red, 0.2);
+      }
+    });
+  },
   spin(e, x, z, p) {
     const y = e.ground(x, z);
     e.show3(0.34, (s, k) => {
@@ -719,21 +760,45 @@ const FX3 = {
     e.dust(x, z, 8, p.r * 0.7, 120);
     e.g.sound.play('swoosh', { px: x, py: z });
   },
+  // Culling Blade: the two blades leave one huge stroke from high above down into the victim, and the ground splits
   chop(e, x, z, p) {
     const y = e.ground(x, z);
-    const c = p.k ? [2.6, 0.25, 0.12] : [1.6, 1.6, 1.9];
-    e.show3(0.42, (s, k) => {
-      const f = out3(min(1, k * 2.6));
-      const arc = Array.from({ length: 12 }, (_, j) => { const a = -0.5 + (j / 11) * 2.4 * f; return [x + sin(a - 0.9) * 40, y + 210 - 200 * (j / 11) * f, z + cos(a) * 74 - 30]; });
-      s.ribbon(arc, (u) => 30 * sin(u * PI), c, (1 - k) * 1.1, R.beam);
+    const c = p.k ? [2.8, 0.2, 0.08] : [2.4, 0.75, 0.3];
+    const me = e.unit(p.s);
+    const a = me ? atan2(z - me.py, x - me.px) : -PI / 2;
+    const [fx, fz] = [cos(a), sin(a)];
+    const [rx, rz] = [-fz, fx];
+    e.show3(0.55, (s, k) => {
+      const f = out3(min(1, k * 5));
+      const fade = 1 - clamp((k - 0.35) / 0.65);
+      for (const side of [-1, 1]) {
+        // one stroke for each axe: from high out at the side they come together in the victim, past both sides of the health bar
+        const at = (t) => {
+          const [a0, a1, a2] = [(1 - t) ** 2, 2 * t * (1 - t), t * t];
+          const along = a0 * -150 + a1 * -10 + a2 * 12;
+          const out = side * (a0 * 105 + a1 * 165);
+          return [x + fx * along + rx * out, y + a0 * 150 + a1 * 120 + a2 * 34, z + fz * along + rz * out];
+        };
+        const path = Array.from({ length: 14 }, (_, j) => at((j / 13) * f));
+        s.ribbon(path, (u) => 48 * sin(u * PI * 0.88 + 0.1), p.k ? [1.6, 0.02, 0.01] : [1.5, 0.3, 0.04], (u) => fade * (0.4 + u * 0.6), R.beam);
+        s.ribbon(path, (u) => 28 * sin(u * PI * 0.88 + 0.1), p.k ? [0.95, 0.03, 0.02] : [1, 0.36, 0.05], (u) => fade * (0.6 + u * 0.4), R.solid);
+        s.ribbon(path, (u) => 7 * sin(u * PI * 0.88 + 0.1), [1.3, 1.15, 0.9], (u) => fade * u, R.solid);
+      }
     });
-    e.flash(x, y + 50, z, p.k ? 170 : 90, c, 0.24);
+    e.flash(x, y + 30, z, p.k ? 130 : 80, c, 0.16);
+    e.wave(x, z, p.k ? 250 : 160, c, 0.45, p.k ? 0.9 : 0.6, 0.18);
+    e.light(x, z, p.k ? 460 : 240, c, 0.4);
+    e.dust(x, z, p.k ? 22 : 14, 40, 300);
+    e.show3(1.6, (s, k) => s.mark(D.cracks, x, z, p.k ? 150 : 110, [1.6, 0.3, 0.1], (1 - k) * 0.9, { seed: 0.37, add: 0.6 }));
+    e.g.shake(p.k ? 10 : 5);
     if (!p.k) return;
+    // a kill: a red cross stands over the place for a moment
+    e.show3(0.9, (s, k) => {
+      const grow = out3(min(1, k * 4));
+      for (const side of [-1, 1]) s.ribbon([[x - side * 62 * grow, y + 150 + 62 * grow, z], [x, y + 150, z], [x + side * 62 * grow, y + 150 - 62 * grow, z]], (u) => 22 * sin(u * PI) + 3, [2.8, 0.15, 0.08], 1 - clamp((k - 0.55) / 0.45), R.beam);
+    });
     e.blood(x, y + 60, z, 60, 480);
-    e.wave(x, z, 210, [2.2, 0.2, 0.12], 0.5);
-    e.light(x, z, 460, [2.4, 0.3, 0.15], 0.5);
     e.show3(6, (s, k) => s.mark(D.splat, x, z, 95, [0.2, 0.008, 0.008], min(1, (1 - k) * 3) * 0.9, { seed: 0.61, add: 0 }));
-    e.g.shake(8);
     e.g.sound.play('execute', { px: x, py: z });
   },
   hooked(e, x, z, p) {
