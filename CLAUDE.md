@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-LANcients is a DOTA-like 5v5 browser game hosted on the LAN. Plain ES modules on Node 20 or newer, with no packages, no build step and no linter. Keep it that way: it has to start with nothing but `node`.
+LAN MOBA is a DOTA-like 5v5 browser game hosted on the LAN. Plain ES modules on Node 20 or newer, with no packages, no build step and no linter. Keep it that way: it has to start with nothing but `node`.
 
 ## Commands
 

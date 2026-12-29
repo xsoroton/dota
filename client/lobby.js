@@ -1,5 +1,5 @@
 // The waiting room: seats, hero selection, bots, chat.
-import { SPEEDS, TEAM_NAMES, TEAM_SIZE } from '/shared/constants.js';
+import { SPEEDS, TEAM_NAMES, TEAM_SIZE, VERSION } from '/shared/constants.js';
 import { ABILITIES, HEROES, HERO_IDS } from '/shared/heroes.js';
 import { abilityPic } from './abilitypic.js';
 import { $, cls, copy, el, esc, text } from './dom.js';
@@ -87,7 +87,7 @@ export class Lobby {
     this.root.append(
       el('div.sheet', {},
         el('header', {},
-          el('h1.logo', {}, 'LANcients'),
+          el('h1.logo', {}, 'LAN MOBA'),
           el('div.me', {}, el('label', {}, tr`Name`), this.name),
           el('div.go', {}, this.level, this.quick),
           g.languagePicker(),
@@ -101,6 +101,7 @@ export class Lobby {
             el('div.assist', {}, el('b', {}, tr`New to this kind of game?`), assist('autoBuy', tr`Buy items for me`), assist('autoSkill', tr`Learn abilities for me`),
               el('button.link', { onclick: () => g.showHelp() }, tr`Show controls`)))),
         el('footer', {}, this.invite, el('div.talk', {}, this.online, this.log, form))),
+      el('small.version', {}, `v${VERSION}`),
     );
   }
 
