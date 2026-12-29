@@ -1,5 +1,5 @@
 // Riki: a gopnik. A black tracksuit with three white stripes, a flat black cap, pointed shoes over white socks, a gold tooth, a bottle of
-// beer in one hand and a finka with a stacked handle in the other. When nothing happens he sits on his cardboard and cracks sunflower seeds.
+// beer in one hand and a finka with a stacked handle in the other. When nothing happens he sits down and cracks sunflower seeds.
 import { add, arms, bead, cuff, face, fists, hoop, legs, seg, torso, touch } from '../anatomy.js';
 import { block, place, slab, strand, turned } from '../geo.js';
 import { Model, humanoid } from '../model.js';
@@ -16,7 +16,7 @@ export default function zilk() {
     sock: ['#e9e7df', { pat: 'cloth', rough: 0.9 }], shoe: ['#17110f', { pat: 'leather', rough: 0.22 }], sole: ['#0d0a09', { pat: 'leather' }], cap: ['#141519', { pat: 'cloth', rough: 0.95 }], seam: ['#2c2e36', { pat: 'cloth' }],
     glass: ['#6e3d10', { rough: 0.07, metal: 0.4, glow: 0.1 }], label: ['#d9c98e', { pat: 'cloth' }], red: ['#a6261f', { rough: 0.4 }], crownCap: ['#c9ccd2', { pat: 'metal', rough: 0.3, metal: 0.9 }],
     steel: ['#9aa4b4', { pat: 'metal', rough: 0.22, metal: 0.94 }], edge: ['#f0fbff', { pat: 'metal', rough: 0.08, metal: 0.95 }], brass: ['#c99c45', { pat: 'metal', rough: 0.3, metal: 0.9 }], blue: ['#2a62c8', { rough: 0.12, glow: 0.12 }], amber: ['#e39a1e', { rough: 0.12, glow: 0.12 }], black: ['#141212', { rough: 0.2 }],
-    card: ['#bb9258', { pat: 'cloth', rough: 0.95 }], cardEdge: ['#7d5c36', { pat: 'cloth', rough: 0.95 }], tape: ['#c2a064', { rough: 0.3 }], print: ['#43301f', {}], paper: ['#dcd3bd', { pat: 'cloth' }], seed: ['#1b1918', { rough: 0.3 }], husk: ['#b9b0a0', { rough: 0.6 }],
+    paper: ['#dcd3bd', { pat: 'cloth' }], seed: ['#1b1918', { rough: 0.3 }], husk: ['#b9b0a0', { rough: 0.6 }],
   });
   humanoid(m, { hip: 58, torso: 44, neck: 4, shoulder: 18, upper: 25, fore: 24, hipW: 9.5, lean: 6, foot: 7 });
   const h = m.j('head');
@@ -25,8 +25,8 @@ export default function zilk() {
   const mouth = p(0, 0.4, 9.6);
   const [L, S, F] = [m.j('legL'), m.j('shinL'), m.j('footL')];
   const [A, E, H] = [m.j('armL'), m.j('foreL'), m.j('handL')];
-  m.bone('card', 'root', [0, 1, 0]); // what he sits on, only while he sits
-  m.bone('stuck', 'root', [-23, 2, 17]); // the finka while it stands in the cardboard
+  m.bone('card', 'root', [0, 1, 0]); // what lies around him, only while he sits
+  m.bone('stuck', 'root', [-23, 2, 17]); // the finka while it stands in the ground
   m.bone('pinch', 'handR', m.j('weaponR')); // seeds between his fingers
   for (const i of [1, 2, 3]) m.bone(`husk${i}`, 'head', mouth);
 
@@ -187,30 +187,18 @@ export default function zilk() {
   for (const [x, y, z] of [[0, 0, 2.6], [1.2, -1, 1.4], [-0.8, 0.6, 3.6]]) m.geo({ mat: 'seed', bone: 'pinch' }, place(bead([0, 0, 0], 1, 6), { at: add(m.j('weaponR'), x, y, z), s: [0.7, 0.5, 1.2] }));
   for (const i of [1, 2, 3]) m.geo({ mat: i === 2 ? 'seed' : 'husk', bone: `husk${i}` }, place(bead([0, 0, 0], 1, 6), { at: add(mouth, 0, 0, 2), s: [1.3, 0.55, 1.7], rot: [i * 40, i * 25, 0] }));
 
-  // --- the cardboard: a box trodden flat, its flaps, a strip of tape, shells all over and a paper cone of seeds
-  const sheet = (x, y, z, w, d2, turn, mat = 'card') => m.geo({ mat, bone: 'card' }, place(block([w * 1.45, 0.6, d2 * 1.45], 0.3), { at: [x * 1.45, y, z * 1.45], rot: [0, turn, 0] }));
-  sheet(1, 1.2, 4, 31, 23, 6);
-  sheet(-27, 0.8, -8, 11, 17, -14, 'cardEdge');
-  sheet(8, 0.7, -24, 19, 9, 12);
-  sheet(29, 0.75, 14, 9, 15, 19);
-  for (const z of [-6, 14]) m.geo({ mat: 'cardEdge', bone: 'card' }, strand([[-28, 1.9, z - 3], [30, 1.9, z + 3]], [0.45, 0.45], { sides: 4, n: 2 }));
-  sheet(3, 1.75, 3.6, 3.4, 23.4, 6, 'tape');
-  // "this side up", twice
-  for (const x of [19, 25]) {
-    for (const [a, b] of [[[0, -6], [0, 3]], [[0, 3], [-2.6, 0]], [[0, 3], [2.6, 0]]]) m.geo({ mat: 'print', bone: 'card' }, strand([[x + a[0], 2.1, 16 + a[1]], [x + b[0], 2.1, 16 + b[1]]], [0.75, 0.75], { sides: 4, n: 2 }));
-  }
-  m.geo({ mat: 'print', bone: 'card' }, strand([[16, 2.1, 7.6], [29, 2.1, 8.8]], [0.75, 0.75], { sides: 4, n: 2 }));
+  // --- what lies around him while he sits: shells all over and a paper cone of seeds
   for (let i = 0; i < 46; i++) {
     const [x, z] = [(noise3(i * 1.7, 0.5, 3, 4) - 0.5) * 92, 16 + (noise3(2, i * 1.3, 0.5, 9) - 0.5) * 54];
-    m.geo({ mat: i % 4 ? 'husk' : 'seed', bone: 'card' }, place(bead([0, 0, 0], 1, 6), { at: [max(-30, min(30, x)), 2.1, max(-16, min(30, z))], s: [0.7, 0.35, 1.2], rot: [0, i * 67, 0] }));
+    m.geo({ mat: i % 4 ? 'husk' : 'seed', bone: 'card' }, place(bead([0, 0, 0], 1, 6), { at: [max(-30, min(30, x)), 0.4, max(-16, min(30, z))], s: [0.7, 0.35, 1.2], rot: [0, i * 67, 0] }));
   }
-  const cone = [-17, 2, 25];
+  const cone = [-17, 0.4, 25];
   m.geo({ mat: 'paper', bone: 'card' }, place(turned([0, 0, 1, 0.4, 5.2, 11, 4.6, 11.2, 0, 8], 12, { crease: 30 }), { at: cone, rot: [8, 0, 10] }));
   for (let i = 0; i < 14; i++) m.geo({ mat: 'seed', bone: 'card' }, place(bead([0, 0, 0], 1, 6), { at: add(cone, sin(i * 2.4) * (i % 5) * 0.8 - 1.8, 11 + (i % 3) * 0.5, cos(i * 2.4) * (i % 5) * 0.8 + 1.4), s: [0.8, 0.6, 1.3], rot: [i * 31, i * 67, 0] }));
 
   Object.assign(m.info, {
     stance: 'gopnik', tip: add(m.j('weaponR'), 0, 0, 27), top: 140, show: 0.38,
-    // where his hands go: the mouth, the paper cone, the cardboard where the knife stands
+    // where his hands go: the mouth, the paper cone, the spot where the knife stands
     sip: [1.5, mouth[1] - 9, mouth[2] + 15], bite: [-2.5, mouth[1] - 3, mouth[2] + 7], cone: [-18, 20, 24], stick: [-23, 21, 17],
   });
   return m;

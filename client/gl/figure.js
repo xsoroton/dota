@@ -291,7 +291,7 @@ const FIDGETS = {
     return 0;
   },
   /**
-   * Only while he sits: the finka goes into the cardboard, a pinch of seeds out of the paper cone, one seed after the other between the
+   * Only while he sits: the finka goes into the ground, a pinch of seeds out of the paper cone, one seed after the other between the
    * teeth and the shell spat out, the finka back into the hand, and a long pull at the beer to wash it all down.
    */
   seeds(p, t, w, st, fig) {
@@ -455,7 +455,7 @@ export class Figure {
     this.solver.solve(p, at);
   }
 
-  /** Down on the cardboard after a moment of peace, up at once when something happens. A single picture (dt 0) shows him sitting. */
+  /** Down on his haunches after a moment of peace, up at once when something happens. A single picture (dt 0) shows him sitting. */
   settle(s, dt) {
     const busy = (s.move ?? 0) > 0.05 || s.atk || s.cast || s.leap || s.dead || (s.stun ?? 0) > 0.05;
     this.idle = busy ? 0 : dt ? this.idle + dt : Infinity;

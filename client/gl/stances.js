@@ -357,7 +357,7 @@ export const STANCES = {
   },
 
   /**
-   * Riki: a gopnik with a finka in one hand and a beer in the other. With nothing to do he sits down on his cardboard (`sit`, see figure.js;
+   * Riki: a gopnik with a finka in one hand and a beer in the other. With nothing to do he sits down (`sit`, see figure.js;
    * `rest` are the places where his hands lie, on the two knees), and there he cracks sunflower seeds.
    */
   gopnik: {

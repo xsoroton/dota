@@ -327,15 +327,7 @@ export function originalWhole(c, S, L, a) {
 /** Behind and below the body: tails, mist, the cat somebody rides, a barrel. */
 export function originalBack(c, S, L, a) {
   const slow = a.walk === null;
-  if (L.cardboard && a.rest) { // a box trodden flat, and shells all over it
-    for (const [x, y, w, h, turn, color] of [[-0.2, 0.05, 2.5, 2.1, 0.12, L.cardboard], [-0.95, -0.7, 0.9, 0.8, -0.3, shade(L.cardboard, -0.18)], [0.9, 0.62, 0.7, 0.75, 0.42, shade(L.cardboard, 0.08)]]) {
-      c.save();
-      c.translate(x * S, y * S);
-      c.rotate(turn);
-      box(c, (-w / 2) * S, (-h / 2) * S, w * S, h * S, 0.06 * S, color);
-      c.restore();
-    }
-    line(c, -1.42 * S, -0.1 * S, 1.02 * S, 0.2 * S, 0.2 * S, '#c2a064');
+  if (L.seeds && a.rest) { // shells all over where he sits
     for (let i = 0; i < 22; i++) {
       ellipse(c, (-0.9 + ((i * 0.618) % 1) * 2.2) * S, (-0.85 + ((i * 0.414) % 1) * 1.7) * S, 0.06 * S, 0.035 * S, i * 2);
       c.fillStyle = i % 4 ? '#c9c0ae' : '#1b1918';
