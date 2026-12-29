@@ -227,11 +227,11 @@ export const STANCES = {
     ],
   },
 
-  /** Techies: a lit bomb in one paw, glee in every whisker. Overarm, then underarm. */
+  /** Techies: the bomb in one hand, the detonator held up in the other. Overarm, then underarm. When there is time, he plays with both. */
   lob: {
-    wide: 9, step: 0.9,
-    idle: { armR: [6, 0, -46], foreR: [-84, 0, 0], armL: [-24, 0, 26], foreL: [-66, 0, 0], handL: [-20, 0, 0], chest: [8, -6, 0], head: [-6, 6, 0] },
-    run: { armR: [-8, 0, -52], foreR: [-88, 0, 0], armL: [-10, 0, 40], foreL: [-70, 0, 0] }, swing: 0.5, waddle: 1, lean: 12,
+    wide: 9, step: 0.9, fidget: 'sapper',
+    idle: { armR: [6, 0, -40], foreR: [-84, 0, 0], armL: [-34, 0, 30], foreL: [-96, 0, 0], handL: [-10, 0, 0], chest: [-2, -6, 0], head: [-4, 6, 0] },
+    run: { armR: [-8, 0, -46], foreR: [-88, 0, 0], armL: [-70, 0, 34], foreL: [-80, 0, 0] }, swing: 0.5, waddle: 1, lean: 12,
     blows: [
       [
         { armR: [-158, 0, -46], foreR: [-86, 0, 0], armL: [-84, 0, 14], foreL: [-10, 0, 0], chest: [-18, -38, -8], spine: [-12, -14, 0], hips: [0, -10, 0] },
@@ -563,6 +563,12 @@ export const GESTURES = {
     wind: { armL: [-50, 0, 14], foreL: [-90, 0, 0], armR: [-60, 0, -14], foreR: [-90, 0, 0], chest: [6, 0, 0], head: [6, 0, 0] },
     go: { armL: [-58, 0, 4], foreL: [-10, 0, 0], armR: [-58, 0, -4], foreR: [-10, 0, 0], chest: [34, 0, 0], spine: [30, 0, 0], hips: [10, 0, 0], head: [-20, 0, 0], legL: [-84, 0, 10], shinL: [96, 0, 0], legR: [-14, 0, -8], shinR: [96, 0, 0], footL: [-22, 0, 0], footR: [30, 0, 0] },
   },
+  /** The detonator up high, the thumb comes down, and he likes what he hears. */
+  detonate: {
+    up: 3, live: 'cackle',
+    wind: { armL: [-168, 0, 22], foreL: [-30, 0, 0], handL: [-10, 0, 0], armR: [-30, 0, -60], foreR: [-70, 0, 0], chest: [14, 0, 0], spine: [8, 0, 0], head: [14, 0, 0], legL: [-20, 0, 8], shinL: [34, 0, 0], legR: [-20, 0, -8], shinR: [34, 0, 0] },
+    go: { armL: [-138, 0, 34], foreL: [-52, 0, 0], handL: [-44, 0, 0], armR: [-44, 0, -76], foreR: [-40, 0, 0], chest: [-20, 0, 0], spine: [-14, 0, 0], head: [-24, 0, 0], legL: [-14, 0, 10], legR: [8, 0, -10], shinL: [18, 0, 0], shinR: [8, 0, 0] },
+  },
   /** Folds up, then bursts open. */
   burst: {
     soft: 1,
@@ -627,7 +633,7 @@ export const GESTURE = {
   flame_wave: 'push', pillar_of_flame: 'raise', soulfire_bolt: 'point',
   bone_spikes: 'slam', hex: 'point', mana_leech: 'claw', finger_of_doom: 'claw',
   purifying_light: 'bless', dawn_shield: 'bless', guardian_angel: 'power',
-  buried_pot: 'plant', sticky_stew: 'throw', boil_over: 'burst', dinner_is_served: 'plant',
+  buried_pot: 'plant', sticky_stew: 'throw', boil_over: 'burst', dinner_is_served: 'detonate',
   spore_ring: 'burst', dormancy: 'shroud', back_to_the_soil: 'harvest',
   firecracker: 'throw', treacle: 'throw', pep_pie: 'bless',
   skipping_spark: 'strike', sky_needle: 'smite', whole_sky: 'raise',

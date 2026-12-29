@@ -109,7 +109,7 @@ function bomb(m, r) {
   m.geo({ mat: 'cord', bone: 'root' }, strand([[0, r * 1.2, 0], [r * 0.3, r * 1.6, 0.4], [r * 0.5, r * 2.05, 0]], [0.7, 0.6], { sides: 5, n: 7 }));
   m.geo({ mat: 'ember', bone: 'root' }, bead([r * 0.5, r * 2.1, 0], 1.9, 7));
 }
-/** The mine of the Techies: a molehill with something in it that no mole ever dug up. */
+/** The mine of the Techies: a heap of earth with something in it. */
 export const mine = () => thing('mine', 60, POWDER, { bob: 0, turn: 0, top: 50 }, (m) => {
   m.geo({ mat: 'soil', bone: 'root', color: (u, v) => ((Math.floor(u * 9) + Math.floor(v * 4)) % 3 ? 'soil' : 'crumb') }, turned([0, 9, 14, 8.6, 22, 7, 31, 3, 36, 0], 18, { crease: 18, wave: (a, v) => 1 + sin(a * 5) * 0.07 + sin(a * 3 + v * 4) * 0.06 }));
   m.geo({ mat: 'crumb', bone: 'root' }, ...around(9, (a, i) => place(turned([0, 4, 3, 2.6, 4, 0], 5, { crease: 10 }), { at: [sin(a) * (30 + (i % 3) * 4), 0, cos(a) * (30 + (i % 3) * 4)], rot: [0, i * 40, 0], s: 0.7 + (i % 4) * 0.25 })));
@@ -134,7 +134,7 @@ export const fx_tentacle = small('fx_tentacle', 190, { hide: ['#1f7f78', { pat: 
     for (const x of [-0.36, 0.36]) m.geo({ mat: 'sucker', bone: 'root' }, strand([[x * w, p[i][1] + o[0] * w * 0.8, p[i][2] + o[1] * w * 0.8], [x * w * 1.15, p[i][1] + o[0] * w * 1.12, p[i][2] + o[1] * w * 1.12]], [w * 0.2, w * 0.3], { sides: 7, n: 2, up: [1, 0, 0] }));
   }
 });
-/** The bomb every mole has in his paw. */
+/** The bomb the Techies hold in their hand. */
 export const fx_bomb = small('fx_bomb', 40, POWDER, (m) => bomb(m, 10));
 /** A bomb that somebody dipped into glue. */
 export const fx_glue = small('fx_glue', 40, { ...POWDER, glue: ['#e8d23a', { rough: 0.08, glow: 0.3 }] }, (m) => {

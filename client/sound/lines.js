@@ -52,8 +52,8 @@ export const LINES = {
     kill: ['Forgive me.', 'Light wins.', 'Go in peace.', 'The day is ours.'], ult: ['Wings of the morning!', 'Stand up, all of you!'], death: ['The light... fades...', 'Keep... shining...'], respawn: ['A new day!', 'The light always returns.'],
   },
   kettle: {
-    start: ['Mind your step!', 'Who wants fireworks?'], order: ['Digging, digging.', 'Left? Right? Down!', 'Do not shake me.', 'I smell powder.'], attack: ['Catch!', 'Hot, hot, hot!', 'Here, hold this!'],
-    kill: ['You stepped in it.', 'Boom! Again!', 'That was a short fuse.', 'Anybody left?'], ult: ['Cover your ears!', 'Tick, tock, tick!'], death: ['Wrong... string...', 'Oh. That one... was mine...'], respawn: ['I have more powder!', 'Up from below!'],
+    start: ['Mind your step!', 'Who wants fireworks?'], order: ['Barefoot and quiet.', 'Where do I bury it?', 'Do not shake me.', 'I smell powder.'], attack: ['Catch!', 'Hot, hot, hot!', 'Here, hold this!'],
+    kill: ['You stepped in it.', 'Boom! Again!', 'That was a short fuse.', 'Anybody left?'], ult: ['Cover your ears!', 'Tick, tock, tick!'], death: ['Wrong... string...', 'Oh. That one... was mine...'], respawn: ['I have more powder!', 'You missed a fuse!'],
   },
   mycel: {
     start: ['The doctor is in.', 'Who feels unwell?'], order: ['Softly now.', 'I drift.', 'Show me where it hurts.', 'Do not touch.'], attack: ['Breathe in.', 'Be still.', 'This will sting.'],
