@@ -198,6 +198,32 @@ const ease = (t, from, to) => smooth(clamp((t - from) / (to - from)));
 /** 0 before `a`, up to 1 at `b`, stays until `c`, gone at `d`. */
 const span = (t, a, b, c, d) => ease(t, a, b) * (1 - ease(t, c, d));
 
+/** Show or hide a part of a figure that is only there now and then. */
+const show = (p, bone, on) => {
+  const i = p.sk.index[bone];
+  if (i !== undefined) p.s[i] = on ? 1 : 0.001;
+};
+
+/** A drunk on his feet: the body rolls from side to side, the head lags behind, and every few seconds a hiccup. */
+function reel(p, t, a, still, m) {
+  const sway = sin(t * 1.15) * still;
+  p.shift('hips', sway * 2.6, 0, sin(t * 0.63) * 1.2 * still);
+  // the legs lean against the hips, so that the feet stay where they are
+  for (const s of ['L', 'R']) {
+    p.add(`leg${s}`, 0, 0, -sway * 3);
+    p.add(`foot${s}`, 0, 0, sway * 3);
+  }
+  p.add('spine', sin(t * 0.63) * 4 * still, 0, sway * 4 + sin(a * 0.5) * 9 * m);
+  p.add('chest', 0, sin(t * 0.8) * 6 * still + sin(a * 0.5) * 10 * m, sway * 3);
+  p.add('head', sin(t * 0.9 + 1) * 6, sin(t * 0.47) * 10 * still, -sin(t * 1.15 - 0.9) * 11 * still - sin(a * 0.5) * 9 * m);
+  const beat = t % 3.7;
+  const hic = beat < 0.28 ? sin((beat / 0.28) * PI) : 0;
+  p.add('chest', -9 * hic);
+  p.add('head', -13 * hic);
+  p.both('arm', 0, 0, 7 * hic);
+  p.shift('hips', 0, 2.2 * hic, 0);
+}
+
 /** Poses on top of the stance, round and round. w: how still he stands. Returns how far the left hand lets go of the weapon, if it does. */
 const FIDGETS = {
   /** A look around through the scope, later a hand to the beret and a nod. */
@@ -214,6 +240,39 @@ const FIDGETS = {
     p.add('handL', 0, 0, tug * 16);
     p.add('head', 9 * span(q, 10.2, 10.45, 10.45, 10.8) * w);
     return hand;
+  },
+  /**
+   * The left axe goes into the belt, the bottle comes out of the pocket, a long pull at it, the sleeve across the mouth, and everything back
+   * where it was. The hand is led to the places the model names, so it arrives there however he sways.
+   */
+  drinker(p, t, w, st, fig) {
+    const q = (t + 9) % 14; // the first drink a good while after he appears
+    const { info } = fig.model;
+    if (!info.sip || w < 0.5) return 0;
+    const to = (bone, point, k) => { if (k > 0.001) p.reach.push({ side: 'L', bone, rel: fig.sk.relative(bone, point), k: k * w }); };
+    to('hips', info.belt, span(q, 0.4, 1, 1.4, 1.9));
+    to('hips', info.pocket, span(q, 1.4, 1.9, 2.3, 3.1) + span(q, 6.6, 7.3, 7.7, 8.3));
+    to('head', info.sip, span(q, 2.3, 3.1, 5.5, 6.1));
+    to('hips', info.belt, span(q, 7.7, 8.3, 8.6, 9.3));
+    show(p, 'weaponL', q < 1.1 || q >= 8.5);
+    show(p, 'spare', q >= 1.1 && q < 8.5);
+    show(p, 'pint', q < 2 || q >= 7.5);
+    show(p, 'flask', (q >= 2 && q < 3) || (q >= 5.6 && q < 7.5));
+    show(p, 'swig', q >= 3 && q < 5.6);
+    // head back, and one swallow after the other
+    const pull = span(q, 2.9, 3.5, 5.3, 5.8) * w;
+    const gulp = sin((q - 3) * 9) * pull;
+    p.add('head', -26 * pull + gulp * 4);
+    p.add('chest', -12 * pull + gulp * 1.5);
+    p.add('spine', -6 * pull);
+    p.add('armR', 0, 0, -10 * pull);
+    // the sleeve across the mouth, then he shakes himself
+    const wipe = span(q, 9.3, 9.7, 10.1, 10.5) * w;
+    p.toward({ armL: [-92, 0, -18], foreL: [-118, 0, 0], head: [10, -22 + (q - 9.7) * 70, 0] }, wipe);
+    const brr = span(q, 10.5, 10.6, 11, 11.3) * w;
+    p.add('head', 0, sin(q * 34) * 17 * brr, sin(q * 29) * 7 * brr);
+    p.add('chest', 0, sin(q * 34 - 1) * 5 * brr);
+    return 0;
   },
   /** The bomb goes up, turns over and comes back; later the detonator is waved about and he laughs at what he could do with it. */
   sapper(p, t, w) {
@@ -514,6 +573,7 @@ const RIGS = {
     p.both('arm', 0, 0, 9);
     p.both('fore', -16);
     p.toward(st.idle, 1);
+    for (const part of ['flask', 'swig', 'spare']) show(p, part, false);
     p.add('chest', breath * 1.3 * still, sin(t * 0.7) * 2 * still);
     p.add('head', -breath * still, sin(t * 0.53) * 9 * still * max(0, sin(t * 0.21)), 0);
     p.both('arm', 0, 0, breath * 1.2 * still);
@@ -545,6 +605,7 @@ const RIGS = {
         p.add('foreR', (-14 * max(0, q)) * w);
       }
     }
+    if (st.drunk && !s.stun && !s.dead) reel(p, t, a, still, m);
     p.size('sac', 1 + max(0, sin(t * 2.3)) * 0.1 + (s.cast ? 0.4 * smooth(clamp(s.cast.k)) * (1 - smooth(clamp((s.cast.after ?? 0) / AFTER))) : 0)); // the throat of a frog
     let grip = st.grip === 'always' ? 1 - (st.letGo ?? 0) * m : 0;
     if (s.atk) {
@@ -557,7 +618,7 @@ const RIGS = {
       gaze(p, max(...size));
       if (st.grip) grip = max(grip, phase === 'wind' ? smooth(clamp(k * 2.6)) : 1 - smooth(clamp((k - 0.45) / 0.4)));
     } else if (s.cast) grip = perform(st, p, s.cast, t, legs ? still : 0, info.ride);
-    else if (st.fidget && !s.stun && !s.dead && !s.leap && still > 0.01) grip *= 1 - (FIDGETS[st.fidget](p, t, still, st) ?? 0);
+    else if (st.fidget && !s.stun && !s.dead && !s.leap && still > 0.01) grip *= 1 - (FIDGETS[st.fidget](p, t, still, st, fig) ?? 0);
     if (s.leap) {
       const q = sin(clamp(s.leap) * PI);
       p.toward({ legL: [-70, 0, 12], legR: [-34, 0, -12], shinL: [96, 0, 0], shinR: [78, 0, 0], footL: [24, 0, 0], footR: [30, 0, 0], armL: [-50, 0, 74], armR: [-50, 0, -74], foreL: [-40, 0, 0], foreR: [-40, 0, 0], spine: [14, 0, 0], chest: [8, 0, 0], head: [-18, 0, 0] }, smooth(clamp(q * 1.8)));

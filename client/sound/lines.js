@@ -4,8 +4,8 @@
 
 export const LINES = {
   korgath: {
-    start: ['Who dies first?', 'Axe is hungry!'], order: ['I walk where I want.', 'Hrm. Fine.', 'Lead me to a fight.', 'Move, or be moved.'], attack: ['Come here!', 'Stand still!', 'Mine!'],
-    kill: ['Weak!', 'Next!', 'Axe wins. Again.', 'Ha! Was that all?'], ult: ['Heads up!', 'One clean cut!'], death: ['Not... enough... blood...', 'A good fight.'], respawn: ['Again! Again!', 'Now I am angry.'],
+    start: ['Who took my bottle?', 'Axe had only one glass!', 'Raskolnikov had only one axe!'], order: ['I walk straight. Mostly.', 'Fine, fine.', 'Which way is the road?', 'One more, and I go.', 'Am I a trembling creature?'], attack: ['Come here, my friend!', 'Who looked at me funny?', 'Why are there two of you?', 'Old pawnbroker, open up!'],
+    kill: ['Nap time.', 'Next! Pour another.', 'That was for my tooth.', 'And you said I am drunk!', 'A crime! No punishment.'], ult: ['Hold my bottle!', 'Time to chop wood!', 'Raskolnikov, watch and learn!'], death: ['Not... the bottle...', 'The floor... is spinning...'], respawn: ['Who put me to bed?', 'Oh, my head...', 'Was that the punishment?'],
   },
   morg: {
     start: ['Dinner time.', 'Pudge smells fresh meat.'], order: ['Slowly, slowly.', 'Pudge waddles.', 'Is there food?', 'All right, all right.'], attack: ['Come to Pudge!', 'Tenderize!', 'Hold still, snack.'],
