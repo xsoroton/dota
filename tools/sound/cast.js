@@ -89,8 +89,9 @@ export const CAST = {
     how: { attack: 'A stern, firm warning.', ult: 'Calls down the light: solemn and powerful, slow and resonant.' },
   },
   kettle: {
-    who: 'A tiny cartoon mole who loves explosives, male. High, squeaky, nasal, manic voice, talks very fast, giggles, far too cheerful.',
-    how: { attack: 'Squeals with joy in the middle of a fight, quick.', ult: 'The biggest bang of all: giggling, breathless excitement.', death: 'Squeaks weakly, sad and surprised, out of breath.' },
+    who: 'A small wiry old sapper who loves explosives, male, about fifty. Dry, hoarse, gravelly voice of medium-low pitch, quick, sly and cocky, a quiet chuckle.',
+    pitch: 140, calm: true,
+    how: { attack: 'Barks it at an enemy with a mean grin, quick.', ult: 'The biggest bang of all: hoarse, gleeful anticipation, restrained.' },
   },
   mycel: {
     who: 'A sinister plague doctor behind a mask, male, old. Thin, breathy, slow, polite voice, cold and clinical, almost gentle.',

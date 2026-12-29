@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -20,27 +21,27 @@ import (
 type system struct{ name, goos, goarch, program, start string }
 
 var systems = []system{
-	{"windows-x64", "windows", "amd64", "LANcients.exe", windows},
-	{"windows-arm64", "windows", "arm64", "LANcients.exe", windows},
-	{"macos-apple-silicon", "darwin", "arm64", "LANcients", macOS},
-	{"macos-intel", "darwin", "amd64", "LANcients", macOS},
-	{"linux-x64", "linux", "amd64", "lancients", linux},
-	{"linux-arm64", "linux", "arm64", "lancients", linux},
+	{"windows-x64", "windows", "amd64", "LanMOBA.exe", windows},
+	{"windows-arm64", "windows", "arm64", "LanMOBA.exe", windows},
+	{"macos-apple-silicon", "darwin", "arm64", "LanMOBA", macOS},
+	{"macos-intel", "darwin", "amd64", "LanMOBA", macOS},
+	{"linux-x64", "linux", "amd64", "lanmoba", linux},
+	{"linux-arm64", "linux", "arm64", "lanmoba", linux},
 }
 
-const windows = `Unpack the zip file and double-click LANcients.exe. A window with the addresses appears, and the game opens in your browser.
+const windows = `Unpack the zip file and double-click LanMOBA.exe. A window with the addresses appears, and the game opens in your browser.
 
 Windows asks two things the first time:
 
 - "Windows protected your PC": this program is not signed. Click "More info", then "Run anyway". If there is no such button,
   Smart App Control is on, which blocks every unsigned program.
-- Whether networks may access LANcients: click "Allow", or your friends cannot join. If your network is marked as "public"
+- Whether networks may access LAN MOBA: click "Allow", or your friends cannot join. If your network is marked as "public"
   in Windows, allow public networks too.
 
 To stop the game, close the window.
 `
 
-const macOS = `Unpack the zip file and double-click LANcients. A Terminal window with the addresses appears, and the game opens in your browser.
+const macOS = `Unpack the zip file and double-click LanMOBA. A Terminal window with the addresses appears, and the game opens in your browser.
 
 The first time, macOS refuses to open it, because this program is not signed. Open System Settings > Privacy & Security, scroll
 down to Security and click "Open Anyway". Or open Terminal, type  xattr -d com.apple.quarantine  and a space, drag the
@@ -51,7 +52,7 @@ To stop the game, close the window.
 
 const linux = `Unpack the zip file, open a terminal in its folder and start it with
 
-    ./lancients
+    ./lanmoba
 
 It shows the addresses, and the game opens in your browser. It works on every distribution and also on a server without a
 desktop. To stop the game, press Ctrl+C.
@@ -87,18 +88,42 @@ func main() {
 	root := output("go", "list", "-m", "-f", "{{.Dir}}")
 	check(os.Chdir(root))
 	output("go", "mod", "download")
+	version := version()
 	licences := licences()
 	var all sync.WaitGroup
 	for _, s := range systems {
 		if len(wanted) == 0 || slices.Contains(wanted, s.name) {
-			all.Go(func() { s.build(licences) })
+			all.Go(func() { s.build(version, licences) })
 		}
 	}
 	all.Wait()
 }
 
-// build writes dist/<system>/, ready to use, and the same as dist/LANcients-<system>.zip to pass on.
-func (s system) build(licences string) {
+// zipName is the file that people download, such as LanMOBA-v1.2.3-linux-x64.zip.
+func (s system) zipName(version string) string { return "LanMOBA-v" + version + "-" + s.name + ".zip" }
+
+// version is the one in the go:generate line of the program. README.md links to the downloads by their names, which
+// contain it, so those links have to be raised with it.
+func version() string {
+	source, err := os.ReadFile("cmd/lancients/main.go")
+	check(err)
+	found := regexp.MustCompile(`--product-version (\S+)`).FindSubmatch(source)
+	if found == nil {
+		check(fmt.Errorf("cmd/lancients/main.go has no --product-version any more"))
+	}
+	v := string(found[1])
+	readme, err := os.ReadFile("README.md")
+	check(err)
+	for _, s := range systems {
+		if link := "releases/download/v" + v + "/" + s.zipName(v); !strings.Contains(string(readme), link) {
+			check(fmt.Errorf("README.md does not link to %s yet", link))
+		}
+	}
+	return v
+}
+
+// build writes dist/<system>/, ready to use, and the same as a zip file in dist/ to pass on.
+func (s system) build(version, licences string) {
 	dir := filepath.Join("dist", s.name)
 	check(os.RemoveAll(dir))
 	check(os.MkdirAll(dir, 0o755))
@@ -113,10 +138,10 @@ func (s system) build(licences string) {
 		}
 		check(os.WriteFile(filepath.Join(dir, name), []byte(content), 0o644))
 	}
-	text("README.txt", "LANcients\n=========\n\n"+s.start+forFriends)
+	text("README.txt", "LAN MOBA\n========\n\n"+s.start+forFriends)
 	text("LICENSES.txt", licences)
 
-	name := filepath.Join("dist", "LANcients-"+s.name+".zip")
+	name := filepath.Join("dist", s.zipName(version))
 	f, err := os.Create(name)
 	check(err)
 	z := zip.NewWriter(f)
@@ -136,7 +161,7 @@ func (s system) build(licences string) {
 	}
 	check(z.Close())
 	check(f.Close())
-	fmt.Printf("%-42s %3d MB, unpacked %3d MB\n", name, size(name), size(program))
+	fmt.Printf("%-50s %3d MB, unpacked %3d MB\n", name, size(name), size(program))
 }
 
 // licences collects the terms of everything that is inside the program.
@@ -157,8 +182,8 @@ func licences() string {
 	if !found {
 		check(fmt.Errorf("README.md has no section on licences and credits any more"))
 	}
-	add("LANcients", credits)
-	file("Licence of LANcients", "LICENSE")
+	add("LAN MOBA", credits)
+	file("Licence of LAN MOBA", "LICENSE")
 	file("Font Cinzel", "client/fonts/cinzel-LICENSE.txt")
 	file("Font Barlow Condensed", "client/fonts/barlow-condensed-LICENSE.txt")
 	file("Font Roboto Condensed", "client/fonts/roboto-condensed-LICENSE.txt")

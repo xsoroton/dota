@@ -341,8 +341,14 @@ const BODY = {
     s.dot(...p, 24 + 16 * k, [3.2, 0.9, 0.35], 1, P.flare, { seed: (now * 7) % 1 });
     if (often(60)) e.bit(...p, { kind: P.spark, stretch: 4, c: [3, 1.9, 0.6], r: 2.4, vx: rnd(-130, 130), vy: rnd(30, 220), vz: rnd(-130, 130), life: 0.3, g: 420 });
   },
-  /** The fuse of the bomb in his paw never stops burning. */
+  /** The fuse of the bomb in his hand never stops burning, and the lamps on his vest and detonator blink, faster and faster. */
   kettle(e, s, u, fig, { often, now }) {
+    const beat = (now % 9) / 9; // in time with what he does when he stands around
+    for (const [name, bone, o] of [['vest', 'chest', 0], ['plunger', 'handL', 0.5]]) {
+      const l = pointOf(fig, name, bone);
+      const on = sin((now * 2 + 9 * beat * beat * 0.7 + o) * TAU);
+      if (l && on > 0.4) s.dot(...l, 7 + 5 * on, [3.2, 0.6, 0.3], on, P.glow);
+    }
     if (!holds(fig, 'arrow')) return;
     const p = pointOf(fig, 'steam', 'arrow');
     if (!p) return;

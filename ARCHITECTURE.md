@@ -1,6 +1,6 @@
 # Architecture
 
-How LANcients is built, for everybody who wants to change it. [README.md](README.md) explains how to play and to host it.
+How LAN MOBA is built, for everybody who wants to change it. [README.md](README.md) explains how to play and to host it.
 
 - [The big picture](#the-big-picture) · [Folders](#folders) · [Two ways to host, one game](#two-ways-to-host-one-game)
 - [From the lobby to the end of a match](#from-the-lobby-to-the-end-of-a-match) · [Messages](#messages)
@@ -559,7 +559,7 @@ A new hero needs all of this. The tests say what is still missing.
 | What the abilities do | `server/sim/originals.js` |
 | When bots use them, and which lane they take | `server/sim/botskills.js`, `server/sim/bots.js` |
 | Body | `tools/sculpt/heroes/<id>.js`, listed in `tools/sculpt/index.js`, then `node tools/build-models.js <id>` |
-| How the hero stands, strikes and casts | `client/gl/stances.js`. The body names its stance, `GESTURE` has the abilities. Who is not built like a human needs a rig in `client/gl/figure.js`, such as `serpent` or `drake` |
+| How the hero stands, strikes and casts | `client/gl/stances.js`. The body names its stance, `GESTURE` has the abilities. Who is not built like a human needs a rig in `client/gl/figure.js`, such as `serpent` or `drake`. What one does while standing around can be a `fidget` of the stance (`FIDGETS` in `figure.js`) |
 | Spells and missiles in 3D | `client/originals3d.js` |
 | Figure, weapon, spells and missiles on the flat map | `look` in the data, `client/originals2d.js` |
 | Colour of the magic, sounds of weapon and missile | `client/magic.js` (`HERO_COLOR`), `client/audio.js` (`HERO`, `IMPACT`) |

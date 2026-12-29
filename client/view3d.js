@@ -502,6 +502,7 @@ export class Renderer3D extends Renderer {
     if (jump && !jump.toss) s.leap = jump.k;
     let scale = hero ? HERO_SIZE : e.kind === K.BOSS ? 1.12 : e.kind === K.CREEP ? 1 + (max(1, e.level) - 1) * 0.12 : e.type === 'death_ward' ? 1.3 : 1.05;
     if (hex) scale = 1.15;
+    else scale *= f.model.info.size ?? 1; // some are small
     const might = e.hasBuff('gods_might');
     e.might = lerp(e.might ?? 0, might ? 1 : 0, min(1, this.dt * 5));
     e.pep = lerp(e.pep ?? 0, e.hasBuff('pep_pie') ? 1 : 0, min(1, this.dt * 5));
@@ -545,7 +546,7 @@ export class Renderer3D extends Renderer {
   pace(model, hero) {
     const step = stepOf(model);
     if (!step) return (STRIDE[model.info.rig] ?? 1) * (model.info.heavy ? 0.7 : 1);
-    return clamp(1 / (step * (hero ? HERO_SIZE * 0.042 : 0.05)), 0.55, 1.25);
+    return clamp(1 / (step * (model.info.size ?? 1) * (hero ? HERO_SIZE * 0.042 : 0.05)), 0.55, 1.25);
   }
 
   /** The gesture for a spell: gather until it goes off, let go, come back. What takes no time to cast still needs a moment to be seen. */

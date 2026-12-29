@@ -1,5 +1,5 @@
 {
-  "name": "lancients",
+  "name": "lanmoba",
   "version": "0.1.0",
   "description": "A DOTA-like 5v5 MOBA in 3D that runs in the browser and is hosted on your LAN. Zero runtime dependencies.",
   "type": "module",

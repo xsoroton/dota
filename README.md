@@ -22,7 +22,7 @@
   <a href="#for-developers">For developers</a>
 </p>
 
-The game is called **LANcients**. One computer hosts the match, everybody else joins with a browser. Bots fill the empty seats, so it works for one
+The game is called **LAN MOBA**. One computer hosts the match, everybody else joins with a browser. Bots fill the empty seats, so it works for one
 player as well as for ten.
 
 ![A team fight at the river](docs/fight.jpg)
@@ -95,12 +95,12 @@ The whole game is one ready-to-run program. There is nothing to install, and onc
 
 | Your computer | Download (44 MB) | How to start it |
 |---|---|---|
-| Windows 10 or 11 | [LANcients-windows-x64.zip](https://github.com/xsoroton/dota/releases/latest/download/LANcients-windows-x64.zip) | Double-click `LANcients.exe` |
-| Windows on ARM | [LANcients-windows-arm64.zip](https://github.com/xsoroton/dota/releases/latest/download/LANcients-windows-arm64.zip) | Double-click `LANcients.exe` |
-| Mac with an M chip | [LANcients-macos-apple-silicon.zip](https://github.com/xsoroton/dota/releases/latest/download/LANcients-macos-apple-silicon.zip) | Double-click `LANcients` |
-| Mac with an Intel chip | [LANcients-macos-intel.zip](https://github.com/xsoroton/dota/releases/latest/download/LANcients-macos-intel.zip) | Double-click `LANcients` |
-| Linux, any distribution | [LANcients-linux-x64.zip](https://github.com/xsoroton/dota/releases/latest/download/LANcients-linux-x64.zip) | Run `./lancients` in a terminal |
-| Linux on ARM, such as a Raspberry Pi 5 | [LANcients-linux-arm64.zip](https://github.com/xsoroton/dota/releases/latest/download/LANcients-linux-arm64.zip) | Run `./lancients` in a terminal |
+| Windows 10 or 11 | [LanMOBA-v0.4.1-windows-x64.zip](https://github.com/xsoroton/dota/releases/download/v0.4.1/LanMOBA-v0.4.1-windows-x64.zip) | Double-click `LanMOBA.exe` |
+| Windows on ARM | [LanMOBA-v0.4.1-windows-arm64.zip](https://github.com/xsoroton/dota/releases/download/v0.4.1/LanMOBA-v0.4.1-windows-arm64.zip) | Double-click `LanMOBA.exe` |
+| Mac with an M chip | [LanMOBA-v0.4.1-macos-apple-silicon.zip](https://github.com/xsoroton/dota/releases/download/v0.4.1/LanMOBA-v0.4.1-macos-apple-silicon.zip) | Double-click `LanMOBA` |
+| Mac with an Intel chip | [LanMOBA-v0.4.1-macos-intel.zip](https://github.com/xsoroton/dota/releases/download/v0.4.1/LanMOBA-v0.4.1-macos-intel.zip) | Double-click `LanMOBA` |
+| Linux, any distribution | [LanMOBA-v0.4.1-linux-x64.zip](https://github.com/xsoroton/dota/releases/download/v0.4.1/LanMOBA-v0.4.1-linux-x64.zip) | Run `./lanmoba` in a terminal |
+| Linux on ARM, such as a Raspberry Pi 5 | [LanMOBA-v0.4.1-linux-arm64.zip](https://github.com/xsoroton/dota/releases/download/v0.4.1/LanMOBA-v0.4.1-linux-arm64.zip) | Run `./lanmoba` in a terminal |
 
 1. Download the file for your computer, unpack it and start the program.
 2. The first time, Windows and macOS ask whether you trust it, because the program is not signed. On Windows, click *More info* and then
@@ -125,7 +125,7 @@ started them on a real device yet. If you do, please [open an issue](https://git
 
 Only the computer that hosts needs the program. Everybody else on the same network just opens a web page.
 
-1. Start the program. The first time, Windows asks whether LANcients may be reached from the network: **allow it.** If your network is marked as
+1. Start the program. The first time, Windows asks whether LAN MOBA may be reached from the network: **allow it.** If your network is marked as
    "public" in Windows, allow public networks too.
 2. The window and the lobby show the address for your friends, for example `http://192.168.1.20:8080`. They open it in a browser.
 3. Everybody takes a seat and picks a hero. The first person in the lobby is the host, who fills the free seats with bots and starts the match.
@@ -246,7 +246,7 @@ While the game runs, you can also listen to every sound at <http://localhost:808
 ## If something does not work
 
 **Friends cannot connect.** Windows remembers a "Cancel" in its first question as "block". Open *Windows Security > Firewall & network protection > Allow
-an app through firewall > Change settings* and tick both boxes for *LANcients* or *Node.js JavaScript Runtime*. Guest Wi-Fi networks often keep
+an app through firewall > Change settings* and tick both boxes for *LAN MOBA* or *Node.js JavaScript Runtime*. Guest Wi-Fi networks often keep
 computers apart on purpose; use the normal network.
 
 **Windows shows no *Run anyway*.** Then *Smart App Control* is on, which blocks all programs that are not signed, and downloaded scripts as well.

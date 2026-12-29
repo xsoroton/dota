@@ -435,6 +435,7 @@ kbd { display: inline-block; min-width: 1.5em; padding: 0 0.35em; text-align: ce
 #lobby { position: fixed; inset: 0; overflow: auto; background: radial-gradient(circle at 50% 40%, rgba(9, 12, 16, 0.55), rgba(9, 12, 16, 0.9)); }
 .sheet { width: min(100rem, 96vw); min-height: 100%; margin: 0 auto; padding: 0.9rem 0 0.8rem; display: flex; flex-direction: column; gap: 0.9rem; }
 .sheet header { display: flex; align-items: center; gap: 2rem; }
+#lobby .version { position: fixed; left: 0.5rem; bottom: 0.2rem; font-size: 0.75rem; color: var(--dim); }
 .sheet .logo { font-size: 3.1rem; line-height: 1; text-shadow: 0 0.15rem 0.9rem #000; }
 .sheet .me { display: flex; align-items: center; gap: 0.6rem; font-size: 1.1rem; }
 .sheet .name { width: 12rem; font-size: 1.15rem; font-weight: 600; }
