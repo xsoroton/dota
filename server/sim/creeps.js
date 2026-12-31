@@ -157,7 +157,7 @@ export function spawnWave(w) {
 }
 
 export function initCamps(w) {
-  w.camps = CAMPS.map((c, i) => ({ ...c, id: i, units: [], variant: 0 }));
+  w.camps = CAMPS.map((c, i) => ({ ...c, id: i, units: [], foes: new Set(), variant: 0 }));
 }
 
 export function spawnNeutrals(w) {
@@ -295,10 +295,10 @@ export function updateNeutral(w, u, dt) {
   if (w.time >= u.think) {
     u.think = w.time + 0.25;
     if (!u.awake) {
-      // wander into a camp and it wakes up (they sleep at night)
-      if (w.isDay || u.kind === K.BOSS) {
+      // a camp leaves everyone in peace until it is attacked (see provokeCamp in world.js), only Roshan minds visitors
+      if (u.kind === K.BOSS) {
         for (const h of w.heroes) {
-          if (!h.dead && !h.hidden && Math.hypot(h.x - u.x, h.y - u.y) < (u.kind === K.BOSS ? 160 : 230) && w.nav.lineClear(u.x, u.y, h.x, h.y, 1)) {
+          if (!h.dead && !h.hidden && Math.hypot(h.x - u.x, h.y - u.y) < 160 && w.nav.lineClear(u.x, u.y, h.x, h.y, 1)) {
             wakeCamp(w, u, h);
             break;
           }
@@ -307,12 +307,13 @@ export function updateNeutral(w, u, dt) {
     } else if (fromHome > AGGRO_LEASH || !u.target || u.target.dead || !canAttack(w, u, u.target)
       || (Math.hypot(u.target.x - u.x, u.target.y - u.y) > 700) || w.time > u.calmAt) {
       let next = null;
-      if (fromHome < AGGRO_LEASH && w.time <= u.calmAt) next = acquire(w, u, 450, { buildings: false });
+      if (fromHome < AGGRO_LEASH && w.time <= u.calmAt) next = acquire(w, u, 450, { buildings: false, only: (t) => u.kind === K.BOSS || !t.isHero || u.camp.foes.has(t) });
       if (next) u.target = next;
       else {
         u.awake = false;
         u.target = null;
         u.returning = true;
+        if (!u.camp.units.some((n) => n.awake)) u.camp.foes?.clear();
       }
     }
   }
@@ -327,7 +328,9 @@ export function updateNeutral(w, u, dt) {
   } else u.moving = false;
 }
 
+/** foes: who has attacked the camp. Heroes who only pass by are left alone, even while it fights. */
 export function wakeCamp(w, u, attacker) {
+  u.camp.foes?.add(attacker);
   for (const n of u.camp.units) {
     if (n.dead) continue;
     if (!n.awake || !n.target || n.target.dead) n.target = attacker;

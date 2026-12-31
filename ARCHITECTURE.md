@@ -316,6 +316,9 @@ mistakes them for a hero. `View.head()` sends them as heroes, and only their own
 Nothing else that is sent may give them away: they keep showing the items the hero had when they appeared, and their blows carry their own id.
 Rules that should treat them like the hero ask for `u.heroic`, those that skip summoned things for `u.summoned`.
 
+**Camps** sleep until somebody attacks them (`provokeCamp` in `world.js`, `wakeCamp` in `creeps.js`). Heroes who walk past, or stand next to a camp that
+fights somebody else, are left alone, and a hero without orders does not start a fight with a sleeping camp. Roshan still attacks whoever comes close.
+
 **Walking.** `nav.js` finds the way around trees, cliffs and buildings (A* on the cells). `avoid.js` then plans a short detour around units that
 stand in the way.
 
@@ -502,6 +505,8 @@ everything it depends on. The 3D view keeps that picture and does not paint it a
 
 What keeps it fast ([guide for changes](docs/performance.md), [measurements](docs/3d-speed.md)):
 
+- Trees (`canopy` in `tools/sculpt/nature.js`) are flat pads of leaves, one above the other: a dark core and pointed leaves that hang outwards, each dark
+  where it grows and light at its tip. Few large leaves cost as much as many small ones, because they overlap: measure after changing `n` or `size`.
 - `gl/scatter.js` draws only plants that are in the picture or throw a shadow into it, from near to far. Only trees in front of a hero use a shader with
   `discard`, because that stops a graphics card from skipping what is hidden.
 - Trees and plants have a shader of their own that knows only the materials in `PLANT` (`gl/shaders.js`). A new material on a tree must be added there; a

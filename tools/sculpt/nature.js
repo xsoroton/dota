@@ -11,47 +11,49 @@ const { sin, cos, PI, min, max, sqrt } = Math;
 const rgb = (s) => [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 16) / 255);
 const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
 
-/** Rounded masses of leaves: dark cores first, then loose leaves around them. clumps: [x, y, z, r] */
-function canopy(m, clumps, { n, colors, core, size = 15, seed = 1, flat = 0.82, droop = 0.35, mat = 'leaf' }) {
+/**
+ * A crown of leaves in layers: flat, lumpy pads, dark below, and on them pointed sprays of leaves that hang outwards like the tiles
+ * of a roof, each dark where it grows and light at its tip. clumps: [x, y, z, r]
+ */
+function canopy(m, clumps, { n, colors, core, size = 19, seed = 1, flat = 0.7, droop = 0.35, mat = 'leaf' }) {
   const rng = random(seed);
   const pal = colors.map(rgb);
   const dark = rgb(core);
-  for (const [x, y, z, r] of clumps) {
-    m.geo({ mat, bone: 'root', color: (u, v, p) => mix(dark, dark.map((q) => q * 0.55), max(0, min(1, 0.5 - (p[1] - y) / r / 1.6))), normal: (p) => [p[0] - x, p[1] - y + r * 0.35, p[2] - z] }, place(turned([0, r * 0.78, r * 0.6, r * 0.55, r * 0.82, 0, r * 0.56, -r * 0.46, 0, -r * 0.58], 7, { crease: 180 }), { at: [x, y, z] }));
-  }
-  const mean = [0, 1, 2].map((i) => pal.reduce((s, c) => s + c[i], 0) / pal.length);
+  const top = max(...clumps.map((c) => c[1] + c[3] * flat));
+  const low = min(...clumps.map((c) => c[1] - c[3] * flat));
   const mid = [0, 1, 2].map((i) => clumps.reduce((s, c) => s + c[i], 0) / clumps.length);
+  const mean = [0, 1, 2].map((i) => pal.reduce((s, c) => s + c[i], 0) / pal.length);
+  const total = clumps.reduce((s, c) => s + c[3] * c[3], 0);
   const list = [];
-  const top = max(...clumps.map((c) => c[1] + c[3]));
-  const low = min(...clumps.map((c) => c[1] - c[3]));
-  for (const [x, y, z, r] of clumps) {
-    const k = Math.round((n * r * r) / clumps.reduce((s, c) => s + c[3] * c[3], 0));
-    for (let i = 0; i < k; i++) {
-      const h = 1 - 1.66 * rng() ** 0.9;
+  clumps.forEach(([x, y, z, r], j) => {
+    const own = pal[j % pal.length]; // every pad has its own tone
+    const lump = (a, v) => 1 + (0.11 * sin(a * 3 + j * 2.3) + 0.07 * sin(a * 5 + j)) * min(1, v * 2);
+    const profile = [0, r * flat, r * 0.62, r * flat * 0.7, r * 0.86, 0, r * 0.55, -r * flat * 0.42, 0, -r * flat * 0.3];
+    m.geo({ mat, bone: 'root', color: (u, v, p) => mix(dark.map((q) => q * 0.5), mix(dark, own, 0.35), max(0, min(1, 0.5 + (p[1] - y) / r / flat / 1.5))), normal: (p) => [p[0] - x, p[1] - y + r * 0.5, p[2] - z] }, place(turned(profile, 7, { crease: 180, wave: lump }), { at: [x, y, z] }));
+    for (let i = Math.round((n * r * r) / total); i > 0; i--) {
+      const h = 1 - 1.42 * rng() ** 0.85;
       const a = rng() * PI * 2;
       const q = sqrt(max(0, 1 - h * h));
       const d = [cos(a) * q, h, sin(a) * q];
-      const e = r * (0.78 + rng() * 0.3);
+      const e = r * (0.76 + rng() * 0.2) * lump(a, q);
       const p = [x + d[0] * e, y + d[1] * e * flat, z + d[2] * e];
-      if (clumps.some((c) => c[0] !== x && Math.hypot(p[0] - c[0], (p[1] - c[1]) / flat, p[2] - c[2]) < c[3] * 0.72)) continue;
+      if (clumps.some((c, k) => k !== j && Math.hypot(p[0] - c[0], (p[1] - c[1]) / flat, p[2] - c[2]) < c[3] * 0.7)) continue;
       const l = size * (0.75 + rng() * 0.6);
-      // leaves lie on the crown like tiles, a little raised, and hang down at the sides
-      const v = [rng() - 0.5, rng() - 0.5, rng() - 0.5];
-      const f = v[0] * d[0] + v[1] * d[1] + v[2] * d[2];
-      const side = 1 - Math.abs(h);
-      const o = unit([v[0] + d[0] * (0.3 - f), v[1] + d[1] * (0.3 - f) - droop * side, v[2] + d[2] * (0.3 - f)]);
+      // away from the top of the pad, raised a little, and hanging where the crown ends
+      const w = a + (rng() - 0.5) * 1.5;
+      const o = unit([cos(w) * (0.45 + 0.55 * max(0, h)) + d[0] * 0.3, 0.2 * h - (0.35 + droop) * q + (rng() - 0.5) * 0.3, sin(w) * (0.45 + 0.55 * max(0, h)) + d[2] * 0.3]);
       const s = unit([o[1] * d[2] - o[2] * d[1], o[2] * d[0] - o[0] * d[2], o[0] * d[1] - o[1] * d[0]]);
       const hgt = (p[1] - low) / (top - low);
-      const own = pal[Math.floor(rng() * pal.length)];
-      const glow = 0.46 + 0.62 * hgt + rng() * 0.12 + 0.1 * h;
-      const c = mean.map((v, j) => min(1, (v + (own[j] - v) * 0.6) * glow));
+      const one = pal[Math.floor(rng() * pal.length)];
+      const glow = 0.42 + 0.44 * hgt + 0.2 * max(0, h) + rng() * 0.12;
+      const c = mean.map((v, k) => (v * 0.25 + own[k] * 0.45 + one[k] * 0.3) * glow);
       // light falls on the whole crown rather than on single leaves
       const crown = unit([p[0] - mid[0], (p[1] - mid[1]) * 1.3, p[2] - mid[2]]);
-      list.push([rng(), c, leaf(p, o.map((v) => v * l), s, l * 0.36, unit([d[0] + crown[0] * 0.8, d[1] + crown[1] * 0.8 + 0.45, d[2] + crown[2] * 0.8]))]);
+      list.push([rng(), c, leaf(p, o.map((v) => v * l), s, l * 0.36, unit([d[0] + crown[0] * 0.7, d[1] + crown[1] * 0.7 + 0.55, d[2] + crown[2] * 0.7]))]);
     }
-  }
+  });
   // in random order, so that any first part of them is spread evenly
-  for (const [, c, g] of list.sort((a, b) => a[0] - b[0])) m.geo({ mat, bone: 'root', color: () => c, mark: 'leaves' }, g);
+  for (const [, c, g] of list.sort((a, b) => a[0] - b[0])) m.geo({ mat, bone: 'root', color: (u, v) => c.map((q) => min(1, q * (0.6 + 0.62 * v))), mark: 'leaves' }, g);
 }
 
 function tree(id, height, mats) {
@@ -72,33 +74,33 @@ function trunk(m, mat, path, widths, roots = 4, seed = 1) {
 }
 const branch = (m, mat, a, b, w, bend = 8) => m.geo({ mat, bone: 'root' }, strand([a, add(seg(a, b, 0.5), 0, bend, 0), b], [w, w * 0.7, w * 0.4], { sides: 5, n: 4 }));
 
-const WOOD = { bark: ['#6b4c34', { pat: 'wood' }], pale: ['#d9d0bd', { pat: 'wood' }], dark: ['#2d232c', { pat: 'wood' }], leaf: ['#5f9a35', { pat: 'leaf' }], cone: ['#7a5230', { pat: 'wood' }], glow: ['#c07aff', { glow: 0.85 }], cap: ['#6a3a7a', { pat: 'skin', rough: 0.45 }], under: ['#e0a8ff', { glow: 0.55 }], ember: ['#ff7a2a', { glow: 0.8 }], snow: ['#eef2f4', { pat: 'fur' }] };
+const WOOD = { bark: ['#6b4c34', { pat: 'wood' }], pale: ['#d9d0bd', { pat: 'wood' }], dark: ['#2d232c', { pat: 'wood' }], leaf: ['#5f9a35', { pat: 'leaf' }], cone: ['#7a5230', { pat: 'wood' }], glow: ['#c07aff', { glow: 0.85 }], cap: ['#5a3a5e', { pat: 'skin', rough: 0.45 }], under: ['#e0a8ff', { glow: 0.55 }], ember: ['#ff7a2a', { glow: 0.8 }], snow: ['#eef2f4', { pat: 'fur' }] };
 
 export function dawn_tree1() {
   const m = tree('dawn_tree1', 235, WOOD);
   trunk(m, 'bark', [[0, 0, 0], [5, 45, 2], [-2, 92, -3], [3, 134, 2]], [13, 9.6, 8, 4.4], 5, 3);
   for (const b of [[40, 138, 12], [-36, 146, 18], [6, 150, -40]]) branch(m, 'bark', [-1, 84, -2], b, 5);
-  canopy(m, [[0, 178, 0, 52], [44, 146, 16, 40], [-40, 152, 24, 40], [8, 154, -46, 42], [-26, 142, -26, 34]], { n: 1300, colors: ['#74a63e', '#578f36', '#8cb84c', '#649c3a'], core: '#35601f', seed: 11, size: 11 });
+  canopy(m, [[0, 186, 0, 44], [42, 160, 20, 35], [-40, 164, 26, 34], [12, 162, -46, 36], [-36, 148, -30, 32], [58, 138, -22, 27], [2, 138, 52, 30], [-62, 136, 2, 26]], { n: 800, colors: ['#587538', '#466432', '#6b843f', '#506d37'], core: '#2b4220', seed: 11 });
   return m;
 }
 export function dawn_tree2() {
   const m = tree('dawn_tree2', 215, WOOD);
   trunk(m, 'bark', [[0, 0, 0], [-8, 40, 3], [-3, 78, 6], [-10, 118, 4]], [14, 10, 8, 4.6], 5, 8);
   for (const b of [[36, 116, -20], [-48, 122, -8], [-2, 126, 42]]) branch(m, 'bark', [-4, 70, 5], b, 5.4);
-  canopy(m, [[-6, 156, 0, 48], [40, 124, -24, 42], [-50, 130, -10, 38], [0, 128, 46, 40]], { n: 1250, colors: ['#86ab40', '#9dbb52', '#6c9738', '#b4c65e'], core: '#446824', seed: 23, size: 11 });
+  canopy(m, [[-6, 164, 0, 42], [38, 140, -26, 37], [-48, 142, -12, 34], [-2, 138, 44, 36], [54, 120, 22, 27], [-34, 118, -46, 28]], { n: 770, colors: ['#6f7f3a', '#7f8843', '#5a7235', '#8f8f48'], core: '#3a4a20', seed: 23 });
   return m;
 }
 export function dawn_tree3() {
   const m = tree('dawn_tree3', 262, WOOD);
   trunk(m, 'bark', [[0, 0, 0], [1, 90, 0], [0, 236, 0]], [10, 7, 2], 4, 5);
-  pine(m, 254, 7, 62, ['#2f7a4c', '#3f8f55', '#58a561', '#2a6b48'], '#1d4a34', 9);
+  pine(m, 254, 7, 62, ['#3a6446', '#48744b', '#5b8553', '#325843'], '#1f3b2c', 9);
   return m;
 }
 export function dawn_tree4() {
   const m = tree('dawn_tree4', 205, WOOD);
   trunk(m, 'pale', [[0, 0, 0], [7, 44, -3], [1, 88, 4], [7, 128, 0]], [9.4, 7, 6, 3], 4, 13);
   for (const b of [[34, 128, 14], [-30, 120, -16]]) branch(m, 'pale', [3, 74, 2], b, 4);
-  canopy(m, [[4, 160, 0, 42], [38, 136, 18, 32], [-34, 130, -18, 34], [2, 126, -34, 28], [-4, 128, 34, 28]], { n: 1150, colors: ['#f6bccd', '#ef9db7', '#fbdde4', '#e285a5'], core: '#a85c75', seed: 37, size: 10 });
+  canopy(m, [[4, 168, 0, 37], [38, 146, 20, 29], [-34, 142, -20, 31], [2, 136, -38, 25], [-8, 128, 36, 27], [46, 122, -18, 22]], { n: 690, colors: ['#a08943', '#8f7c3b', '#b09a55', '#7f7c3e'], core: '#5a4a22', seed: 37, size: 17 });
   return m;
 }
 /** Layers of hanging needles. */
@@ -128,27 +130,27 @@ function pine(m, h, layers, r, colors, core, seed) {
       list.push([rng(), c, leaf(p, d, [cos(a), rng() * 0.5 - 0.25, -sin(a)], 3.4 + q * 0.065, unit([sin(a) * 0.8, 0.85, cos(a) * 0.8]))]);
     }
   }
-  for (const [, c, g] of list.sort((a, b) => a[0] - b[0])) m.geo({ mat: 'leaf', bone: 'root', color: () => c, mark: 'leaves' }, g);
+  for (const [, c, g] of list.sort((a, b) => a[0] - b[0])) m.geo({ mat: 'leaf', bone: 'root', color: (u, v) => c.map((q) => min(1, q * (0.58 + 0.66 * v))), mark: 'leaves' }, g);
 }
 
 export function dusk_tree1() {
   const m = tree('dusk_tree1', 230, WOOD);
   trunk(m, 'dark', [[0, 0, 0], [12, 44, 4], [-6, 88, -4], [10, 136, 6]], [13, 10, 8, 4], 6, 6);
   for (const b of [[52, 150, -8], [-46, 140, 22], [2, 146, -44], [26, 158, 42]]) branch(m, 'dark', [-3, 82, -3], b, 5, 14);
-  canopy(m, [[6, 178, 2, 42], [54, 152, -8, 34], [-48, 146, 24, 34], [4, 152, -46, 34], [26, 156, 42, 28]], { n: 1150, colors: ['#872f48', '#a83a4a', '#6a2846', '#c24f48'], core: '#451a2e', seed: 41, size: 12, droop: 0.6 });
+  canopy(m, [[8, 184, 2, 37], [54, 160, -10, 31], [-48, 154, 26, 31], [4, 158, -48, 30], [28, 160, 44, 26], [-34, 134, -30, 25]], { n: 710, colors: ['#6f3026', '#7f3e29', '#542622', '#93502f'], core: '#33161a', seed: 41, size: 20, droop: 0.6 });
   return m;
 }
 export function dusk_tree2() {
   const m = tree('dusk_tree2', 225, WOOD);
   trunk(m, 'dark', [[0, 0, 0], [-10, 38, 6], [6, 84, 0], [-4, 128, -4]], [12, 9, 7.4, 4], 6, 16);
   for (const b of [[-48, 130, 6], [44, 134, 18], [2, 142, -42]]) branch(m, 'dark', [3, 74, 1], b, 5, 12);
-  canopy(m, [[-4, 164, 0, 44], [-48, 134, 6, 34], [44, 138, 18, 36], [2, 144, -42, 36]], { n: 1150, colors: ['#584082', '#734f9c', '#46366e', '#8f62b2'], core: '#2b2149', seed: 53, size: 12, droop: 0.7 });
+  canopy(m, [[-4, 170, 0, 38], [-48, 142, 8, 31], [44, 146, 20, 32], [2, 150, -44, 32], [24, 124, 50, 24], [-26, 128, 44, 25]], { n: 710, colors: ['#54404e', '#66495a', '#44353f', '#7a5557'], core: '#211821', seed: 53, size: 20, droop: 0.7 });
   return m;
 }
 export function dusk_tree3() {
   const m = tree('dusk_tree3', 266, WOOD);
   trunk(m, 'dark', [[0, 0, 0], [2, 90, 0], [0, 240, 0]], [10, 7, 2], 5, 25);
-  pine(m, 258, 7, 58, ['#27404e', '#2f5060', '#1e3345', '#3f6470'], '#121f2c', 19);
+  pine(m, 258, 7, 58, ['#33464a', '#3d5354', '#29393f', '#4c6360'], '#151f24', 19);
   return m;
 }
 /** Dead wood with embers on its twigs. */
@@ -188,7 +190,7 @@ export function dusk_shroom() {
 
 // --- rocks -------------------------------------------------------------------------------------------------------------
 
-const ROCK = { rock: ['#8d8a80', { pat: 'stone' }], hewn: ['#8d8a80', { pat: 'hewn' }], basalt: ['#3a3444', { pat: 'hewn' }], dark: ['#6a685f', { pat: 'stone' }], moss: ['#6f9a38', { pat: 'leaf' }], ash: ['#4a4456', { pat: 'stone' }], ash2: ['#37323f', { pat: 'stone' }], gold: ['#c9a04a', { pat: 'metal', rough: 0.45 }], ember: ['#ff6a2a', { glow: 0.8 }], violet: ['#a86aff', { pat: 'crystal', glow: 0.4 }], blue: ['#6ae0ff', { pat: 'crystal', glow: 0.4 }], lichen: ['#6a3f63', { pat: 'leaf' }] };
+const ROCK = { rock: ['#827f77', { pat: 'stone' }], hewn: ['#8d8a80', { pat: 'hewn' }], basalt: ['#3a3444', { pat: 'hewn' }], dark: ['#6a685f', { pat: 'stone' }], moss: ['#6f9a38', { pat: 'leaf' }], ash: ['#4a4456', { pat: 'stone' }], ash2: ['#37323f', { pat: 'stone' }], gold: ['#c9a04a', { pat: 'metal', rough: 0.45 }], ember: ['#ff6a2a', { glow: 0.8 }], violet: ['#a86aff', { pat: 'crystal', glow: 0.4 }], blue: ['#6ae0ff', { pat: 'crystal', glow: 0.4 }], lichen: ['#6a3f63', { pat: 'leaf' }] };
 function stone(id, h, grid, tris, build) {
   const m = new Model(id, { height: h, dark: 0.74, light: 1.08 });
   m.materials(ROCK);
@@ -207,8 +209,8 @@ const wall = (m, rng, list) => {
     const at = [x + (rng() - 0.5) * 12 * i, z + (rng() - 0.5) * 12 * i];
     return ['root', facet(ell([at[0], y - h * 0.3, at[1]], [q * 1.2, h * 0.36, q * 1.05], [(rng() - 0.5) * 24, rng() * 360, (rng() - 0.5) * 24]), 13, 0.42, rng)];
   })));
-  const moss = rgb('#5d7c34');
-  const pale = rgb('#a39a86');
+  const moss = rgb('#46562c');
+  const pale = rgb('#978e7d');
   m.tone = (p, n, mat) => {
     const f = noise3(p[0] / 17, p[1] / 17, p[2] / 17, 9);
     const g = min(1, max(0, (n[1] - 0.6 + (f - 0.5) * 1.1) * 4));
@@ -365,7 +367,7 @@ export const crystals = () => stone('crystals', 60, 2.4, 160, (m, rng) => {
 
 // --- undergrowth ------------------------------------------------------------------------------------------------------------
 
-const PLANT = { leaf: ['#5f9a35', { pat: 'leaf' }], fern: ['#4f8f3a', { pat: 'leaf' }], tip: ['#9cc84e', { pat: 'leaf' }], violet: ['#5a3a78', { pat: 'leaf' }], pink: ['#b0508f', { pat: 'leaf' }], stem: ['#e8dcc4', { pat: 'skin' }], red: ['#d8432f', { rough: 0.4 }], dot: ['#fff4dc', {}], glow: ['#b46aff', { glow: 0.8 }], glow2: ['#6ae8ff', { glow: 0.8 }], reed: ['#8aa04a', { pat: 'leaf' }], brown: ['#6b4327', { pat: 'fur' }], lily: ['#3f8a4e', { pat: 'leaf', rough: 0.35 }], white: ['#fff0f4', { pat: 'cloth' }], gold: ['#ffd75a', { glow: 0.25 }], wood: ['#6d4d34', { pat: 'wood' }], cut: ['#d2a871', { pat: 'wood' }], bone: ['#d8ccae', { pat: 'bone' }], blue: ['#6a8cff', { pat: 'cloth' }], dark: ['#2d232c', { pat: 'wood' }] };
+const PLANT = { leaf: ['#5f9a35', { pat: 'leaf' }], fern: ['#4f8f3a', { pat: 'leaf' }], tip: ['#9cc84e', { pat: 'leaf' }], violet: ['#5a3a78', { pat: 'leaf' }], pink: ['#b0508f', { pat: 'leaf' }], stem: ['#e8dcc4', { pat: 'skin' }], red: ['#d8432f', { rough: 0.4 }], dot: ['#fff4dc', {}], glow: ['#b46aff', { glow: 0.8 }], glow2: ['#6ae8ff', { glow: 0.8 }], reed: ['#8aa04a', { pat: 'leaf' }], brown: ['#6b4327', { pat: 'fur' }], lily: ['#3f7046', { pat: 'leaf', rough: 0.35 }], white: ['#fff0f4', { pat: 'cloth' }], gold: ['#ffd75a', { glow: 0.25 }], wood: ['#6d4d34', { pat: 'wood' }], cut: ['#d2a871', { pat: 'wood' }], bone: ['#d8ccae', { pat: 'bone' }], blue: ['#6a8cff', { pat: 'cloth' }], dark: ['#2d232c', { pat: 'wood' }] };
 function plant(id, h, build) {
   const m = new Model(id, { height: h, dark: 0.62, light: 1.1 });
   m.materials(PLANT);
@@ -392,14 +394,14 @@ function fronds(m, rng, { n, l, w, colors, rise = 0.7, r = 2, mat = 'leaf', part
     }
   }
 }
-export const grass = () => plant('grass', 24, (m, rng) => { fronds(m, rng, { n: 11, l: 17, w: 1.9, colors: ['#6f9d38', '#8ab848', '#5b8a30'], rise: 1.9, r: 4, parts: 2 }); fronds(m, rng, { n: 6, l: 13, w: 1.7, colors: ['#a4c95a'], rise: 2.6, r: 2, parts: 2 }); });
-export const dusk_grass = () => plant('dusk_grass', 24, (m, rng) => { fronds(m, rng, { n: 11, l: 17, w: 1.8, colors: ['#6a4a72', '#83567f', '#503a60'], rise: 1.9, r: 4, parts: 2 }); fronds(m, rng, { n: 5, l: 13, w: 1.6, colors: ['#b8628a'], rise: 2.6, r: 2, parts: 2 }); });
-export const fern = () => plant('fern', 34, (m, rng) => { fronds(m, rng, { n: 9, l: 38, w: 8, colors: ['#4f8f3a', '#66a544', '#3f7a35'] }); fronds(m, rng, { n: 5, l: 24, w: 6, colors: ['#86bb4a'], rise: 1.3 }); });
-export const dusk_fern = () => plant('dusk_fern', 34, (m, rng) => { fronds(m, rng, { n: 9, l: 36, w: 7, colors: ['#5a3a78', '#74468c', '#45305f'] }); fronds(m, rng, { n: 5, l: 24, w: 5, colors: ['#b0508f'], rise: 1.4 }); });
-export const bush = () => plant('bush', 48, (m) => canopy(m, [[0, 20, 0, 24], [18, 14, 8, 17], [-16, 15, -8, 18]], { n: 130, colors: ['#6fa838', '#8dbf46', '#548f31'], core: '#2f5a22', size: 11, seed: 71 }));
-export const dusk_bush = () => plant('dusk_bush', 48, (m) => canopy(m, [[0, 19, 0, 23], [17, 13, 9, 17], [-17, 14, -6, 17]], { n: 130, colors: ['#7a3358', '#5a2f5e', '#a04560'], core: '#2c1530', size: 11, seed: 73 }));
+export const grass = () => plant('grass', 24, (m, rng) => { fronds(m, rng, { n: 11, l: 17, w: 1.9, colors: ['#61803a', '#768f42', '#506e33'], rise: 1.9, r: 4, parts: 2 }); fronds(m, rng, { n: 6, l: 13, w: 1.7, colors: ['#93a452'], rise: 2.6, r: 2, parts: 2 }); });
+export const dusk_grass = () => plant('dusk_grass', 24, (m, rng) => { fronds(m, rng, { n: 11, l: 17, w: 1.8, colors: ['#5a4a3c', '#6f5a42', '#463a36'], rise: 1.9, r: 4, parts: 2 }); fronds(m, rng, { n: 5, l: 13, w: 1.6, colors: ['#94683f'], rise: 2.6, r: 2, parts: 2 }); });
+export const fern = () => plant('fern', 34, (m, rng) => { fronds(m, rng, { n: 9, l: 38, w: 8, colors: ['#4b7338', '#5d843f', '#3f6533'] }); fronds(m, rng, { n: 5, l: 24, w: 6, colors: ['#7f9a48'], rise: 1.3 }); });
+export const dusk_fern = () => plant('dusk_fern', 34, (m, rng) => { fronds(m, rng, { n: 9, l: 36, w: 7, colors: ['#4f3b46', '#634654', '#3d3039'] }); fronds(m, rng, { n: 5, l: 24, w: 5, colors: ['#93503f'], rise: 1.4 }); });
+export const bush = () => plant('bush', 48, (m) => canopy(m, [[0, 20, 0, 24], [18, 14, 8, 17], [-16, 15, -8, 18]], { n: 120, colors: ['#5f7f38', '#7a9042', '#4c6d32'], core: '#2b4220', size: 14, seed: 71 }));
+export const dusk_bush = () => plant('dusk_bush', 48, (m) => canopy(m, [[0, 19, 0, 23], [17, 13, 9, 17], [-17, 14, -6, 17]], { n: 120, colors: ['#74352f', '#54404e', '#8f4a30'], core: '#261820', size: 14, seed: 73 }));
 const flowers = (id, petal, heart) => () => plant(id, 26, (m, rng) => {
-  fronds(m, rng, { n: 9, l: 15, w: 3, colors: ['#6fa838', '#548f31'], rise: 1.5, r: 6, parts: 2 });
+  fronds(m, rng, { n: 9, l: 15, w: 3, colors: ['#61803a', '#4f7034'], rise: 1.5, r: 6, parts: 2 });
   for (let i = 0; i < 7; i++) {
     const [x, z, y] = [(rng() - 0.5) * 34, (rng() - 0.5) * 34, 13 + rng() * 10];
     m.geo({ mat: 'leaf', bone: 'root' }, strand([[x * 0.7, 0, z * 0.7], [x, y, z]], [0.7, 0.5], { sides: 3, n: 2 }));
@@ -458,7 +460,7 @@ export const bones = () => plant('bones', 40, (m) => {
 
 // --- made by hands -----------------------------------------------------------------------------------------------------------
 
-const MADE = { wood: ['#7d5433', { pat: 'wood' }], dark: ['#3b2c26', { pat: 'wood' }], stone: ['#a39d90', { pat: 'stone' }], ash: ['#4d4658', { pat: 'stone' }], iron: ['#4c4a58', { pat: 'metal', rough: 0.42, metal: 0.88 }], gold: ['#e8b03a', { pat: 'metal', rough: 0.28, metal: 0.92 }], light: ['#ffdf8a', { glow: 1 }], fire: ['#ff9a3a', { pat: 'spirit', glow: 0.8 }], ember: ['#ff5a1e', { glow: 0.8 }], rune: ['#6af0ff', { glow: 0.85 }], runeD: ['#ff7a4a', { glow: 0.85 }], hide: ['#b08a5a', { pat: 'leather' }], hide2: ['#8a5f3c', { pat: 'leather' }], egg: ['#cfe0c0', { pat: 'scales', rough: 0.3 }], egg2: ['#ffb45a', { pat: 'scales', rough: 0.3, glow: 0.12 }], bone: ['#d8ccae', { pat: 'bone' }], straw: ['#d2ad58', { pat: 'fur' }], team: ['#ffffff', { pat: 'team' }], red: ['#b83a2a', { pat: 'cloth' }], moss: ['#6f9a38', { pat: 'leaf' }] };
+const MADE = { wood: ['#7d5433', { pat: 'wood' }], dark: ['#3b2c26', { pat: 'wood' }], stone: ['#a39d90', { pat: 'stone' }], ash: ['#4d4658', { pat: 'stone' }], iron: ['#4c4a58', { pat: 'metal', rough: 0.42, metal: 0.88 }], gold: ['#e8b03a', { pat: 'metal', rough: 0.28, metal: 0.92 }], light: ['#ffdf8a', { glow: 1 }], fire: ['#ff9a3a', { pat: 'spirit', glow: 0.8 }], ember: ['#ff5a1e', { glow: 0.8 }], rune: ['#6af0ff', { glow: 0.85 }], runeD: ['#ff7a4a', { glow: 0.85 }], hide: ['#b08a5a', { pat: 'leather' }], hide2: ['#8a5f3c', { pat: 'leather' }], egg: ['#cfe0c0', { pat: 'scales', rough: 0.3 }], egg2: ['#ffb45a', { pat: 'scales', rough: 0.3, glow: 0.12 }], bone: ['#d8ccae', { pat: 'bone' }], straw: ['#d2ad58', { pat: 'fur' }], team: ['#ffffff', { pat: 'team' }], red: ['#b83a2a', { pat: 'cloth' }], moss: ['#4f6a2e', { pat: 'leaf' }] };
 function made(id, h, info, build) {
   const m = new Model(id, { height: h, dark: 0.7, light: 1.05 });
   m.materials(MADE);
