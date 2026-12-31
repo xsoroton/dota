@@ -1,6 +1,10 @@
 // The block of values all shaders share (see FRAME in shaders.js), and the light of the hour.
 import { invert, lerp3, lookAt, mul, norm, ortho } from './mat.js';
 
+/** How high the water stands; the land around it lies at about 0, see heights() in land.js. */
+export const WATER = -64;
+/** The stairs into a base: half their width, how far they reach in all, how high they lead, number of steps. The model in tools/sculpt/nature.js fits the ground in land.js. */
+export const STAIRS = { half: 300, run: 260, rise: 150, steps: 8 };
 const FLOATS = 16 * 2 + 4 * 7;
 
 /** Sun high in the south-west, so shadows fall away from the viewer; the moon stands across. */
@@ -37,7 +41,7 @@ export class Frame {
     d.set([...mix('sky'), o.fog ? 1 : 0], 44);
     d.set([...mix('earth'), o.texel ?? 1 / 2048], 48);
     d.set(o.lightRect ?? [0, 0, 0.0001, 0.0001], 52);
-    d.set([1 / 10000, o.water ?? -22, o.detail ?? 1, o.scale ?? 1], 56);
+    d.set([1 / 10000, WATER, o.detail ?? 1, o.scale ?? 1], 56);
     const { gl } = this.glx;
     gl.bindBuffer(gl.UNIFORM_BUFFER, this.buffer);
     gl.bufferSubData(gl.UNIFORM_BUFFER, 0, d);

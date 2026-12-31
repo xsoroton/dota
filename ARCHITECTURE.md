@@ -486,7 +486,14 @@ checks this.
 | Battlefield | `view3d.js` | `renderer.js` |
 | Missiles and spells | `magic.js`, `originals3d.js` | `fx.js`, `originals2d.js` |
 | Figures | `gl/figure.js`, `gl/stances.js`, `models.bin` | `sprites.js`, `originals2d.js` |
-| Ground | `gl/land.js`, `gl/soil.js`, `gl/furnish.js` | `terrain.js` |
+| Ground | `gl/land.js`, `gl/soil.js`, `gl/furnish.js`, `ramps.js` | `terrain.js`, `ramps.js` |
+
+**High and low ground.** Both renderers have to show the three levels that the rules know. In 3D `heights()` in `gl/land.js` puts the river at `WATER`
+(`gl/frame.js`), lanes and jungle at about 0 and the bases at `BASE_HEIGHT`; a test checks that every tile lies as high as its level. `bankDist()` in
+`shared/map.js` is the uneven bank of the river. `ramps.js` finds where a lane or path changes its level and says where walls stand: the 3D view builds
+stairs, pillars, walls and stones there (`gl/furnish.js`, models in `tools/sculpt/nature.js`), the flat map paints the same (`wayUp` in `terrain.js`).
+The model of the stairs fits the measures in `STAIRS` (`gl/frame.js`), so rebuild it when they change. The ground below it is drawn a little lower
+(`low` in `gl/land.js`), but `land.at()` stays at the height on which figures walk.
 
 **One 3D picture** is drawn in this order: shadows, a small map with the light of spells and the fog of war (`gl/sparks.js`), buildings and trees, the
 ground, silhouettes of hidden figures, figures, water, marks and particles. Then come glow and colours (`gl/post.js`), and at last bars, names and

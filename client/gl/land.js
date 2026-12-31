@@ -2,9 +2,11 @@
 // shared/map.js), and the river bed and the bases made here match them. Small hills and everything that stands around are
 // decoration, the same for every player, and change nothing about where one can walk.
 import { TILES, WORLD } from '/shared/constants.js';
-import { ANCIENTS, BASE_CENTER, BOSS_PITS, CAMPS, FOUNTAINS, PATHS, T, buildMap, laneDist, riverDist } from '/shared/map.js';
-import { noise2, polyDist } from '/shared/util.js';
+import { ANCIENTS, BASE_CENTER, BOSS_PITS, CAMPS, FOUNTAINS, PATHS, T, bankDist, buildMap, laneDist } from '/shared/map.js';
+import { noise2, polyDist, segDist } from '/shared/util.js';
 import { Carpet } from './carpet.js';
+import { ramps } from '../ramps.js';
+import { STAIRS, WATER } from './frame.js';
 import { paintSoil, soilPrograms } from './soil.js';
 import { Scatter } from './scatter.js';
 import { furnish } from './furnish.js';
@@ -13,8 +15,7 @@ const PAD = 2000; // land beyond the edge of the map, so that the view never end
 const STEP = 50;
 const N = (WORLD + 2 * PAD) / STEP + 1;
 const CHUNK = 20; // squares along one side of a piece of ground
-export const WATER = -22;
-export const BASE_HEIGHT = 118;
+export const BASE_HEIGHT = STAIRS.rise;
 
 const lerp = (a, b, t) => a + (b - a) * t;
 export const smoothstep = (a, b, v) => {
@@ -92,14 +93,14 @@ export class Land {
         const cy = Math.min(WORLD, Math.max(0, y));
         const out = Math.hypot(x - cx, y - cy);
         F1[o] = laneDist(cx, cy) + out;
-        F1[o + 1] = (riverDist(x, y)) * (this.isDawn(cx, cy) ? 1 : -1);
+        F1[o + 1] = Math.max(0, bankDist(x, y)) * (this.isDawn(cx, cy) ? 1 : -1);
         let p = 1e4;
         if (!out) for (const q of PATHS) p = Math.min(p, polyDist(x, y, q));
         F1[o + 2] = p + out;
         F1[o + 3] = soft(x, y, T.TREE);
         F2[o] = Math.min(...BASE_CENTER.map(([a, b]) => Math.hypot(x - a, y - b)));
         F2[o + 1] = Math.min(...CAMPS.map((c) => Math.hypot(x - c.x, y - c.y)));
-        F2[o + 2] = Math.min(...BOSS_PITS.map((c) => Math.hypot(x - c.x, y - c.y)));
+        F2[o + 2] = Math.min(...BOSS_PITS.map((c) => Math.min(Math.hypot(x - c.x, y - c.y), segDist(x, y, c.x, c.y, c.ex * 1.4 - c.x * 0.4, c.ey * 1.4 - c.y * 0.4)[0] + 120))); // the way in is low, too
         F2[o + 3] = soft(x, y, T.CLIFF);
       }
     }
@@ -114,25 +115,45 @@ export class Land {
     return y - x > -2 * f * Math.SQRT1_2;
   }
 
+  /** The river lies at WATER, lanes and jungle at about 0, a base at BASE_HEIGHT; the steep parts in between are where levelOf() in shared/map.js changes. */
   heights() {
     const { F1, F2 } = this;
     const H = (this.H = new Float32Array(N * N));
+    this.low = new Float32Array(N * N); // how much lower the ground is drawn, because stairs lie on it
+    const stairs = ramps().filter((r) => r.base);
     for (let j = 0; j < N; j++) {
       for (let i = 0; i < N; i++) {
         const k = j * N + i;
-        const [lane, river, , woods] = F1.subarray(k * 4, k * 4 + 4);
+        const [lane, river, path, woods] = F1.subarray(k * 4, k * 4 + 4);
         const [base, , pit, cliff] = F2.subarray(k * 4, k * 4 + 4);
         const x = i * STEP - PAD;
         const y = j * STEP - PAD;
         const road = 1 - smoothstep(180, 300, lane);
         let h = ((noise2(x / 520, y / 520, 3) - 0.5) * 34 + (noise2(x / 170, y / 170, 5) - 0.5) * 9) * (1 - road * 0.75);
         h += 20 * woods;
-        const bed = lerp(-46, -31, 1 - smoothstep(220, 460, lane)) + (noise2(x / 150, y / 150, 9) - 0.5) * 7;
-        h = lerp(h, bed, 1 - smoothstep(215, 425, Math.abs(river)));
-        h = lerp(h, -24 - 20 * (1 - smoothstep(120, 285, pit)) + (noise2(x / 90, y / 90, 4) - 0.5) * 5, 1 - smoothstep(315, 420, pit));
-        const side = smoothstep(250, 345, lane);
-        h = lerp(h, BASE_HEIGHT, 1 - smoothstep(lerp(1770, 2015, side), lerp(2240, 2115, side), base));
-        h += cliff * 34;
+        // the river: a steep bank, and a ramp wherever a lane or a path comes down to the water
+        const ramp = 1 - Math.min(smoothstep(200, 330, lane), smoothstep(90, 190, path));
+        const bed = WATER - lerp(24, 9, 1 - smoothstep(220, 460, lane)) + (noise2(x / 150, y / 150, 9) - 0.5) * 7;
+        const shore = WATER + 6 + (noise2(x / 140, y / 140, 14) - 0.5) * 30 * (1 - ramp); // a narrow beach at the foot, here and there under water
+        const span = lerp(46, 170, smoothstep(0.32, 0.72, noise2(x / 270, y / 270, 12))); // steep in some places, gentle in others
+        const wet = Math.abs(river);
+        const low = lerp(bed, shore, smoothstep(200, lerp(335, 300, ramp), wet));
+        h = lerp(low, h + 9 * (1 - smoothstep(400, 560, wet)), smoothstep(lerp(374 - span * 0.5, 285, ramp), lerp(374 + span * 0.55, 440, ramp), wet));
+        const den = WATER + 3 - 21 * (1 - smoothstep(120, 285, pit)) + (noise2(x / 90, y / 90, 4) - 0.5) * 5;
+        h = Math.min(h, lerp(h, den, 1 - smoothstep(320, 415, pit)));
+        // a base: cliffs around it, and a ramp for every lane that ends where the base begins for the rules
+        const side = smoothstep(310, 390, lane);
+        let high = 1 - smoothstep(lerp(1935, 2012, side), lerp(2210, 2092, side), base);
+        for (const r of stairs) {
+          const [a, u] = [Math.abs((y - r.y) * r.ux - (x - r.x) * r.uy), (x - r.x) * r.ux + (y - r.y) * r.uy];
+          if (a > r.half + 60 || Math.abs(u) > r.run / 2 + 160) continue;
+          const on = 1 - smoothstep(r.half, r.half + 60, a);
+          high = lerp(high, Math.min(1, Math.max(0, u / r.run + 0.5)), on);
+          h *= 1 - on;
+          this.low[k] = 22 * (1 - smoothstep(r.half - 40, r.half, a)) * (1 - smoothstep(r.run / 2 - 10, r.run / 2 + 40, Math.abs(u)));
+        }
+        h = lerp(h, BASE_HEIGHT, high);
+        h += cliff * 34 * (base < 2300 ? smoothstep(700, 900, lane) : 1); // boulders, but no hill behind a wall
         const out = Math.max(-x, x - WORLD, -y, y - WORLD);
         if (out > -260) h = lerp(h, 128 + noise2(x / 600, y / 600, 8) * 150, smoothstep(-200, 520, out));
         H[k] = h;
@@ -161,8 +182,25 @@ export class Land {
     return F[(j * N + i) * 4 + c];
   }
 
+  /** How much every place lies above its surroundings: more than 0 on the edge of high ground, less at its foot. */
+  rise() {
+    const { H } = this;
+    const R = 3;
+    const pass = (from, step) => {
+      const to = new Float32Array(from.length);
+      for (let k = 0; k < to.length; k++) {
+        let s = 0;
+        for (let d = -R; d <= R; d++) s += from[Math.min(to.length - 1, Math.max(0, k + d * step))];
+        to[k] = s / (2 * R + 1);
+      }
+      return to;
+    };
+    return pass(pass(H, 1), N).map((v, k) => H[k] - v);
+  }
+
   mesh() {
     const { glx, H } = this;
+    const rise = this.rise();
     const v = new Float32Array(N * N * 4);
     const nrm = new Int8Array(N * N * 4);
     const tex = new Float32Array(N * N * 4);
@@ -172,9 +210,9 @@ export class Land {
         const dx = H[j * N + Math.min(N - 1, i + 1)] - H[j * N + Math.max(0, i - 1)];
         const dy = H[Math.min(N - 1, j + 1) * N + i] - H[Math.max(0, j - 1) * N + i];
         const l = Math.hypot(dx, dy, 2 * STEP);
-        v.set([i * STEP - PAD, H[k], j * STEP - PAD, 1], k * 4);
+        v.set([i * STEP - PAD, H[k] - this.low[k], j * STEP - PAD, 1], k * 4);
         nrm.set([(-dx / l) * 127, ((2 * STEP) / l) * 127, (-dy / l) * 127, 0], k * 4);
-        tex.set([H[k], dx / (2 * STEP), dy / (2 * STEP), 0], k * 4);
+        tex.set([H[k], dx / (2 * STEP), dy / (2 * STEP), rise[k]], k * 4);
       }
     }
     const { gl } = glx;

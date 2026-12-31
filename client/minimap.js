@@ -120,6 +120,7 @@ export class Minimap {
       if (e.kind === K.TOWER) this.box(x, y, 9, col, e.has(F.INVULN));
       else if (e.kind === K.BARRACKS) this.box(x, y, 7, col, e.has(F.INVULN));
       else if (e.kind === K.ANCIENT) this.box(x, y, 16, col, false, true);
+      else if (e.kind === K.FOUNTAIN) this.dot(x, y, 7, col);
       else if (e.kind === K.NEUTRAL) this.dot(x, y, 2, '#c9a35a');
       else if (e.kind === K.BOSS) this.dot(x, y, 6, '#d08cff');
       else if (e.kind === K.RUNE) this.dot(x, y, 5, RUNES[e.type].color);

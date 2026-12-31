@@ -6,7 +6,7 @@ import { bounds, mirror, smin } from './sdf.js';
 import { contour, gradient, simplify, split } from './mesh.js';
 
 /** Surface details drawn by the shader. Order matters: client/gl/shaders.js uses the same numbers. */
-export const PATTERNS = ['plain', 'cloth', 'metal', 'fur', 'scales', 'wood', 'stone', 'skin', 'feather', 'crystal', 'magma', 'leather', 'team', 'bone', 'spirit', 'leaf'];
+export const PATTERNS = ['plain', 'cloth', 'metal', 'fur', 'scales', 'wood', 'stone', 'skin', 'feather', 'crystal', 'magma', 'leather', 'team', 'bone', 'spirit', 'leaf', 'hewn'];
 
 const hex = (s) => [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 16) / 255);
 const other = (bone) => (bone.endsWith('L') ? `${bone.slice(0, -1)}R` : bone.endsWith('R') ? `${bone.slice(0, -1)}L` : bone);

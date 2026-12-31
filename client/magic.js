@@ -4,6 +4,7 @@ import { F, K } from '/shared/constants.js';
 import { hash2 } from '/shared/util.js';
 import { freeSpot } from './draw.js';
 import { Effects } from './fx.js';
+import { WATER } from './gl/frame.js';
 import { linear } from './gl/mat.js';
 import { D, P, R } from './gl/sparks.js';
 import { EMBER, FIRE, TAU, clamp, col, count, jagged, lerp, lightning, mixed, out3, put, rnd } from './magickit.js';
@@ -46,7 +47,7 @@ export class Magic extends Effects {
   }
 
   /** Height of the ground, or of the water above it. */
-  ground(x, z) { return max(this.view.land.at(x, z), -22); }
+  ground(x, z) { return max(this.view.land.at(x, z), WATER); }
   unitMid(u, k = 0.5) { return [u.px, this.ground(u.px, u.py) + (u.lift ?? 0) + (u.air ?? 0) + (u.modelTop ?? 90) * k, u.py]; }
   tipOf(u) { return u.fig?.tip([0, 0, 0]) ?? this.unitMid(u, 0.6); }
 
@@ -518,7 +519,7 @@ export class Magic extends Effects {
       else if (q.p.length > 2) s.sweep(q.p, col(HERO_COLOR[e.type] ?? (e.team === 1 ? '#ff8a4a' : '#ffe6b0'), e.isHero ? 2 : 0.9), (e.isHero ? 0.95 : 0.5) * clamp(1 - (t - 110) / 220));
     }
     if (e.kind === K.BOSS && e.moveBlend > 0.5 && often(8)) this.dust(e.px, e.py, 2, 60, 60);
-    if (e.isHero && e.moveBlend > 0.6 && often(7) && y < -22) this.spray(e.px, -20, e.py, 3, 90, { kind: P.flake, c: [0.7, 0.9, 0.95], a: 0.6, r: 3, life: 0.4, g: 300, add: 0.4 }, 1);
+    if (e.isHero && e.moveBlend > 0.6 && often(7) && y < WATER) this.spray(e.px, WATER + 2, e.py, 3, 90, { kind: P.flake, c: [0.7, 0.9, 0.95], a: 0.6, r: 3, life: 0.4, g: 300, add: 0.4 }, 1);
 
     // spells that stay
     if (e.type === 'boltz' && e.isHero && !e.has(F.HEX)) this.scope(s, e, fig, now);

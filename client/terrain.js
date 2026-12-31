@@ -1,9 +1,11 @@
 // Paints the static world: ground, river, cliffs, bases and forests. Everything is derived from
 // shared/map.js, so what you see is exactly what blocks movement and sight on the server.
 import { TILE, TILES, WORLD } from '/shared/constants.js';
-import { ANCIENTS, BASE_CENTER, BASE_RADIUS, BOSS_PITS, CAMPS, FOUNTAINS, RIVER, RUNE_SPOTS, T, buildMap, laneDist, riverDist } from '/shared/map.js';
-import { clamp, hash2, noise2 } from '/shared/util.js';
+import { ANCIENTS, BASE_CENTER, BASE_RADIUS, BOSS_PITS, CAMPS, FOUNTAINS, PATHS, RIVER, RUNE_SPOTS, T, bankDist, buildMap, laneDist } from '/shared/map.js';
+import { clamp, hash2, mulberry32, noise2, polyDist, segDist } from '/shared/util.js';
 import { TAU, circle, ellipse, glow, makeCanvas, poly, rgb } from './draw.js';
+import { STAIRS } from './gl/frame.js';
+import { EDGES, ramps, walled } from './ramps.js';
 
 const CHUNK = 1000;
 const N = WORLD / CHUNK;
@@ -69,7 +71,7 @@ export class Terrain {
     for (let j = 0; j < G; j++) {
       for (let i = 0; i < G; i++) {
         lane[j * G + i] = laneDist(i * TILE, j * TILE);
-        river[j * G + i] = riverDist(i * TILE, j * TILE);
+        river[j * G + i] = bankDist(i * TILE, j * TILE);
         forest[j * G + i] = (solid(i, j) + solid(i - 1, j) + solid(i, j - 1) + solid(i - 1, j - 1)) / 4;
       }
     }
@@ -121,25 +123,36 @@ export class Terrain {
           const dy = y - p.y;
           if (Math.abs(dx) < 330 && Math.abs(dy) < 330) mix(104 + g, 88 + g, 62 + g, (1 - smooth(130, 290, Math.hypot(dx, dy) + (n2 - 0.5) * 90)) * 0.75);
         }
-        const rv = sample(river, x, y) + (n2 - 0.5) * 60;
+        const bank = sample(river, x, y);
+        const rv = bank + (n2 - 0.5) * 36;
         const inBase = Math.min(Math.hypot(x - BASE_CENTER[0][0], y - BASE_CENTER[0][1]), Math.hypot(x - BASE_CENTER[1][0], y - BASE_CENTER[1][1]));
-        mix(142 + g, 128 + g, 92 + g, (1 - smooth(385, 470, rv)) * 0.9);
-        // the bank: a dark edge below a light rim, because the land is higher ground than the river
-        mix(58 + g, 48 + g, 36 + g, smooth(372, 392, rv) * (1 - smooth(400, 422, rv)) * 0.7);
-        mix(188 + g, 176 + g, 132 + g, smooth(414, 428, rv) * (1 - smooth(436, 456, rv)) * 0.45);
-        const water = 1 - smooth(325, 388, rv);
+        mix(142 * side + 116 * (1 - side) + g, 128 * side + 104 * (1 - side) + g, 92 + g, (1 - smooth(385, 420, rv)) * 0.9);
+        // the land is higher ground than the river: a bank of earth with a light rim, and sand wherever a way leads down
+        if (bank > 300 && bank < 480 && !BOSS_PITS.some((p) => segDist(x, y, p.x, p.y, p.ex, p.ey)[0] < 210)) {
+          let way = l - 40;
+          for (const p of PATHS) way = Math.min(way, polyDist(x, y, p));
+          const steps = 1 - smooth(120, 170, way + (n3 - 0.5) * 30);
+          const wall = smooth(338, 348, rv) * (1 - smooth(396, 404, rv)) * (1 - steps);
+          const v = (0.45 + 0.5 * smooth(340, 400, rv)) * (0.8 + 0.4 * noise2((x + y) / 150, rv / 9, 8));
+          mix((138 * side + 104 * (1 - side)) * v, (108 * side + 82 * (1 - side)) * v, (72 * side + 86 * (1 - side)) * v, wall);
+          mix(196 * side + 168 * (1 - side) + g, 204 * side + 132 * (1 - side) + g, 130 * side + 138 * (1 - side) + g, smooth(398, 406, bank) * (1 - smooth(414, 432, rv)) * 0.75 * (1 - steps));
+          mix((164 * side + 132 * (1 - side)) * (0.72 + 0.28 * smooth(335, 425, bank)), (140 * side + 112 * (1 - side)) * (0.72 + 0.28 * smooth(335, 425, bank)), 94 + 4 * (1 - side), steps * smooth(328, 338, bank) * (1 - smooth(415, 460, bank)) * 0.85);
+        }
+        const water = 1 - smooth(312, 340, rv);
         const deep = 1 - smooth(60, 330, rv);
         mix(46 - 14 * deep + g * 0.3, 112 - 30 * deep + g * 0.3, 122 - 22 * deep + g * 0.4, water * 0.96);
 
         for (const p of BOSS_PITS) {
           const dp = Math.hypot(x - p.x, y - p.y);
-          if (dp < 520) mix(72 + g, 62 + g, 58 + g, 1 - smooth(300, 350, dp));
+          if (dp < 720) mix(72 + g, 62 + g, 58 + g, (1 - smooth(300, 350, Math.min(dp, segDist(x, y, p.x, p.y, p.ex, p.ey)[0] + 130))) * smooth(300, 380, rv));
         }
         if (inBase < BASE_RADIUS + 260) {
           const edge = 1 - smooth(BASE_RADIUS + 170, BASE_RADIUS + 230, inBase);
           mix(84 + g, 80 + g, 74 + g, edge); // cliff rock
           const floor = 1 - smooth(BASE_RADIUS - 30, BASE_RADIUS + 10, inBase);
           mix(126 * side + 92 * (1 - side) + g, 120 * side + 78 * (1 - side) + g, 100 * side + 80 * (1 - side) + g, floor);
+          // a base is the highest ground: dark at the foot of its cliffs
+          mix(26, 24, 24, smooth(BASE_RADIUS + 120, BASE_RADIUS + 200, inBase) * (1 - smooth(BASE_RADIUS + 200, BASE_RADIUS + 255, inBase)) * smooth(230, 300, l) * 0.6);
           if (l < 300) mix(130 * side + 104 * (1 - side) + g, 110 * side + 84 * (1 - side) + g, 78 * side + 72 * (1 - side) + g, (1 - floor) * edge * (1 - smooth(230, 300, l)));
         }
         const border = Math.min(x, y, WORLD - x, WORLD - y);
@@ -198,26 +211,19 @@ export class Terrain {
             c.lineTo(x + 60 + 30 * h, y + 92);
             c.stroke();
           }
-        } else if (t === T.RAMP) {
-          c.strokeStyle = 'rgba(30,22,14,0.22)';
-          c.lineWidth = 4;
-          const b = BASE_CENTER[dawn ? 0 : 1];
-          const a = Math.atan2(y + 50 - b[1], x + 50 - b[0]);
-          for (const o of [-34, 0, 34]) {
-            const mx = x + 50 + Math.cos(a) * o;
-            const my = y + 50 + Math.sin(a) * o;
-            c.beginPath();
-            c.moveTo(mx - Math.sin(a) * 62, my + Math.cos(a) * 62);
-            c.lineTo(mx + Math.sin(a) * 62, my - Math.cos(a) * 62);
-            c.stroke();
-          }
-        } else if (t === T.CLIFF) rock(c, x + 50, y + 50, h, tx, ty);
-        else if (t === T.TREE) {
+        } else if (t === T.CLIFF) {
+          if (!walled(x + 50, y + 50)) rock(c, x + 50, y + 50, h, tx, ty);
+        }
+        if (t === T.TREE) {
           c.fillStyle = 'rgba(10,14,8,0.34)';
           ellipse(c, x + 62, y + 66, 74, 70);
           c.fill();
         }
       }
+    }
+    for (const [k, w] of ramps().entries()) {
+      const reach = w.base ? 850 : w.half + 120;
+      if (w.x > x0 - reach && w.x < x0 + CHUNK + reach && w.y > y0 - reach && w.y < y0 + CHUNK + reach) wayUp(c, w, k);
     }
     // scattered details
     for (let i = 0; i < 520; i++) {
@@ -572,3 +578,73 @@ function makeTree(v, dawn) {
 }
 
 export { glow };
+
+/** A stone seen from above: dark below and to the right of it, lit from the upper left. All sizes from its middle. */
+function stone(c, a, b, tone, k, bevel = 4, fall = 5) {
+  const cut = Math.min(a, b) * 0.28;
+  const shape = (x, y, q) => { c.beginPath(); [[-a + cut, -b], [a - cut, -b], [a, -b + cut], [a, b - cut], [a - cut, b], [-a + cut, b], [-a, b - cut], [-a, -b + cut]].forEach(([p, r], i) => c[i ? 'lineTo' : 'moveTo'](x + p * q, y + r * q)); c.closePath(); c.fill(); };
+  const own = (f) => rgb(...tone.map((v) => Math.min(255, v * k * f)));
+  c.fillStyle = 'rgba(14,12,12,0.5)';
+  shape(fall * 0.5, fall, 1);
+  c.fillStyle = own(0.62);
+  shape(0, 0, 1);
+  c.fillStyle = own(1);
+  shape(-bevel * 0.2, -bevel * 0.45, 1 - bevel / Math.max(b, bevel * 2.2) / 2);
+}
+
+/** Stairs with walls, or a sandy ramp with long stones across it: the same as in 3D, see "ways up to high ground" in gl/furnish.js. */
+function wayUp(c, w, seed) {
+  const rng = mulberry32(900 + seed);
+  const dawn = w.y > w.x;
+  const tone = dawn ? [172, 164, 138] : [118, 108, 124];
+  const put = (a, z, turn, f) => { c.save(); c.translate(a, z); c.rotate(turn); f(); c.restore(); };
+  c.save();
+  c.transform(-w.uy, w.ux, -w.ux, -w.uy, w.x, w.y); // now x leads across the way and y down
+  if (!w.base) {
+    const rows = Math.round(w.run / 34);
+    for (let r = 0; r < rows; r++) {
+      for (let a = -w.half + rng() * 40; a < w.half - 30;) {
+        const half = (w.half > 150 ? 34 + rng() * 44 : 30 + rng() * 24);
+        if (a + half * 2 < w.half + 25 && rng() > 0.12) put(a + half, ((r + 0.5) / rows - 0.5) * w.run + (rng() - 0.5) * 9, (rng() - 0.5) * 0.2, () => stone(c, half, 13, tone, 1.06 - r * 0.07 + rng() * 0.1));
+        a += half * 2 + 3 + rng() ** 2 * 60;
+      }
+    }
+    for (const side of [-1, 1]) for (const [z, s] of w.half > 150 ? [[-58, 33], [2, 30], [62, 22]] : [[-42, 26], [26, 21]]) put(side * (w.half + 26 + rng() * 9), z, (rng() - 0.5) * 0.5, () => stone(c, s, s * 0.88, tone, 1 + rng() * 0.14, 7, 13));
+    c.restore();
+    return;
+  }
+  const { half, run, steps } = STAIRS;
+  const d = run / steps;
+  c.fillStyle = 'rgba(24,20,16,0.85)';
+  c.fillRect(-half, -run / 2 - 40, half * 2, run + 76);
+  for (let i = steps; i >= -1; i--) { // the lowest first, and the higher the lighter
+    const deep = i < 0 || i === steps ? 38 : d;
+    const z = i < 0 ? -run / 2 - 20 : i === steps ? run / 2 + 19 : -run / 2 + (i + 0.5) * d;
+    const parts = Array.from({ length: 4 + Math.floor(rng() * 2.6) }, () => 0.6 + rng());
+    const sum = parts.reduce((s, v) => s + v, 0);
+    let a = -half;
+    for (const p of parts) {
+      const l = (p / sum) * half;
+      put(a + l, z, 0, () => stone(c, l - 1.5, deep / 2 - 0.5, tone, 1.1 - 0.05 * (i + 1) + (rng() - 0.5) * 0.12, 5, 4));
+      a += l * 2;
+    }
+  }
+  for (const side of [-1, 1]) for (const z of [0.37, 0.09]) put(side * (half + 24), z * run, 0, () => stone(c, 24, run * 0.066, tone, 1.04 - z * 0.5, 7, 9));
+  for (const [kind, a, u, turn] of [...EDGES].sort((p, q) => (p[0] === 'pillar') - (q[0] === 'pillar'))) {
+    put(a, -u, -turn, () => {
+      if (kind === 'pillar') {
+        stone(c, 44, 44, tone, 0.86, 8, 22);
+        stone(c, 32, 32, tone, 1.1, 7, 10);
+        c.fillStyle = dawn ? '#c9a04a' : '#ff7a3a';
+        poly(c, [0, -17, 11, 0, 0, 17, -11, 0]);
+        c.fill();
+        return;
+      }
+      c.fillStyle = 'rgba(10,9,12,0.42)'; // the shadow on the low ground
+      c.fillRect(-75, 10, 150, 58);
+      if (kind === 'wall') for (const [x, l] of [[-39, 35], [36, 38]]) put(x, 0, 0, () => stone(c, l, 28, tone, 1 + rng() * 0.12, 8, 12));
+      else for (const [x, l, z, t] of [[-46, 29, 0, 0.04], [14, 23, 3, -0.16], [59, 14, 8, 0.4]]) put(x, z, t, () => stone(c, l, 24, tone, 0.9 + rng() * 0.12, 7, 10));
+    });
+  }
+  c.restore();
+}
