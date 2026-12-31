@@ -192,13 +192,14 @@ export function attackTarget(w, u, t, dt, chase = true) {
   return true;
 }
 
-/** Best thing to hit nearby: units before buildings, closest first. */
-export function acquire(w, u, radius, { buildings = true, creeps = true, heroesFirst = false } = {}) {
+/** Best thing to hit nearby: units before buildings, closest first. asleep: camps that nobody has attacked yet, too; only: which units to look at */
+export function acquire(w, u, radius, { buildings = true, creeps = true, heroesFirst = false, asleep = false, only = null } = {}) {
   let best = null;
   let bestScore = Infinity;
   for (const t of w.units) {
     if (t.dead || t.team === u.team || t.kind === K.WARD || t.kind === K.COURIER) continue;
-    if (t.kind === K.NEUTRAL && !t.awake && !u.isHero) continue;
+    if (t.kind === K.NEUTRAL && !t.awake && !asleep) continue;
+    if (only && !only(t)) continue;
     if (!creeps && !t.isHero) continue;
     const d = Math.hypot(t.x - u.x, t.y - u.y) - t.radius - u.radius;
     if (d > radius) continue;
@@ -410,7 +411,7 @@ export function updateOrders(w, u, dt) {
         && Math.hypot(cur.x - u.x, cur.y - u.y) < Math.max(900, u.range + 400)) break;
       if (w.time >= (u.nextScan ?? LONG_AGO) || !cur) {
         u.nextScan = w.time + 0.2;
-        u.autoTarget = acquire(w, u, Math.max(550, u.range + 120));
+        u.autoTarget = acquire(w, u, Math.max(550, u.range + 120), { asleep: u.isHero });
         if (u.autoTarget && attackTarget(w, u, u.autoTarget, dt)) break;
       }
       if (steer(w, u, o.x, o.y, 12, dt)) orderDone(w, u);

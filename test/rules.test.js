@@ -389,6 +389,31 @@ test('neutral camps wake up, chase and go home again', () => {
   for (const n of camp.units) assert.ok(!n.awake && Math.hypot(n.x - n.home[0], n.y - n.home[1]) < 60, 'back home');
 });
 
+test('neutral camps leave a hero in peace who only walks past', () => {
+  const w = arena(['aldric', 'boltz']);
+  const [u, other] = w.heroes;
+  Object.assign(other, { x: 800, y: 9200 });
+  Object.assign(u, { x: 3500, y: 8900 });
+  spawnNeutrals(w);
+  const camp = w.camps.find((c) => c.x === 3550 && c.y === 8200);
+  const { hp } = u;
+  const [x, y] = camp.units[0].home;
+  giveOrder(w, u, { type: 'move', x: x + 70, y: y + 70 });
+  run(w, 8); // arrives next to them and stands there
+  assert.ok(Math.hypot(u.x - x, u.y - y) < 200, 'in the middle of the camp');
+  assert.ok(camp.units.every((n) => !n.awake), 'asleep');
+  assert.ok(u.hp >= hp);
+  // somebody else starts a fight: only he is attacked
+  Object.assign(other, { x: x + 330, y, order: null });
+  giveOrder(w, other, { type: 'attack', t: camp.units[0] });
+  run(w, 1.5);
+  assert.ok(camp.units.some((n) => n.awake), 'awake');
+  Object.assign(other, { x: 800, y: 9200, order: null });
+  Object.assign(u, { order: null, idleSince: 1e9 });
+  run(w, 4);
+  assert.ok(u.hp >= hp, 'the one who did nothing is not hurt');
+});
+
 test('town portal teleports next to an allied tower and can be interrupted', () => {
   const w = arena(['aldric'], ['maleth']);
   const [u, e] = w.heroes;
