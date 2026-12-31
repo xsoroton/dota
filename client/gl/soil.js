@@ -86,12 +86,13 @@ vec4 earth(vec2 u, vec3 a, vec3 b, vec3 stone, float cracks) {
   float k = smoothstep(0.035, 0.0, v.y) * cracks * smoothstep(0.35, 0.65, fbm(u * 3.0 + 5.0, 3.0));
   c *= 1.0 - 0.55 * k;
   h -= 0.2 * k;
-  for (int i = 0; i < 2; i++) {
-    float per = 17.0 + float(i) * 14.0;
+  for (int i = 0; i < 3; i++) {
+    float per = 11.0 + float(i) * 10.0;
     v = cell(u * per + float(i) * 9.0, per, 1.0, d);
     float r = 0.12 + 0.26 * fract(v.z * 7.7);
-    float m = smoothstep(r, r - 0.1, v.x) * step(0.87, v.z);
-    c = mix(c, mix(a, stone, 0.5) * (0.7 + 0.5 * fract(v.z * 31.0)) * (1.1 - v.x), m * 0.85);
+    float m = smoothstep(r, r - 0.1, v.x) * step(i == 0 ? 0.95 : 0.87, v.z);
+    c *= 1.0 - 0.16 * smoothstep(r + 0.10, r, v.x) * step(i == 0 ? 0.95 : 0.87, v.z); // the hollow it lies in
+    c = mix(c, mix(a, stone, 0.6) * (0.72 + 0.4 * fract(v.z * 31.0)) * (1.12 - v.x), m * 0.7);
     h = mix(h, 0.5 + 0.28 * (r - v.x) / r, m);
   }
   return vec4(c, h);
@@ -160,17 +161,17 @@ void main() {
  * One small program for each kind, because the browser compiles them side by side.
  */
 const SURFACES = [
-  ['TURF', [0.17, 0.15, 0.08, 0.21, 0.32, 0.11, 0.36, 0.45, 0.17, 0.56, 0.62, 0.27]],
-  ['LITTER', [0.17, 0.15, 0.08, 0.30, 0.36, 0.12, 0.42, 0.31, 0.13, 0.22, 0.30, 0.10]],
-  ['EARTH', [0.42, 0.31, 0.19, 0.60, 0.47, 0.30, 0.62, 0.58, 0.50], 0.5], // how many cracks
-  ['SLABS', [0.55, 0.53, 0.43, 0.66, 0.63, 0.52, 0.35, 0.36, 0.21], 7], // rows
+  ['TURF', [0.20, 0.17, 0.10, 0.22, 0.30, 0.12, 0.35, 0.41, 0.17, 0.54, 0.56, 0.27]],
+  ['LITTER', [0.18, 0.15, 0.10, 0.27, 0.29, 0.13, 0.39, 0.28, 0.14, 0.20, 0.24, 0.11]],
+  ['EARTH', [0.39, 0.32, 0.225, 0.58, 0.495, 0.365, 0.64, 0.60, 0.53], 0.5], // how many cracks
+  ['SLABS', [0.50, 0.49, 0.43, 0.65, 0.62, 0.54, 0.27, 0.28, 0.18], 7], // rows
   ['EARTH', [0.47, 0.42, 0.29, 0.62, 0.56, 0.40, 0.50, 0.53, 0.50], 0],
   ['ROCK', [0.30, 0.29, 0.27, 0.56, 0.54, 0.49]],
-  ['TURF', [0.15, 0.11, 0.13, 0.26, 0.19, 0.27, 0.38, 0.27, 0.36, 0.62, 0.40, 0.50]],
-  ['LITTER', [0.13, 0.10, 0.13, 0.36, 0.13, 0.16, 0.24, 0.16, 0.29, 0.46, 0.21, 0.15]],
-  ['EARTH', [0.29, 0.25, 0.29, 0.45, 0.39, 0.42, 0.36, 0.33, 0.41], 1],
+  ['TURF', [0.16, 0.13, 0.13, 0.24, 0.20, 0.19, 0.36, 0.30, 0.25, 0.54, 0.44, 0.33]],
+  ['LITTER', [0.13, 0.11, 0.12, 0.34, 0.16, 0.12, 0.23, 0.17, 0.20, 0.44, 0.23, 0.13]],
+  ['EARTH', [0.25, 0.22, 0.22, 0.42, 0.37, 0.35, 0.46, 0.43, 0.45], 1],
   ['PAVING', [0.25, 0.23, 0.30, 0.37, 0.34, 0.43, 0.11, 0.08, 0.10], 6], // stones side by side
-  ['PAVING', [0.50, 0.46, 0.38, 0.66, 0.61, 0.50, 0.38, 0.29, 0.17], 9],
+  ['PAVING', [0.42, 0.40, 0.35, 0.60, 0.56, 0.48, 0.30, 0.24, 0.16], 9],
 ];
 
 /** Slopes of the painted heights. */
@@ -286,7 +287,7 @@ void main() {
   float dawn = smoothstep(-90.0, 90.0, river);
   float lane = f1.x + n * 96.0;
 
-  float road = 1.0 - smoothstep(158.0, 226.0, lane);
+  float road = 1.0 - smoothstep(150.0, 246.0, lane + (small - 0.5) * 40.0);
   float path = (1.0 - smoothstep(34.0, 104.0, f1.z + n * 80.0)) * 0.9;
   float camp = 1.0 - smoothstep(150.0, 268.0, f2.y + n * 130.0);
   float woods = smoothstep(0.2, 0.62, f1.w + n * 0.3);
@@ -307,12 +308,13 @@ void main() {
   bool sunny = dawn > 0.5; // the two sides only meet under water, so every place needs the surfaces of one of them
   #define SIDE(a, b) (sunny ? a : b)
   put(c, s, SIDE(${LAYER.grass}.0, ${LAYER.heath}.0), wild, 330.0);
-  put(c, s, SIDE(${LAYER.woods}.0, ${LAYER.ashwoods}.0), woods, 300.0);
-  float bare = max(max(path * (1.0 - woods * 0.4), camp), max(road, steep)) * (1.0 - court); // slopes, too, are bare earth
+  put(c, s, SIDE(${LAYER.woods}.0, ${LAYER.ashwoods}.0), max(woods, 0.62 * smoothstep(0.56, 0.74, vnoise(vP.xz / 210.0 + 17.0) + n * 0.3) * wild), 300.0);
+  float thin = smoothstep(0.60, 0.80, vnoise(vP.xz / 165.0 + 71.0) + n * 0.45) * wild * (1.0 - court); // the grass is thin here
+  float bare = max(max(path * (1.0 - woods * 0.4), camp), max(max(road, steep), thin * 0.62)) * (1.0 - court); // slopes, too, are bare earth
   put(c, s, SIDE(${LAYER.dirt}.0, ${LAYER.ashroad}.0), bare, 460.0);
   // what is left of an old road
-  float old = road * smoothstep(0.44, 0.86, vnoise(vP.xz / 270.0 + 41.0) + n * 0.5) * (1.0 - court) * (1.0 - sand);
-  put(c, s, SIDE(${LAYER.cobbles}.0, ${LAYER.slabs}.0), old * 0.8, SIDE(380.0, 330.0));
+  float old = road * smoothstep(0.40, 0.98, vnoise(vP.xz / 270.0 + 41.0) + n * 0.9) * (1.0 - court) * (1.0 - sand);
+  put(c, s, SIDE(${LAYER.cobbles}.0, ${LAYER.slabs}.0), old * 0.72, SIDE(430.0, 380.0));
   sand = max(sand, smoothstep(0.99, 0.95, up) * way * smoothstep(20.0, -14.0, vP.y + n * 30.0) * step(2600.0, f2.x)); // and on the ways down to the river
   put(c, s, ${LAYER.sand}.0, sand, 420.0);
   put(c, s, SIDE(${LAYER.flags}.0, ${LAYER.slabs}.0), court, SIDE(470.0, 520.0));
@@ -323,12 +325,15 @@ void main() {
     * mix(vec3(1.0), vec3(0.62, 0.56, 0.72), sand * (1.0 - dawn));
   ao = 0.55 + 0.5 * clamp(c.a, 0.0, 1.0);
   // nothing in nature has one colour
-  base *= mix(vec3(0.80, 0.92, 0.78), vec3(1.16, 1.08, 0.94), big) * (0.80 + 0.4 * mid);
+  base *= mix(vec3(0.74, 0.90, 0.80), vec3(1.20, 1.08, 0.90), big) * (0.70 + 0.56 * mid) * (0.88 + 0.24 * small);
   float verge = smoothstep(330.0, 225.0, lane) * (1.0 - bare) * (1.0 - court) * (1.0 - woods) * wild; // dry grass along the roads
-  base *= mix(vec3(1.0), mix(vec3(1.12, 1.0, 0.92), vec3(1.5, 1.2, 0.95), dawn), verge * 0.8);
-  base *= mix(0.80, 0.62, max(court, max(road, bare)) * dawn); // figures and spells should stand out against the ground
+  base *= mix(vec3(1.0), mix(vec3(1.12, 1.0, 0.92), vec3(1.42, 1.2, 0.95), dawn), verge * 0.7);
+  base *= mix(0.88, 0.66, max(court, max(road, bare)) * dawn); // figures and spells should stand out against the ground
+  // damp earth along the edge of roads and paths, where the grass begins
+  float rim = (smoothstep(120.0, 190.0, lane) * smoothstep(262.0, 205.0, lane) + path * (1.0 - path) * 2.6 * (1.0 - road)) * (1.0 - court) * (1.0 - sand);
+  base *= 1.0 - 0.28 * clamp(rim, 0.0, 1.0);
   // tracks of a thousand marches in the middle of the road
-  base *= 1.0 - 0.17 * road * smoothstep(0.35, 0.75, vnoise(vec2(f1.x * 0.055, big * 9.0))) * (1.0 - court);
+  base *= 1.0 - 0.26 * road * smoothstep(0.35, 0.75, vnoise(vec2(f1.x * 0.055, big * 9.0))) * (1.0 - court);
   base *= mix(1.0, 0.56, smoothstep(0.15, 0.9, f1.w));
   base = mix(base, base * vec3(1.42, 1.34, 1.16) + 0.012, edge * (1.0 - max(rock, max(steep, court))));
   base *= (1.0 - 0.55 * foot) * (1.0 + steep * (0.62 * vnoise(vec2((vP.x + vP.z) / 150.0, vP.y / 7.0 + n * 1.5)) - 0.38)); // layers of earth
@@ -486,7 +491,7 @@ void main() {
   float h = texture(uHeight, fieldUv(vP.xz)).r;
   float deep = uMisc.y - h;
   if (deep < -3.0) discard;
-  vec2 w = waves(vP.xz) * 1.15;
+  vec2 w = waves(vP.xz) * 0.95;
   vec3 N = normalize(vec3(-w.x, 0.115, -w.y));
   vec3 V = normalize(uEye.xyz - vP);
   float nv = max(dot(N, V), 0.0);
@@ -495,9 +500,9 @@ void main() {
   vec3 local = localLight(vP, N);
   vec3 lit = uSunCol.rgb * (0.35 + 0.65 * sh) * 0.5 + uSky.rgb + local;
   float d = clamp(deep / 26.0, 0.0, 1.0);
-  vec3 body = mix(vec3(0.10, 0.36, 0.33), vec3(0.010, 0.120, 0.190), d) * lit * 0.68;
+  vec3 body = mix(vec3(0.075, 0.290, 0.250), vec3(0.004, 0.090, 0.118), d) * lit * 0.68;
   vec3 R = reflect(-V, N);
-  vec3 sky = mix(uSky.rgb * 0.8, uSky.rgb * 2.1 + uSunCol.rgb * 0.05, smoothstep(0.0, 0.8, R.y));
+  vec3 sky = mix(uSky.rgb * 0.7, uSky.rgb * 1.7 + uSunCol.rgb * 0.05, smoothstep(0.0, 0.8, R.y));
   float shine = max(dot(normalize(uSun.xyz + V), N), 0.0);
   vec2 q = mat2(0.707, -0.707, 0.707, 0.707) * vP.xz; // along the river, across it
   q.y += (vnoise(q * 0.0045 + 3.0) - 0.5) * 150.0 + (vnoise(q * 0.015) - 0.5) * 34.0;
@@ -510,8 +515,8 @@ void main() {
     foam = smoothstep(7.0, 0.5, edge) * (0.35 + 0.65 * ripple) * smoothstep(0.36, 0.58, vnoise(q * 0.09 + uTime * 0.2) * 0.6 + vnoise(q.yx * 0.21 - uTime * 0.3) * 0.4);
   }
   float streak = vnoise(vec2(q.x * 0.0052 - uTime * 0.42, q.y * 0.075)) * 0.6 + vnoise(vec2(q.x * 0.016 - uTime * 0.8, q.y * 0.17 + 5.0)) * 0.4;
-  foam += smoothstep(0.58, 0.95, streak) * 0.11 * d;
-  c = mix(c, vec3(0.62, 0.72, 0.72) * lit, clamp(foam, 0.0, 1.0) * 0.75);
-  float a = clamp(smoothstep(-1.5, 3.0, deep) * (0.42 + 0.5 * d) + foam * 0.5 + fres * 0.3, 0.0, 1.0) * smoothstep(-3.0, 0.0, deep);
+  foam += smoothstep(0.62, 0.95, streak) * 0.05 * d;
+  c = mix(c, vec3(0.56, 0.66, 0.62) * lit, clamp(foam, 0.0, 1.0) * 0.75);
+  float a = clamp(smoothstep(-1.5, 3.0, deep) * (0.34 + 0.5 * d) + foam * 0.5 + fres * 0.3, 0.0, 1.0) * smoothstep(-3.0, 0.0, deep);
   o = vec4(shroud(c, vP.xz) * a, a);
 }`;
