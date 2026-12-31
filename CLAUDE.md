@@ -58,6 +58,8 @@ go run ./tools/package [windows-x64 ...]                                 # packs
 
 **Keys** can be changed by the player. Texts on screen must take key names from `client/keys.js` and never contain a fixed letter.
 
+**Phones and tablets** get their own controls, layout and popups from `client/mobile/` ([how it works](ARCHITECTURE.md#on-a-phone)). Computers never load that folder, and nothing done for phones may change anything there; a test checks the imports. Anything new in the HUD also needs a place in `client/mobile/style.css`, has to work there without hover and right-click, and must not speak of keys or the mouse.
+
 **Languages**: every text on screen, also from data and from the server, goes through `tr` in `client/lang.js` and is translated in `client/lang/es.js` and `ru.js`, with the English text as the key. `test/lang.test.js` reports what is missing. Names from Dota and everything that is spoken stay English, and so do the texts in `shared/` and `server/`.
 
 ### Heroes, abilities, items

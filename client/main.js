@@ -5,6 +5,7 @@ import { fmtTime } from '/shared/util.js';
 import { ITEMS } from '/shared/items.js';
 import { Sound } from './audio.js';
 import { Controls } from './controls.js';
+import { isMobile } from './device.js';
 import { $, el, text } from './dom.js';
 import { iconSvg } from './draw.js';
 import { itemTile, parseItem } from './itempic.js';
@@ -55,6 +56,8 @@ class Game {
     this.fps = 0;
     this.views = {}; // the flat and the 3D view, as soon as they are needed
     this.renderer = null;
+    this.parts = { Input, Hud, Lobby }; // a phone has its own, and
+    this.hand = null; // draws some things differently, see mobile/game.js
   }
 
   /** Prepare the picture, then everything that depends on it. */
@@ -65,9 +68,9 @@ class Game {
     await document.fonts.ready;
     this.net = new Net(() => this.settings.name, this.handlers());
     this.controls = new Controls(this);
-    this.input = new Input(this);
-    this.hud = new Hud(this);
-    this.lobby = new Lobby(this);
+    this.input = new this.parts.Input(this);
+    this.hud = new this.parts.Hud(this);
+    this.lobby = new this.parts.Lobby(this);
     setupTooltips(this.settings);
     addEventListener('beforeunload', (e) => {
       if (this.state && !this.state.ended && !this.state.demo && this.state.you >= 0) e.preventDefault();
@@ -94,7 +97,7 @@ class Game {
         if (this.views.solid) this.views.solid.setLevel(picture);
         else {
           const { Renderer3D } = await import('./view3d.js');
-          this.views.solid = await Renderer3D.create($('#stage'), $('#view'), { level: picture, progress });
+          this.views.solid = await Renderer3D.create($('#stage'), $('#view'), { level: picture, hand: this.hand, progress });
           if (this.views.solid) {
             usePortraits(this.views.solid.portraits(HEROES));
             this.lobby?.setFaces();
@@ -138,10 +141,10 @@ class Game {
   }
 
   /** Even the simplest 3D picture stutters. */
-  async slowView() {
+  async slowView(news = tr`This computer is slow at 3D, so the game now shows the flat map. Menu > Picture brings 3D back.`) {
     this.tooSlow = true;
     await this.chooseView();
-    this.toast(tr`This computer is slow at 3D, so the game now shows the flat map. Menu > Picture brings 3D back.`);
+    this.toast(news);
   }
 
   makeEffects() {
@@ -224,14 +227,19 @@ class Game {
         const { state } = this;
         setTimeout(() => { if (this.state === state) this.sound.talk(state.hero, 'start'); }, 4600);
       }
-      const pan = panKeys(this.settings).map((k) => k.join(' '));
-      const [home, follow] = ['home', 'follow'].map((a) => keyFor(this.settings, a));
-      const hero = [home && tr`${home} goes back to your hero.`, follow && tr`${follow} follows it.`].filter(Boolean).join(' ');
-      const edges = pan.length ? tr`${pan.join(', ')} or the edges of the screen move the camera.` : tr`The edges of the screen move the camera.`;
-      this.hud.chat.add({ sys: 1, text: `${edges} ${m.you >= 0 ? hero : tr`Click a portrait at the top to follow a hero.`}` });
-      if (this.state.players.some((p) => p.bot && p.team === m.team)) this.hud.chat.add({ sys: 1, text: tr`Your bots listen to you: use the buttons above the map, or hold Alt and click an enemy tower.` });
+      this.hints(m);
     }
     if (m.you >= 0) for (const k of Object.keys(SERVER_OPTIONS)) this.sendOption(k);
+  }
+
+  /** What a player should know at the start of a match. */
+  hints(m) {
+    const pan = panKeys(this.settings).map((k) => k.join(' '));
+    const [home, follow] = ['home', 'follow'].map((a) => keyFor(this.settings, a));
+    const hero = [home && tr`${home} goes back to your hero.`, follow && tr`${follow} follows it.`].filter(Boolean).join(' ');
+    const edges = pan.length ? tr`${pan.join(', ')} or the edges of the screen move the camera.` : tr`The edges of the screen move the camera.`;
+    this.hud.chat.add({ sys: 1, text: `${edges} ${m.you >= 0 ? hero : tr`Click a portrait at the top to follow a hero.`}` });
+    if (this.state.players.some((p) => p.bot && p.team === m.team)) this.hud.chat.add({ sys: 1, text: tr`Your bots listen to you: use the buttons above the map, or hold Alt and click an enemy tower.` });
   }
 
   leaveMatch() {
@@ -281,6 +289,7 @@ class Game {
     let since = last;
     const frame = (t) => {
       requestAnimationFrame(frame);
+      if (!this.due(t)) return;
       const ms = t - last;
       const dt = Math.min(0.1, ms / 1000);
       last = t;
@@ -295,6 +304,9 @@ class Game {
     };
     requestAnimationFrame(frame);
   }
+
+  /** Shall there be a new picture now? A phone leaves some out. */
+  due() { return true; }
 
   play(dt, now, skipped) {
     const { state, fx, hud } = this;
@@ -362,6 +374,11 @@ class Game {
     return el('label.opt', {}, input, el('span', {}, title, note ? el('small', {}, note) : null));
   }
 
+  picturePicker() {
+    const picture = el('select', { onchange: () => this.setSetting('picture', picture.value) }, ...Object.entries(PICTURES).map(([v, l]) => el('option', { value: v, selected: this.settings.picture === v }, l)));
+    return picture;
+  }
+
   slider(key, title, min, max) {
     const input = el('input', { type: 'range', min, max, step: 0.05, value: this.settings[key], oninput: () => this.setSetting(key, Number(input.value)) });
     return el('label.opt', {}, el('span', {}, title), input);
@@ -380,7 +397,6 @@ class Game {
     const s = this.settings;
     const toggle = (...a) => this.toggle(...a);
     const slider = (...a) => this.slider(...a);
-    const picture = el('select', { onchange: () => this.setSetting('picture', picture.value) }, ...Object.entries(PICTURES).map(([v, l]) => el('option', { value: v, selected: s.picture === v }, l)));
     const close = () => { box.hidden = true; };
     box.replaceChildren(el('div.box', {},
       el('div.helphead', {}, el('h2', {}, tr`Menu`), this.languagePicker()),
@@ -408,7 +424,7 @@ class Game {
           toggle('announcer', tr`Spoken announcements`),
           toggle('talk', tr`Heroes talk`),
           toggle('shake', tr`Camera shake`),
-          el('label.opt', {}, el('span', {}, tr`Picture`), picture))),
+          el('label.opt', {}, el('span', {}, tr`Picture`), this.picturePicker()))),
       el('div.buttons', {},
         el('button', { onclick: () => this.showHelp() }, tr`How to play`),
         this.state && this.lobby.isHost ? el('button.danger', { onclick: () => { if (confirm(tr`End the match for everyone?`)) this.net.send({ t: 'abort' }); } }, tr`End match`) : null,
@@ -485,7 +501,7 @@ const GLOBAL = new Set(['kill', 'ann', 'bk', 'boss', 'bb', 'glyph', 'msg', 'sieg
 const score = (p) => p.kills * 2 + p.assists - p.deaths * 1.2 + p.heroDamage / 3000 + p.buildingDamage / 1500 + p.healing / 1800;
 const short = (v) => (v >= 10000 ? `${(v / 1000).toFixed(1)}k` : String(Math.round(v)));
 
-const game = new Game();
+const game = new (isMobile(navigator) ? (await import('./mobile/game.js')).phone(Game) : Game)();
 globalThis.lancients = game; // handy in the browser console
 document.documentElement.lang = LANG;
 text($('#loading p'), tr`Growing forests`);

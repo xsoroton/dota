@@ -53,6 +53,7 @@ Five rules hold everywhere:
 | `server/sim/` | The simulation and the bots. Knows nothing about networks or files |
 | `cmd/lancients/` | The ready-to-run program in Go |
 | `client/` | Interface, input, sound, and the match drawn in 3D or as a flat map |
+| `client/mobile/` | What is different on phones and tablets: controls, layout, popups. Computers never load it |
 | `client/gl/` | The small WebGL2 renderer under the 3D view |
 | `client/sound/` | Finished sounds, voices and music (`.bank`), and what the heroes say (`lines.js`) |
 | `client/lang/` | The interface in Spanish and Russian |
@@ -527,6 +528,41 @@ a text, so keep backticks and `}` out of the `${…}`.
 **Sound.** `audio.js` decides what to play for which event. A `.bank` is one file with many MP3s and a list in front (`client/sound/bank.js`).
 Browsers allow sound only after the first click or key.
 
+### On a phone
+
+Phones and tablets run the same client with some of its parts replaced. `isMobile` in `device.js` decides, once, when the page starts; only then does
+`main.js` load `mobile/`. **A computer must not notice any of it,** not even one with a touch screen: nothing outside of this folder may import it, and
+what the other files offer to it does nothing unless it is used. A test checks the first part. For the second, compare the pictures and orders of both
+versions after a change in the shared files.
+
+| File | What it does |
+|---|---|
+| `game.js` | `phone(Game)`: the `Game` of `main.js` with other parts (`parts`), other popups, and another way to draw (`hand`, `due`) |
+| `screen.js` | Size of everything, full screen, a screen that stays on, "back", leaving and coming back, pictures per second |
+| `fingers.js` | Several fingers at once: buttons, controls with a finger of their own, holding to read |
+| `thumbs.js` | The controls: stick, attack buttons, aiming with abilities, battlefield, minimap |
+| `input.js` | `Input` for a finger: aims at a place in the world instead of the cursor, and the camera stays with the hero |
+| `hud.js`, `lobby.js` | `Hud` and `Lobby` with the same elements in other places, and a few of their own |
+| `popups.js` | Menu and help |
+| `style.css` | The layout, on top of `../style.css` |
+
+- **Size.** Everything is in `rem`, and `sizeFor` makes that grow with the screen, so all phones show the same layout: 32.5 rem high and at least 58 wide.
+- **Fingers.** Browsers make clicks out of a single finger only: while one thumb walks, the other could not press anything. So during a match
+  `fingers.js` handles every touch itself and calls `click()` when a finger is lifted from a button. Text fields and the lobby are left to the browser.
+- **Walking.** The stick sends `move` to a place just ahead of the hero, about seven times a second, and `stop` when it is let go, but only if the last
+  order was a step. After a spell or a blow it is silent until that has gone off (`wait`), otherwise the next step would break it off. Only a new push
+  of the stick ends a spell that has to be held.
+- **Attacking.** `attackTarget` and `creepTarget` choose the target. While the button is held and the stick is pushed, the hero walks until the order for
+  the next blow has to leave (`resting`).
+- **Aiming.** A finger on an ability sets `input.aimAt`, which takes the part of the cursor: `tapAim` chooses it, or `dragAim` once the finger moves away.
+  Whatever is pressed while a spell is on its way comes after it: another spell is queued, a blow waits.
+- **Pictures per second.** `Screen.due` leaves pictures out on fast screens, so that the phone does not get hot: 60 in a match, 30 in the lobby and to
+  save battery. `renderer.rate` tells the 3D view what to expect, or it would take that for a slow phone and draw less.
+- **Lost graphics.** Phones take the graphics away from a page in the background. `lostView` then builds the 3D view again on a new canvas, while a computer
+  goes on with the flat map.
+- **Words.** Texts about keys and mouse do not fit a phone. `keyless` makes `keyFor` return nothing, and `explain` in `game.js` replaces the rest.
+- Most tests of the thumbs need no browser: `test/mobile.test.js` plays with the real server and the real `GameState`.
+
 ## Models, sounds and icons
 
 These files are made by tools. Do not edit them by hand.
@@ -652,6 +688,7 @@ tools/batch.sh 192 hard                                               # many on 
 | `network` | Files, WebSocket, lobby, a match over the network, reconnecting, dropping out |
 | `client` | Models, movements, sounds; a picture and a sound for everything the server shows |
 | `controls` | Keys, mouse buttons and the wheel |
+| `mobile` | Who gets the version for phones, and that computers load nothing of it; fingers, stick and buttons; every ability and item with one tap |
 | `lang` | Every text of the interface is there in every language |
 | `embedded`, `cmd/lancients` | The ready-to-run program. The Go tests also compare whole fights with Node, message by message |
 

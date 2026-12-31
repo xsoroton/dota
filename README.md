@@ -7,6 +7,7 @@
 <p align="center">
   24 heroes, three lanes, one goal: destroy the enemy Ancient.<br>
   Play in your browser, alone against bots or with friends on your network.<br>
+  On a computer, and now <a href="#on-a-phone">on phones and tablets</a> too.<br>
   <b>No account, no ads, nothing to buy.</b>
 </p>
 
@@ -18,6 +19,7 @@
   <a href="#heroes">Heroes</a> ·
   <a href="#play-over-lan">Play over LAN</a> ·
   <a href="#how-to-play">How to play</a> ·
+  <a href="#on-a-phone">On a phone</a> ·
   <a href="#if-something-does-not-work">Help</a> ·
   <a href="#for-developers">For developers</a>
 </p>
@@ -38,10 +40,10 @@ player as well as for ten.
 - **Everything that belongs to a match:** day and night, couriers, town portals, denying, buyback, super and mega creeps
 - **Bots in four levels,** from *Easy* to *Brutal*. They last-hit, deny, fight, push, defend, hunt Roshan, shop and place wards. Those of your team
   [listen to you](#lead-your-bots). Only *Brutal* gets a bonus: 30% more gold and experience
+- **Also on phones and tablets,** in the browser and with controls for two thumbs. Whoever hosts needs a computer
 - **Music that follows the match,** over 240 sounds made from real recordings, and 25 voices with almost 500 lines
 
-**Not in it:** draft modes and bans, talents, neutral items, replays, saved statistics and touch controls. One
-program hosts one match at a time.
+**Not in it:** draft modes and bans, talents, neutral items, replays and saved statistics. One program hosts one match at a time.
 
 ## Heroes
 
@@ -116,7 +118,8 @@ yourself levels, gold and spells without cooldowns.
 **Your language:** the interface comes in English, Spanish and Russian, and starts in the language of your browser. You can choose another one at the top
 of the lobby and in the menu (<kbd>Esc</kbd>). Voices and the names from Dota are always English.
 
-**What you need:** a mouse, a keyboard and a browser from mid-2023 or later. A Mac that hosts needs macOS 13 or newer.
+**What you need:** a mouse, a keyboard and a browser from mid-2023 or later. A Mac that hosts needs macOS 13 or newer. To join a match, a
+[phone or tablet](#on-a-phone) is enough.
 
 So far the program has been tried on Windows 11 and Linux with Intel processors. The files for Mac and ARM are made the same way, but nobody has
 started them on a real device yet. If you do, please [open an issue](https://github.com/xsoroton/dota/issues) and tell how it went.
@@ -213,6 +216,30 @@ The edges of the screen and the minimap move the camera, too. The menu has a sli
 button (`M3`), the side buttons (`M4`, `M5`) and the wheel (`Wh↑`, `Wh↓`) count as keys, too. For example, put an ability on a side button and switch on
 *Quick cast*, then one press fires it at the cursor. The left and right mouse button, <kbd>Shift</kbd>, <kbd>Alt</kbd>, <kbd>Ctrl</kbd> and
 <kbd>Esc</kbd> cannot be changed.
+
+### On a phone
+
+Open the address of the host in the browser of the phone, and hold it sideways. The game notices that it is on a phone or tablet and brings its own
+controls and layout. They give the same orders as mouse and keys, so everybody can play in the same match. On a computer nothing of this appears.
+
+![A fight on a phone: the left thumb walks, the right one shows where the spell shall go](docs/phone.jpg)
+
+| What you want | What you do |
+|---|---|
+| Walk | Put your left thumb down on the left and push. Or tap twice on the ground or the map, and your hero finds the way there |
+| Attack | The large button takes enemy heroes first, then whatever is closest. Hold it to go on: between two blows your hero walks where you push. Or tap an enemy |
+| Last hits | The hatchet takes the creep that dies from this blow, also one of your own to deny it |
+| Cast, use an item | Tap it, and it aims by itself. Pull it to aim yourself, and let go on the red cross to change your mind |
+| Learn an ability | Tap the golden **+** |
+| Teleport | Tap the scroll, then the map. Tap the scroll twice to go home |
+| Buy and sell | Tap your gold. Tap an item twice to buy it, or one of your own at the bottom to sell it |
+| Look around | Pull the battlefield or tap the map. Two fingers make everything larger or smaller |
+| Read what something is | Hold a finger on it. The number of your level opens a page about your hero |
+
+- If you play alone against bots, the match waits while you answer a call or look at another app.
+- *Menu > Save battery* draws fewer pictures per second, and the phone stays cooler.
+- iPhones do not let a page hide the browser. *Share > Add to Home Screen* does.
+- On Android, *Desktop site* in the menu of the browser brings the version for computers, for example for a tablet with mouse and keyboard.
 
 ### How long a match takes
 
