@@ -4,6 +4,7 @@
 import { TILES, WORLD } from '/shared/constants.js';
 import { ANCIENTS, BASE_CENTER, BOSS_PITS, CAMPS, FOUNTAINS, PATHS, T, buildMap, laneDist, riverDist } from '/shared/map.js';
 import { noise2, polyDist } from '/shared/util.js';
+import { Carpet } from './carpet.js';
 import { paintSoil, soilPrograms } from './soil.js';
 import { Scatter } from './scatter.js';
 import { furnish } from './furnish.js';
@@ -30,7 +31,7 @@ export class Land {
   }
 
   /** Make everything, in slices so that the page stays alive. */
-  async build(progress, { detail = 1, soft = true } = {}) {
+  async build(progress, { detail = 1, soft = true, lean = false } = {}) {
     const rest = () => new Promise((r) => { setTimeout(r, 0); });
     this.fields();
     progress(0.35);
@@ -39,10 +40,10 @@ export class Land {
     this.mesh();
     progress(0.55);
     await rest();
-    const p = soilPrograms(this.glx, soft);
+    const p = soilPrograms(this.glx, { soft, lean });
     await this.glx.ready((k) => progress(0.55 + k * 0.2));
     this.soil = paintSoil(this.glx, p);
-    this.ground = p.ground;
+    this.use(p);
     this.water = p.water;
     progress(0.8);
     await rest();
@@ -50,6 +51,21 @@ export class Land {
     furnish(this, this.scatter, detail);
     this.scatter.seal();
     progress(1);
+  }
+
+  /** Which programs to draw the ground with, see groundPrograms() in soil.js. */
+  use({ ground, bake }) {
+    this.ground = ground;
+    this.carpet?.free();
+    this.carpet = bake ? new Carpet(this.glx, bake, this.uniforms) : null;
+  }
+
+  /** Before the picture: paint the ground that has come into view. */
+  prepare(reach) {
+    if (!this.carpet) return;
+    this.bind();
+    this.carpet.resize(...reach.size);
+    this.carpet.lay(reach);
   }
 
   /** Distances on a coarse grid; the graphics card fills in between. */
@@ -187,26 +203,36 @@ export class Land {
     // texel centres lie on the grid points
     this.fieldAt = [-PAD - STEP / 2, -PAD - STEP / 2, 1 / (N * STEP)];
     this.uniforms = {
-      uField1: 5, uField2: 6, uHeight: 7, uFieldAt: this.fieldAt, uSoil: 8, uSlope: 9, uShadow: 0, uFog: 1, uLight: 2,
+      uField1: 5, uField2: 6, uHeight: 7, uFieldAt: this.fieldAt, uSoil: 8, uSlope: 9, uShadow: 0, uSlant: 1, uLight: 2, uCarpet1: 12, uCarpet2: 13,
       uHeart: [0, 1].flatMap((i) => [ANCIENTS[i].x, ANCIENTS[i].y, FOUNTAINS[i].x, FOUNTAINS[i].y]),
     };
   }
 
   bind() {
     const { glx } = this;
-    [[5, this.field1], [6, this.field2], [7, this.heightTex], [8, this.soil.color], [9, this.soil.slope]].forEach(([u, t]) => glx.bind(u, t));
+    [this.field1, this.field2, this.heightTex, this.soil.color, this.soil.slope].forEach((t, i) => glx.bind(5 + i, t));
+    this.carpet?.maps?.forEach((t, i) => glx.bind(12 + i, t));
   }
 
   /** view: { x0, x1, z0, z1 } */
   drawGround(view, prog = this.ground) {
     const { gl } = this.glx;
     this.glx.use(prog, this.uniforms);
+    if (this.carpet) this.glx.set(prog, { uCarpetAt: this.carpet.scale });
     gl.bindVertexArray(this.vao);
     const S = CHUNK * STEP;
+    let from = 0;
+    let n = 0; // neighbours in one go
     for (const c of this.chunks) {
       if (c.x > view.x1 || c.x + S < view.x0 || c.z > view.z1 || c.z + S < view.z0) continue;
-      gl.drawElements(gl.TRIANGLES, c.n, gl.UNSIGNED_INT, c.from * 4);
+      if (from + n !== c.from) {
+        if (n) gl.drawElements(gl.TRIANGLES, n, gl.UNSIGNED_INT, from * 4);
+        from = c.from;
+        n = 0;
+      }
+      n += c.n;
     }
+    if (n) gl.drawElements(gl.TRIANGLES, n, gl.UNSIGNED_INT, from * 4);
   }
 
   drawWater(view) {

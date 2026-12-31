@@ -7,8 +7,15 @@ import { RUNES } from '../shared/buffs.js';
 import { F, K, TEAM_NAMES, TILES } from '../shared/constants.js';
 import { ABILITIES, HEROES, HERO_IDS } from '../shared/heroes.js';
 import { ITEMS, ITEM_CATEGORIES, upgradesFrom } from '../shared/items.js';
+import { Carpet } from '../client/gl/carpet.js';
+import { coarse } from '../client/gl/coarse.js';
 import { Figure, stepOf } from '../client/gl/figure.js';
 import { MAX_BONES, Pose, Skeleton, Solver } from '../client/gl/rig.js';
+import { Ink } from '../client/gl/ink.js';
+import { Pace } from '../client/gl/pace.js';
+import { inside, sides } from '../client/gl/scatter.js';
+import { lookAt, mul, perspective, project } from '../client/gl/mat.js';
+import { PLANT } from '../client/gl/shaders.js';
 import { GESTURE, STANCES } from '../client/gl/stances.js';
 import { OVERLAP, unpack } from '../client/sound/bank.js';
 import { LINES } from '../client/sound/lines.js';
@@ -387,7 +394,152 @@ test('the minimap shows creeps as circles, green or red, moves them with the bat
   assert.ok(g1 > parseInt(CREEP_COLOR.ally.slice(1, 3), 16) * 1.5 && g1 > parseInt(CREEP_COLOR.ally.slice(5, 7), 16) * 1.5, 'green');
   const last = Math.max(ally.i, enemy.i);
   assert.ok(before.first('fillRect') > last, 'towers come later');
-  assert.ok(before.first('clip') > last, 'and so do the faces of heroes');
+  const pictures = log.flatMap(([k], i) => (k === 'drawImage' ? [i] : []));
+  assert.deepEqual([pictures.filter((i) => i < last).length, pictures.filter((i) => i > last).length], [1, 2], 'first the land, and after the creeps the faces of both heroes');
   mine.px = 6000;
   assert.ok(at().creep('ally').x > ally.x + 40, 'the next picture shows where it is now');
+});
+
+test('trees consist of bark and leaves only, because their shader knows nothing else', () => {
+  const { buf, data, models } = readModels();
+  const trees = models.filter((m) => m.info.leaves > 0 && !m.id.endsWith('_ancient')); // the Ancients are buildings, drawn with the complete shader
+  assert.ok(trees.length >= 8);
+  for (const m of trees) for (let i = 0; i < m.verts; i++) assert.ok(PLANT & (1 << buf[data + m.vAt + i * 28 + 19]), `${m.id} has another material: add it to PLANT in client/gl/shaders.js`);
+});
+
+test('shadows of heroes are drawn with far fewer triangles that still cover the whole figure', () => {
+  const { buf, data, models } = readModels();
+  for (const m of models.filter((q) => HERO_IDS.includes(q.id))) {
+    const view = new DataView(buf.buffer, buf.byteOffset + data + m.vAt, m.verts * 28);
+    const bytes = buf.buffer.slice(buf.byteOffset + data + m.tAt, buf.byteOffset + data + m.tAt + m.count * (m.wide ? 4 : 2));
+    const all = new (m.wide ? Uint32Array : Uint16Array)(bytes);
+    const few = coarse(view, all, m, 28);
+    assert.ok(few && few.length < all.length * 0.6 && few.length % 3 === 0, `${m.id}: ${few?.length} of ${all.length}`);
+    for (let axis = 0; axis < 3; axis++) {
+      const reach = (list) => [Math.min, Math.max].map((f) => list.reduce((a, i) => f(a, (view.getInt16(i * 28 + axis * 2, true) / 32767) * m.size), 0));
+      const [a, b] = [reach(all), reach(few)];
+      assert.ok(Math.abs(a[0] - b[0]) < 7 && Math.abs(a[1] - b[1]) < 7, `${m.id} lost a part along axis ${axis}: ${a} / ${b}`);
+    }
+  }
+});
+
+test('whatever can be seen or throws a shadow into the picture is drawn', () => {
+  const eye = [5000, 1800, 6200];
+  const vp = mul(perspective(0.66, 16 / 9, 200, 15000), lookAt(eye, [5000, 0, 5000]));
+  const planes = sides(vp);
+  const sun = [-0.49, 0.81, 0.32];
+  const count = [0, 0, 0];
+  for (let x = 2500; x < 7500; x += 70) {
+    for (let z = 2500; z < 7500; z += 70) {
+      const got = inside(planes, x, 100, z, 60, sun, 300);
+      count[got]++;
+      const [a, b] = project(vp, x, 100, z);
+      if (Math.abs(a) < 1 && Math.abs(b) < 1) assert.equal(got, 2, `${x}, ${z} is in the picture`);
+      const [c, d] = project(vp, x - sun[0] * 120, 100 - sun[1] * 120, z - sun[2] * 120);
+      if (Math.abs(c) < 1 && Math.abs(d) < 1) assert.ok(got > 0, `the shadow of ${x}, ${z} is in the picture`);
+    }
+  }
+  assert.ok(count.every((n) => n > 50), `all three cases occur: ${count}`);
+});
+
+test('the painted ground: what the camera sees is always there, and only what is new gets painted', () => {
+  const real = {}; // spot in the texture -> the piece of the map that was painted there
+  let [port, place, painted] = [null, null, 0];
+  const gl = new Proxy({ viewport: (...a) => { port = a; } }, { get: (o, k) => o[k] ?? (() => ({})) });
+  const glx = {
+    gl, texture: () => ({}), target: () => ({}), to() {}, use() {}, cull() {}, free() {},
+    set: (_, u) => { place = u.uPlace; },
+    fullscreen() {
+      const [x, y, w, h] = port;
+      for (let i = x; i < x + w; i += 128) for (let j = y; j < y + h; j += 128, painted++) real[`${i},${j}`] = [place[0] + i * place[2], place[1] + j * place[2], place[2]];
+    },
+  };
+  const c = new Carpet(glx, {}, {});
+  c.resize(1920, 920);
+  const see = (x, z, zoom) => {
+    const [w, d] = [1700 / zoom, 850 / zoom];
+    const area = { x0: x - w, x1: x + w, z0: z - d, z1: z + d, fine: 0.768 * zoom };
+    painted = 0;
+    c.lay(area);
+    const size = 128 / c.per;
+    for (let px = area.x0; px < area.x1; px += size / 2) {
+      for (let pz = area.z0; pz < area.z1; pz += size / 2) {
+        // where the shader reads: the place times the scale, repeated without end
+        const [u, v] = [px * c.scale[0], pz * c.scale[1]].map((t) => t - Math.floor(t));
+        const [i, j] = [Math.floor(u * c.W) * 128, Math.floor(v * c.H) * 128];
+        const got = real[`${i},${j}`];
+        const [dx, dz] = [px - got[0], pz - got[1]];
+        assert.ok(dx > -0.01 && dx < size + 0.01 && dz > -0.01 && dz < size + 0.01 && Math.abs(got[2] * c.per - 1) < 1e-9, `at ${px}, ${pz}: ${got}`);
+      }
+    }
+    return painted;
+  };
+  const all = see(5000, 5000, 1);
+  assert.ok(all > 150, `${all} squares at first`);
+  assert.equal(see(5000, 5000, 1), 0);
+  assert.ok(see(5040, 5000, 1) < all / 8, 'a small step');
+  for (let i = 0; i < 60; i++) see(5000 + Math.sin(i) * 6000, 5000 + Math.cos(i * 1.7) * 6000, 1 + Math.sin(i * 0.3) * 0.28);
+});
+
+test('a scene that is too much for the graphics chip gets fewer dots, and all of them again afterwards', () => {
+  /** A screen with `hz` beats per second; a picture takes cost(time, share) milliseconds. */
+  const play = (cost, seconds, hz = 60) => {
+    const pace = new Pace();
+    const seen = [];
+    let share = 1;
+    for (let t = 0, late = 0; t < seconds;) {
+      const ms = late + cost(t, share);
+      const beats = Math.max(1, Math.floor((ms * hz) / 1000 + 1e-9));
+      late = Math.min(1000 / hz, Math.max(0, ms - (beats * 1000) / hz));
+      t += beats / hz;
+      share = pace.next(beats / hz);
+      seen.push([t, share]);
+    }
+    return (from, to) => seen.filter(([t]) => t >= from && t < to).map(([, v]) => v);
+  };
+  assert.ok(play(() => 12, 60)(0, 60).every((v) => v === 1), 'nothing to do');
+  assert.ok(play((t) => (t % 2 < 0.02 ? 150 : 12), 60)(0, 60).every((v) => v === 1), 'one hitch now and then is no reason');
+  assert.ok(play((t) => (t < 3 ? 45 : 12), 30)(0, 30).every((v) => v === 1), 'nor are the first moments after loading');
+  const fight = play((t, k) => (t > 10 && t < 40 ? 6 + 18 * k * k : 12), 80);
+  assert.ok(fight(0, 10).every((v) => v === 1));
+  assert.ok(fight(20, 40).some((v) => v < 0.9), 'fewer in the fight');
+  assert.ok(Math.min(...fight(0, 80)) >= 0.8, 'but never less than this');
+  assert.ok(fight(60, 80).every((v) => v === 1), 'all of them afterwards');
+  const other = play(() => 25, 60); // the processor is too slow, not the graphics chip
+  assert.ok(other(10, 60).every((v) => v === 1), 'if it does not help, the picture stays sharp');
+  assert.ok(play(() => 5, 60, 50)(10, 60).every((v) => v === 1), 'nor does it on a screen with 50 beats');
+});
+
+test('names and numbers are painted once and then reused, until the sheet is full', () => {
+  let painted = 0;
+  const c = new Proxy({}, { get: (o, k) => o[k] ?? (() => ({ width: 30 })), set: (o, k, v) => { o[k] = v; return true; } });
+  const gl = new Proxy({}, { get: (o, k) => (k === 'texSubImage2D' ? () => { painted++; } : typeof k === 'string' && /^[A-Z]/.test(k) ? 1 : () => ({})) });
+  Object.assign(globalThis, { document: { createElement: () => ({ width: 1, height: 1, getContext: () => c }) } });
+  const glx = { gl, program: () => ({}), buffer: () => ({}), vao: () => ({}), texture: () => ({ t: 1 }), update() {} };
+  const ink = new Ink(glx);
+  const label = (name, w = 40) => ink.stamp(name, 100, 100, () => [w, 12, w, 4], () => {}, 1, 1);
+  ink.begin(1);
+  for (let i = 0; i < 3; i++) label('Zeus');
+  label('Axe');
+  assert.deepEqual([painted, ink.list.n], [2, 4]);
+  ink.begin(1);
+  label('Zeus');
+  assert.equal(painted, 2, 'also in the next picture');
+  ink.begin(1.5);
+  label('Zeus');
+  assert.equal(painted, 3, 'anew for a screen with finer dots');
+  // no two of them may overlap in the sheet
+  ink.begin(1);
+  for (let i = 0; !ink.full && i < 5000; i++) label(`n${i}`, 5 + ((i * 7) % 60));
+  const all = [...ink.have.values()];
+  assert.ok(all.length > 200, 'there is room for many');
+  for (const [i, a] of all.entries()) {
+    assert.ok(a.x + a.w <= 1024 && a.y + a.h <= 1024 && (a.x >= 4 || a.y >= 4));
+    for (const b of all.slice(i + 1)) assert.ok(a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y);
+  }
+  ink.begin(1);
+  label('Zeus');
+  assert.equal(ink.have.size, 1, 'a full sheet starts anew');
+  assert.deepEqual(ink.color('rgba(8,9,11,0.82)').map((v) => Math.round(v * 255)), [8, 9, 11, 209]);
+  assert.deepEqual(ink.color('#fff'), [1, 1, 1, 1]);
 });

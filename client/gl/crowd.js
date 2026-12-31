@@ -1,10 +1,9 @@
 // Draws all moving figures and buildings: one call per model, however many of them there are.
 import { Stream } from './core.js';
-import { FRAME } from './shaders.js';
-import { MAX_BONES } from './rig.js';
+import { FRAME, LOOKS } from './shaders.js';
 
 const ROWS = 384;
-const FLOATS = 16;
+const WIDTH = LOOKS + 4; // dots for one figure: three for every joint, four for how it looks
 
 /** Figures behind trees and buildings shine through as flat shapes in the colour of their side. */
 export const GHOST_FS = `
@@ -22,10 +21,10 @@ export class Crowd {
   constructor(glx, models) {
     this.glx = glx;
     this.models = models;
-    this.bones = glx.texture(MAX_BONES * 3, ROWS, { format: 'RGBA32F', linear: false });
-    this.matrices = new Float32Array(MAX_BONES * 12 * ROWS);
-    this.stream = new Stream(glx, FLOATS, ROWS);
-    this.vaos = new Map();
+    this.bones = glx.texture(WIDTH, ROWS, { format: 'RGBA32F', linear: false });
+    this.data = new Float32Array(WIDTH * 4 * ROWS);
+    this.rows = new Stream(glx, 1, ROWS); // which row belongs to which figure, in the order they are drawn
+    this.vaos = new Map(); // list of triangles -> vertex array
     this.list = [];
     this.batches = [];
   }
@@ -40,65 +39,49 @@ export class Crowd {
   add(fig, { group = 1, flash = 0, alpha = 1, tint = NONE, rim = NONE, team = WHITE, glow = 1, seed = 0 } = {}) {
     const row = this.list.length;
     if (row >= ROWS) return;
-    fig.solver.write(this.matrices, row * MAX_BONES * 12);
-    this.list.push({ model: fig.model, group, row, flash, alpha, tint, rim, team, glow, seed });
+    fig.solver.write(this.data, row * WIDTH * 4);
+    this.data.set([flash, alpha, seed, 0, ...tint, ...rim, team[0], team[1], team[2], glow], (row * WIDTH + LOOKS) * 4);
+    this.list.push({ fig, model: fig.model, group, row, glow });
   }
 
   end() {
-    const { list, stream, glx } = this;
+    const { list, rows, glx } = this;
     if (!list.length) {
       this.batches.length = 0;
       return;
     }
     const n = list.length;
     list.sort((a, b) => a.group - b.group || (a.model.id < b.model.id ? -1 : a.model.id > b.model.id ? 1 : 0));
-    stream.n = 0;
+    rows.n = 0;
     this.batches.length = 0;
     let last = null;
     for (const e of list) {
-      const o = stream.next();
-      const d = stream.data;
-      d[o] = e.row;
-      d[o + 1] = e.flash;
-      d[o + 2] = e.alpha;
-      d[o + 3] = e.seed;
-      d.set(e.tint, o + 4);
-      d.set(e.rim, o + 8);
-      d[o + 12] = e.team[0];
-      d[o + 13] = e.team[1];
-      d[o + 14] = e.team[2];
-      d[o + 15] = e.glow;
+      rows.data[rows.next()] = e.row;
       if (last && last.model === e.model && last.group === e.group) last.n++;
-      else this.batches.push((last = { model: e.model, group: e.group, from: stream.n - 1, n: 1 }));
+      else this.batches.push((last = { model: e.model, group: e.group, from: rows.n - 1, n: 1 }));
     }
-    stream.upload();
-    glx.update(this.bones, this.matrices, 0, 0, MAX_BONES * 3, n);
+    rows.upload();
+    glx.update(this.bones, this.data.subarray(0, n * WIDTH * 4), 0, 0, WIDTH, n);
   }
 
-  /** Draw the figures whose group is in the mask. */
-  draw(prog, mask, uniforms) {
+  /** Draw the figures whose group is in the mask. less: which version with fewer triangles will do, 'rough' or 'lean' (see models.js) */
+  draw(prog, mask, uniforms, less = '') {
     const { glx } = this;
     const { gl } = glx;
     glx.bind(4, this.bones);
     glx.use(prog, { uBones: 4, ...uniforms });
     for (const b of this.batches) {
       if (!(b.group & mask)) continue;
-      let vao = this.vaos.get(b.model.id);
-      if (!vao) {
-        vao = this.models.vao(b.model, { buffer: this.stream.buffer, stride: FLOATS * 4, divisor: 1, attrs: ATTRS.map(([l, o]) => [l, 4, 'FLOAT', o]) });
-        this.vaos.set(b.model.id, vao);
-      }
-      gl.bindVertexArray(vao);
-      gl.bindBuffer(gl.ARRAY_BUFFER, this.stream.buffer);
-      for (const [l, o] of ATTRS) gl.vertexAttribPointer(l, 4, gl.FLOAT, false, FLOATS * 4, b.from * FLOATS * 4 + o);
-      if (b.model.info.leaves !== undefined) gl.disable(gl.CULL_FACE);
-      else gl.enable(gl.CULL_FACE);
+      const { index, count } = b.model[less] || b.model;
+      let v = this.vaos.get(index);
+      if (!v) this.vaos.set(index, (v = this.models.vao({ ...b.model, index }, this.rows.buffer)));
+      this.models.bind(v, b.from);
+      glx.cull(b.model.info.leaves === undefined);
       glx.set(prog, { uSize: b.model.size });
-      gl.drawElementsInstanced(gl.TRIANGLES, b.model.count, b.model.type, 0, b.n);
+      gl.drawElementsInstanced(gl.TRIANGLES, count, b.model.type, 0, b.n);
     }
-    gl.enable(gl.CULL_FACE);
+    glx.cull(true);
   }
 }
 const NONE = [0, 0, 0, 0];
 const WHITE = [1, 1, 1];
-const ATTRS = [[8, 0], [9, 16], [10, 32], [11, 48]];

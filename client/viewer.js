@@ -1,12 +1,12 @@
 // Model viewer for developers: http://localhost:8080/client/viewer.html
 // Drag to turn, wheel to zoom. Console: viewer.show({ list: ['ryuken'], anim: 'run', yaw: 0.6 })
-import { GL, Stream } from './gl/core.js';
+import { GL } from './gl/core.js';
+import { Crowd } from './gl/crowd.js';
 import { AFTER, Figure } from './gl/figure.js';
 import { DAY, Frame } from './gl/frame.js';
 import { lookAt, mul, perspective } from './gl/mat.js';
 import { Models } from './gl/models.js';
 import { Post } from './gl/post.js';
-import { MAX_BONES } from './gl/rig.js';
 import { DEPTH_FS, FRAME, LIGHT, MODEL_FS, MODEL_VS } from './gl/shaders.js';
 import { GESTURE } from './gl/stances.js';
 import { HEROES } from '/shared/heroes.js';
@@ -19,12 +19,8 @@ const frame = new Frame(glx);
 const post = new Post(glx);
 const SHADOW = 2048;
 const shadow = glx.target(null, glx.texture(SHADOW, SHADOW, { format: 'DEPTH', compare: true }));
-const black = glx.texture(1, 1, { data: new Uint8Array([0, 0, 0, 255]) });
-const ROWS = 32;
-const bones = glx.texture(MAX_BONES * 3, ROWS, { format: 'RGBA32F', linear: false });
-const matrices = new Float32Array(MAX_BONES * 12 * ROWS);
-const stream = new Stream(glx, 16, ROWS);
-const INSTANCES = { buffer: stream.buffer, stride: 64, divisor: 1, attrs: [[8, 4, 'FLOAT', 0], [9, 4, 'FLOAT', 16], [10, 4, 'FLOAT', 32], [11, 4, 'FLOAT', 48]] };
+const black = glx.texture(1, 1, { data: new Uint8Array(4) });
+const crowd = new Crowd(glx, models);
 const main = glx.program(MODEL_VS, MODEL_FS, { SOFT_SHADOW: true });
 const depth = glx.program(MODEL_VS, DEPTH_FS, { DEPTH: true });
 const floor = glx.program(`${FRAME}
@@ -51,7 +47,6 @@ const spell = (now, id) => {
 };
 const view = { list: [...models.map.keys()].slice(0, 1), anim: 'idle', ability: null, yaw: 0.5, pitch: 0.3, zoom: 1, t: null, cols: 0, look: null, night: 0, gap: 150, target: null, spin: 0, state: null };
 const figures = new Map();
-const vaos = new Map();
 
 let last = 0;
 function draw(now) {
@@ -70,8 +65,7 @@ function draw(now) {
   const r = Math.max(cols, rows) * view.gap * 0.6 + 160;
   frame.set({ vp, eye, time: t, night: view.night, shadow: Frame.shadow(view.look?.sun ?? DAY.sun, mid, r, SHADOW), texel: 1 / SHADOW, scale: 1, look: view.look });
 
-  stream.n = 0;
-  const batches = [];
+  crowd.begin();
   view.list.forEach((id, i) => {
     const m = models.get(id);
     if (!m) return;
@@ -88,32 +82,18 @@ function draw(now) {
       f.sk.names.forEach((b, q) => { if (/^arm[LR]$/.test(b)) f.pose.a[q * 3 + 2] = (b.endsWith('L') ? 1 : -1) * 43; });
       f.solver.solve(f.pose, at);
     }
-    f.solver.write(matrices, i * MAX_BONES * 12);
-    stream.data.set([i, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.9, 0.55, 0.12, 1], stream.next());
-    batches.push([m, i]);
+    crowd.add(f, { team: [0.9, 0.55, 0.12] });
   });
-  stream.upload();
-  glx.update(bones, matrices);
+  crowd.end();
 
   gl.enable(gl.DEPTH_TEST);
-  gl.enable(gl.CULL_FACE);
+  glx.cull(true);
   gl.disable(gl.BLEND);
-  const pass = (prog) => {
-    for (const [m, i] of batches) {
-      if (m.info.leaves !== undefined) gl.disable(gl.CULL_FACE); else gl.enable(gl.CULL_FACE);
-      let v = vaos.get(m.id + i);
-      if (!v) vaos.set(m.id + i, (v = models.vao(m, { ...INSTANCES, attrs: INSTANCES.attrs.map(([l, c, k, o]) => [l, c, k, o + i * 64]) })));
-      glx.set(prog, { uSize: m.size });
-      models.draw(m, v, 1);
-    }
-  };
-  glx.bind(4, bones);
   glx.to(shadow);
   gl.clear(gl.DEPTH_BUFFER_BIT);
   gl.enable(gl.POLYGON_OFFSET_FILL);
   gl.polygonOffset(1.5, 2);
-  glx.use(depth, { uBones: 4 });
-  pass(depth);
+  crowd.draw(depth, 1);
   gl.disable(gl.POLYGON_OFFSET_FILL);
   glx.to(post.scene);
   gl.clearColor(0.03, 0.036, 0.045, 1);
@@ -121,13 +101,12 @@ function draw(now) {
   glx.bind(0, shadow.depth);
   glx.bind(1, black);
   glx.bind(2, black);
-  glx.use(floor, { uShadow: 0, uFog: 1, uLight: 2 });
+  glx.use(floor, { uShadow: 0, uSlant: 1, uLight: 2 });
   gl.bindVertexArray(glx.empty);
-  gl.disable(gl.CULL_FACE);
+  glx.cull(false);
   gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-  gl.enable(gl.CULL_FACE);
-  glx.use(main, { uShadow: 0, uFog: 1, uLight: 2, uBones: 4 });
-  pass(main);
+  glx.cull(true);
+  crowd.draw(main, 1, { uShadow: 0, uSlant: 1, uLight: 2 });
   post.finish({ vignette: 0.3 });
   last = now;
 }

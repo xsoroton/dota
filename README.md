@@ -95,12 +95,12 @@ The whole game is one ready-to-run program. There is nothing to install, and onc
 
 | Your computer | Download (46 MB) | How to start it |
 |---|---|---|
-| Windows 10 or 11 | [LanMOBA-v0.5.0-windows-x64.zip](https://github.com/xsoroton/dota/releases/download/v0.5.0/LanMOBA-v0.5.0-windows-x64.zip) | Double-click `LanMOBA.exe` |
-| Windows on ARM | [LanMOBA-v0.5.0-windows-arm64.zip](https://github.com/xsoroton/dota/releases/download/v0.5.0/LanMOBA-v0.5.0-windows-arm64.zip) | Double-click `LanMOBA.exe` |
-| Mac with an M chip | [LanMOBA-v0.5.0-macos-apple-silicon.zip](https://github.com/xsoroton/dota/releases/download/v0.5.0/LanMOBA-v0.5.0-macos-apple-silicon.zip) | Double-click `LanMOBA` |
-| Mac with an Intel chip | [LanMOBA-v0.5.0-macos-intel.zip](https://github.com/xsoroton/dota/releases/download/v0.5.0/LanMOBA-v0.5.0-macos-intel.zip) | Double-click `LanMOBA` |
-| Linux, any distribution | [LanMOBA-v0.5.0-linux-x64.zip](https://github.com/xsoroton/dota/releases/download/v0.5.0/LanMOBA-v0.5.0-linux-x64.zip) | Run `./lanmoba` in a terminal |
-| Linux on ARM, such as a Raspberry Pi 5 | [LanMOBA-v0.5.0-linux-arm64.zip](https://github.com/xsoroton/dota/releases/download/v0.5.0/LanMOBA-v0.5.0-linux-arm64.zip) | Run `./lanmoba` in a terminal |
+| Windows 10 or 11 | [LanMOBA-v0.6.0-windows-x64.zip](https://github.com/xsoroton/dota/releases/download/v0.6.0/LanMOBA-v0.6.0-windows-x64.zip) | Double-click `LanMOBA.exe` |
+| Windows on ARM | [LanMOBA-v0.6.0-windows-arm64.zip](https://github.com/xsoroton/dota/releases/download/v0.6.0/LanMOBA-v0.6.0-windows-arm64.zip) | Double-click `LanMOBA.exe` |
+| Mac with an M chip | [LanMOBA-v0.6.0-macos-apple-silicon.zip](https://github.com/xsoroton/dota/releases/download/v0.6.0/LanMOBA-v0.6.0-macos-apple-silicon.zip) | Double-click `LanMOBA` |
+| Mac with an Intel chip | [LanMOBA-v0.6.0-macos-intel.zip](https://github.com/xsoroton/dota/releases/download/v0.6.0/LanMOBA-v0.6.0-macos-intel.zip) | Double-click `LanMOBA` |
+| Linux, any distribution | [LanMOBA-v0.6.0-linux-x64.zip](https://github.com/xsoroton/dota/releases/download/v0.6.0/LanMOBA-v0.6.0-linux-x64.zip) | Run `./lanmoba` in a terminal |
+| Linux on ARM, such as a Raspberry Pi 5 | [LanMOBA-v0.6.0-linux-arm64.zip](https://github.com/xsoroton/dota/releases/download/v0.6.0/LanMOBA-v0.6.0-linux-arm64.zip) | Run `./lanmoba` in a terminal |
 
 1. Download the file for your computer, unpack it and start the program.
 2. The first time, Windows and macOS ask whether you trust it, because the program is not signed. On Windows, click *More info* and then
@@ -234,14 +234,14 @@ Open the menu with <kbd>Esc</kbd>, or with *Menu* in the lobby.
 | Picture | What it means |
 |---|---|
 | *Automatic* | Starts with what fits your graphics card, and goes down a step if the game stutters. This is the default |
-| *3D, all details* / *medium* / *fast* | Less of everything from left to right: resolution, shadows, grass, leaves, glow |
+| *3D, all details* / *medium* / *fast* | Less of everything from left to right: resolution, shadows, grass, leaves, glow. If a large fight is too much for your computer, *medium* and *fast* draw the scene a little softer for a moment, so that it stays smooth |
 | *Flat map* / *Flat map, fast* | The view from straight above. Also takes over by itself where a browser or graphics card cannot do 3D |
 
 Music, effects and voices each have a slider. If the heroes talk too much, switch off *Heroes talk*. *Spoken announcements* is the deep voice that tells
 you about first blood, fallen towers and victory.
 
-While the game runs, you can also listen to every sound at <http://localhost:8080/client/sounds.html>, and look at every figure from all sides at
-<http://localhost:8080/client/viewer.html>.
+While the game runs, you can also listen to every sound at <http://localhost:8080/client/sounds.html>, look at every figure from all sides at
+<http://localhost:8080/client/viewer.html>, and measure how fast your computer draws in 3D at <http://localhost:8080/client/speed.html>.
 
 ## If something does not work
 

@@ -187,9 +187,9 @@ void main() {
 }`;
 
 /** All programs of this file. */
-export const soilPrograms = (glx, soft) => ({
+export const soilPrograms = (glx, o) => ({
   paint: SURFACES.map(([kind]) => glx.program(VS, PAINT, { [kind]: true })), slopes: glx.program(VS, SLOPES),
-  ground: glx.program(GROUND_VS, GROUND_FS, { SOFT_SHADOW: soft }), water: glx.program(WATER_VS, WATER_FS),
+  ...groundPrograms(glx, o), water: glx.program(WATER_VS, WATER_FS),
 });
 
 /** Paint all surfaces. Returns { color, slope }. */
@@ -200,7 +200,7 @@ export function paintSoil(glx, { paint, slopes }) {
   const slope = glx.texture(SIZE, SIZE, o);
   gl.disable(gl.DEPTH_TEST);
   gl.disable(gl.BLEND);
-  gl.disable(gl.CULL_FACE);
+  glx.cull(false);
   for (const tex of [color, slope]) {
     for (const [i, [, tones, x = 0]] of SURFACES.entries()) {
       const t = glx.target(tex, null, i);
@@ -238,25 +238,46 @@ void main() { vP = aPos.xyz; vN = aNrm; gl_Position = uVP * vec4(vP, 1.0); }`;
 
 export const GROUND_FS = `
 ${FRAME}${NOISE}${LIGHT}${FIELD}
+#ifdef BAKE
+// not the screen but the carpet (carpet.js): a piece of the map seen straight from above, without light
+vec3 vP, vN;
+uniform vec3 uPlace; // place on the map of its corner, size of a pixel
+layout(location = 0) out vec4 oBase; // colour, shade in the corners
+layout(location = 1) out vec4 oMore; // slope, rings, embers
+#else
 in vec3 vP;
 in vec3 vN;
 out vec4 o;
+#endif
 uniform sampler2DArray uSoil;
 uniform sampler2DArray uSlope;
 uniform vec4 uHeart[2]; // ancient and fountain of both teams
-vec2 gX, gY;
+float gFine; // which of the smaller copies of a surface fits, for one that is a single unit wide
 void put(inout vec4 c, inout vec2 s, float layer, float w, float size) {
   if (w <= 0.004) return;
   vec3 uv = vec3(vP.xz / size, layer);
-  vec4 t = textureGrad(uSoil, uv, gX / size, gY / size);
+  float fine = gFine - log2(size);
+  vec4 t = textureLod(uSoil, uv, fine);
   float k = clamp(w * 2.0 - 0.5 + (t.a - c.a) * 1.5 * (1.0 - abs(2.0 * w - 1.0)), 0.0, 1.0) * step(0.02, w);
   k = w > 0.985 ? 1.0 : k;
   c = mix(c, t, k);
-  s = mix(s, textureGrad(uSlope, uv, gX / size, gY / size).xy * 2.0 - 1.0, k);
+  s = mix(s, textureLod(uSlope, uv, fine).xy * 2.0 - 1.0, k);
 }
 void main() {
-  gX = dFdx(vP.xz); gY = dFdy(vP.xz);
+  #ifdef BAKE
+  vP.xz = uPlace.xy + gl_FragCoord.xy * uPlace.z;
   vec2 uv = fieldUv(vP.xz);
+  vec3 land = texture(uHeight, uv).xyz;
+  vP.y = land.x;
+  vN = normalize(vec3(-land.y, 1.0, -land.z));
+  gFine = log2(uPlace.z) + ${Math.log2(SIZE)}.0;
+  vec2 marks = vec2(0.0);
+  #else
+  // the camera looks down steeply, so one size for both directions is good enough
+  vec2 gX = dFdx(vP.xz), gY = dFdy(vP.xz);
+  gFine = 0.5 * log2(abs(gX.x * gY.y - gX.y * gY.x)) + ${Math.log2(SIZE)}.0;
+  vec2 uv = fieldUv(vP.xz);
+  #endif
   vec4 f1 = texture(uField1, uv), f2 = texture(uField2, uv);
   float big = vnoise(vP.xz / 420.0), mid = vnoise(vP.xz / 130.0 + 9.0), small = vnoise(vP.xz / 34.0);
   float n = mid * 0.6 + small * 0.4 - 0.5;
@@ -306,8 +327,8 @@ void main() {
   float rough = 0.92, ao = 0.55 + 0.5 * clamp(c.a, 0.0, 1.0);
   vec3 glow = vec3(0.0);
 
-  // rings around the ancients and fountains
-  for (int i = 0; i < 2; i++) for (int k = 0; k < 2; k++) {
+  // rings around the ancients and fountains, which stand in the bases
+  if (yard > 0.0) for (int i = 0; i < 2; i++) for (int k = 0; k < 2; k++) {
     vec2 q = vP.xz - (k == 0 ? uHeart[i].xy : uHeart[i].zw);
     float r = length(q) / (k == 0 ? 1.0 : 0.72);
     if (r > 330.0) continue;
@@ -318,16 +339,28 @@ void main() {
     float m = clamp(line + spoke + tooth, 0.0, 1.0) * (0.55 + 0.45 * small);
     vec3 col = i == 0 ? vec3(0.62, 0.40, 0.08) : vec3(0.42, 0.07, 0.03);
     base = mix(base, col, m * 0.8);
+    #ifdef BAKE
+    marks.x = max(marks.x, m);
+    #else
     glow += (i == 0 ? vec3(1.0, 0.62, 0.16) : vec3(1.0, 0.22, 0.05)) * m * (0.18 + 0.5 * uNight) * (0.7 + 0.3 * sin(uTime * 1.3 + r * 0.03));
+    #endif
   }
   // embers under the dark stones
+  #ifdef BAKE
+  if (dawn < 0.5 && court > 0.3) marks.y = smoothstep(0.24, 0.12, c.a);
+  #else
   if (dawn < 0.5 && court > 0.3) glow += vec3(1.0, 0.24, 0.05) * smoothstep(0.24, 0.12, c.a) * smoothstep(0.6, 0.85, big + 0.25 * sin(uTime * 0.7 + mid * 9.0)) * 0.8;
+  #endif
 
   // wet near the water, dim below it
   float deep = uMisc.y - vP.y;
   float wet = smoothstep(-13.0, 1.0, deep + n * 6.0);
   base *= mix(1.0, 0.55, wet);
   rough = mix(rough, 0.42, wet * step(deep, 1.0));
+  #ifdef BAKE
+  oBase = vec4(base, clamp(ao, 0.0, 1.0));
+  oMore = vec4(s * 0.5 + 0.5, marks);
+  #else
 
   vec3 N = normalize(vec3(vN.x, vN.y, vN.z) + vec3(-s.x, 0.0, -s.y) * 0.95 * uMisc.z);
   float sh = shadowAt(vP, normalize(vN));
@@ -338,7 +371,80 @@ void main() {
     col += base * uSunCol.rgb * sh * pow(max(0.0, 1.0 - w * 2.6), 4.0) * 1.7 * smoothstep(0.0, 8.0, deep);
   }
   o = vec4(shroud(col + glow, vP.xz), 1.0);
+  #endif
 }`;
+
+/** The ground from the carpet: only light, shadows and what moves are left to do. */
+const CARPET_VS = `
+${FRAME}
+layout(location = 0) in vec4 aPos;
+layout(location = 1) in vec3 aNrm;
+uniform vec2 uCarpetAt;
+out vec3 vP;
+out vec3 vN;
+out vec2 vUv;
+out vec2 vLit;
+out vec4 vShade; // place in the shadow map, how strong shadows are there
+void main() {
+  vP = aPos.xyz;
+  vN = aNrm;
+  vUv = vP.xz * uCarpetAt;
+  vLit = (vP.xz - uLightRect.xy) * uLightRect.zw;
+  vShade.xyz = (uSVP * vec4(vP + vN * 2.2, 1.0)).xyz * 0.5 + 0.5;
+  vec2 e = smoothstep(vec2(0.0), vec2(0.04), vShade.xy) * smoothstep(vec2(0.0), vec2(0.04), 1.0 - vShade.xy);
+  vShade.w = uSun.w * e.x * e.y;
+  gl_Position = uVP * vec4(vP, 1.0);
+}`;
+
+const CARPET_FS = `
+${FRAME}${NOISE}
+in vec3 vP;
+in vec3 vN;
+in vec2 vUv;
+in vec2 vLit;
+in vec4 vShade;
+out vec4 o;
+uniform sampler2D uCarpet1;
+uniform sampler2D uCarpet2;
+uniform sampler2DShadow uShadow;
+uniform sampler2D uLight;
+uniform vec4 uHeart[2];
+void main() {
+  vec4 base = texture(uCarpet1, vUv), more = texture(uCarpet2, vUv), lit = textureLod(uLight, vLit, 0.0);
+  vec3 N = normalize(vN + vec3(0.95 - 1.9 * more.x, 0.0, 0.95 - 1.9 * more.y));
+  #ifdef SOFT_SHADOW
+  vec2 t = vec2(0.9, 0.5) * uEarth.w;
+  float sh = (textureLod(uShadow, vec3(vShade.xy + t, vShade.z), 0.0) + textureLod(uShadow, vec3(vShade.xy - t, vShade.z), 0.0)) * 0.5;
+  #else
+  float sh = textureLod(uShadow, vShade.xyz, 0.0);
+  #endif
+  sh = mix(1.0, sh, vShade.w);
+  float ao = base.a, wrap = clamp((dot(N, uSun.xyz) + 0.22) / 1.22, 0.0, 1.0);
+  vec3 col = (base.rgb + 0.0035) * uSunCol.rgb * (wrap * wrap * (0.35 + 0.65 * ao) * sh) + base.rgb * (mix(uEarth.rgb, uSky.rgb, N.y * 0.5 + 0.5) * ao + lit.rgb * 0.86)
+    + uSky.rgb * (0.012 + 0.034 * ao); // nothing is quite without shine
+  if (more.z > 0.01) { // rings around the ancients and fountains
+    int i = distance(vP.xz, uHeart[0].xy) < distance(vP.xz, uHeart[1].xy) ? 0 : 1;
+    float r = min(distance(vP.xz, uHeart[i].xy), distance(vP.xz, uHeart[i].zw) / 0.72);
+    col += (i == 0 ? vec3(1.0, 0.62, 0.16) : vec3(1.0, 0.22, 0.05)) * more.z * (0.18 + 0.5 * uNight) * (0.7 + 0.3 * sin(uTime * 1.3 + r * 0.03));
+  }
+  if (more.w > 0.01) // embers
+    col += vec3(1.0, 0.24, 0.05) * more.w * smoothstep(0.6, 0.85, vnoise(vP.xz / 420.0) + 0.25 * sin(uTime * 0.7 + vnoise(vP.xz / 130.0 + 9.0) * 9.0)) * 0.8;
+  float deep = uMisc.y - vP.y;
+  if (deep > 0.0) {
+    vec2 q = vP.xz * 0.021;
+    float w = abs(vnoise(q + uTime * 0.35) - 0.5) + abs(vnoise(q * 1.7 - uTime * 0.28) - 0.5);
+    float k = max(0.0, 1.0 - w * 2.6);
+    col += base.rgb * uSunCol.rgb * (sh * k * k * k * k * 1.7 * smoothstep(0.0, 8.0, deep));
+  }
+  // what the team cannot see is dim and grey
+  vec3 dark = mix(vec3(dot(col, vec3(0.3, 0.55, 0.15))), col, 0.45) * mix(vec3(0.30, 0.36, 0.48), vec3(0.34, 0.38, 0.52), uNight);
+  o = vec4(mix(col, dark, smoothstep(0.0, 1.0, lit.a)), 1.0);
+}`;
+
+/** lean: the ground comes from the carpet, `bake` paints it */
+export const groundPrograms = (glx, { soft, lean }) => (lean
+  ? { ground: glx.program(CARPET_VS, CARPET_FS, { SOFT_SHADOW: soft }), bake: glx.program(VS, GROUND_FS, { BAKE: true, NO_SHADOW: true }) }
+  : { ground: glx.program(GROUND_VS, GROUND_FS, { SOFT_SHADOW: soft }), bake: null });
 
 // --- water ------------------------------------------------------------------------------------------------------------
 
@@ -352,24 +458,29 @@ export const WATER_FS = `
 ${FRAME}${NOISE}${LIGHT}${FIELD}
 in vec3 vP;
 out vec4 o;
-// rounded waves from several sides, bent by slow noise so that they never line up
-float waves(vec2 p) {
-  vec2 b = vec2(vnoise(p * 0.011 - uTime * 0.12), vnoise(p.yx * 0.011 + 7.0 + uTime * 0.1)) - 0.5;
-  vec2 q = p + b * 90.0;
-  float t = uTime;
-  return b.x * 0.9
-    + sin(dot(q, vec2(0.62, 0.78)) * 0.047 - t * 1.5) * 0.17
-    + sin(dot(q, vec2(0.94, 0.34)) * 0.076 - t * 1.9 + 1.3) * 0.105
-    + sin(dot(q, vec2(-0.36, 0.93)) * 0.118 - t * 2.3 + 4.1) * 0.06
-    + sin(dot(q, vec2(0.81, -0.58)) * 0.183 - t * 2.9 + 2.2) * 0.032;
+/** The noise of vnoise() and its slope. */
+vec3 slopes(vec2 p) {
+  vec2 f = fract(p), u = f * f * (3.0 - 2.0 * f), d = 6.0 * f * (1.0 - f);
+  vec4 c = texelFetch(uGrain, ivec2(floor(p)) & 511, 0);
+  vec2 v = mix(c.xz, c.yw, u.x);
+  return vec3(mix(v.x, v.y, u.y), d * vec2(mix(c.y - c.x, c.w - c.z, u.y), v.y - v.x));
+}
+/** Slope of rounded waves from several sides, bent by slow noise so that they never line up. */
+vec2 waves(vec2 p) {
+  vec3 a = slopes(p * 0.011 - uTime * 0.12), b = slopes(p.yx * 0.011 + 7.0 + uTime * 0.1);
+  vec2 q = p + (vec2(a.x, b.x) - 0.5) * 90.0, da = a.yz * 0.011, db = b.zy * 0.011;
+  // four waves: direction times how close together they are, speed, place; how high each is
+  const vec4 X = vec4(0.62, 0.94, -0.36, 0.81) * vec4(0.047, 0.076, 0.118, 0.183), Y = vec4(0.78, 0.34, 0.93, -0.58) * vec4(0.047, 0.076, 0.118, 0.183);
+  vec4 k = cos(q.x * X + q.y * Y - uTime * vec4(1.5, 1.9, 2.3, 2.9) + vec4(0.0, 1.3, 4.1, 2.2)) * vec4(0.17, 0.105, 0.06, 0.032);
+  vec2 g = vec2(dot(k, X), dot(k, Y));
+  return da * 0.9 + g + 90.0 * (g.x * da + g.y * db);
 }
 void main() {
   float h = texture(uHeight, fieldUv(vP.xz)).r;
   float deep = uMisc.y - h;
   if (deep < -3.0) discard;
-  float e = 3.0;
-  float w = waves(vP.xz);
-  vec3 N = normalize(vec3(w - waves(vP.xz + vec2(e, 0.0)), 0.115, w - waves(vP.xz + vec2(0.0, e))));
+  vec2 w = waves(vP.xz) * 3.0;
+  vec3 N = normalize(vec3(-w.x, 0.115, -w.y));
   vec3 V = normalize(uEye.xyz - vP);
   float nv = max(dot(N, V), 0.0);
   float fres = 0.05 + 0.95 * pow(1.0 - nv, 4.0);
@@ -385,9 +496,12 @@ void main() {
   q.y += (vnoise(q * 0.0045 + 3.0) - 0.5) * 150.0 + (vnoise(q * 0.015) - 0.5) * 34.0;
   vec3 c = mix(body, sky, fres * 0.75) + uSunCol.rgb * sh * (pow(shine, 40.0) * 0.115 + pow(shine, 9.0) * 0.04);
   // foam where the water meets the shore, and thin streaks along the current
-  float edge = deep + (vnoise(vP.xz * 0.05 - uTime * 0.25) - 0.5) * 9.0;
-  float ripple = 0.5 + 0.5 * sin(deep * 0.9 - uTime * 1.6 + vnoise(vP.xz * 0.03) * 7.0);
-  float foam = smoothstep(7.0, 0.5, edge) * (0.35 + 0.65 * ripple) * smoothstep(0.36, 0.58, vnoise(q * 0.09 + uTime * 0.2) * 0.6 + vnoise(q.yx * 0.21 - uTime * 0.3) * 0.4);
+  float foam = 0.0;
+  if (deep < 11.5) {
+    float edge = deep + (vnoise(vP.xz * 0.05 - uTime * 0.25) - 0.5) * 9.0;
+    float ripple = 0.5 + 0.5 * sin(deep * 0.9 - uTime * 1.6 + vnoise(vP.xz * 0.03) * 7.0);
+    foam = smoothstep(7.0, 0.5, edge) * (0.35 + 0.65 * ripple) * smoothstep(0.36, 0.58, vnoise(q * 0.09 + uTime * 0.2) * 0.6 + vnoise(q.yx * 0.21 - uTime * 0.3) * 0.4);
+  }
   float streak = vnoise(vec2(q.x * 0.0052 - uTime * 0.42, q.y * 0.075)) * 0.6 + vnoise(vec2(q.x * 0.016 - uTime * 0.8, q.y * 0.17 + 5.0)) * 0.4;
   foam += smoothstep(0.58, 0.95, streak) * 0.2 * d;
   c = mix(c, vec3(0.62, 0.72, 0.72) * lit, clamp(foam, 0.0, 1.0) * 0.75);

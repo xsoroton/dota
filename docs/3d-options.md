@@ -32,11 +32,12 @@ Measured in Chrome on Windows with a GeForce RTX 4060, 1920 x 1080, ten heroes i
 
 | Picture | Resolution | Graphics card per frame | Processor per frame |
 |---|---|---|---|
-| 3D, all details | 1920 x 1080 | 3.9 ms | 2.7 ms |
-| 3D, medium | 1920 x 1080 | 3.1 ms | 2.2 ms |
-| 3D, fast | 1152 x 648 | 1.5 ms | 1.2 ms |
+| 3D, all details | 1920 x 1080 | 2.1 ms | 2.7 ms |
+| 3D, medium | 1920 x 1080 | 1.8 ms | 2.2 ms |
+| 3D, fast | 1152 x 648 | 1.0 ms | 1.2 ms |
 
-60 frames per second leave 16.7 ms for each. No other graphics card has been measured yet. Trees take the largest share, so they are the first place to save.
+60 frames per second leave 16.7 ms for each. Laptops without a graphics card of their own need far longer. Trees take the largest share. How the time was halved, and how to
+measure another computer: [3D: where the time goes](3d-speed.md). The times of the processor are from before that.
 
 - 129 models with 800,000 triangles, 26.1 MB on disk. The server sends them compressed: a player loads 11.4 MB when opening the game for the first time.
 - On the computer that runs the server, the lobby appears 3 seconds after opening the page for the first time (6 in Firefox) and 1.5 seconds after that, when the

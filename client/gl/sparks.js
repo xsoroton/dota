@@ -1,5 +1,6 @@
 // What magic is made of: particles, marks on the ground, beams and trails, small models, and light.
 import { Stream } from './core.js';
+import { Places } from './places.js';
 import { FRAME, NOISE } from './shaders.js';
 import { FIELD } from './soil.js';
 
@@ -270,15 +271,42 @@ void main() {
   vCol = aB.rgb;
   gl_Position = vec4(((aA.xy + q * aA.z) - uRect.xy) * uRect.zw * 2.0 - 1.0, 0.0, 1.0);
 }`;
+/** Two maps that all shaders read (see LIGHT in shaders.js), prepared once so that not every dot of the picture has to. */
+const MAP_VS = 'out vec2 vUv; void main() { vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); vUv = p; gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }';
+const MAP_FS = `
+${FRAME}
+in vec2 vUv;
+layout(location = 0) out vec4 oLight;
+layout(location = 1) out vec4 oSlant;
+uniform sampler2D uLamps;
+uniform sampler2D uFog;
+/** How much of a place the team cannot see, with soft edges. */
+float hiddenAt(vec2 p) {
+  vec2 uv = p * uMisc.x * 100.0 - 0.5;
+  vec2 i = floor(uv), f = fract(uv);
+  vec2 w0 = f * (-0.5 + f * (1.0 - 0.5 * f)), w1 = 1.0 + f * f * (-2.5 + 1.5 * f), w2 = f * (0.5 + f * (2.0 - 1.5 * f)), w3 = f * f * (-0.5 + 0.5 * f);
+  vec2 g = w1 + w2;
+  vec2 t0 = (i - 0.5) / 100.0, t1 = (i + 0.5 + w2 / g) / 100.0, t2 = (i + 2.5) / 100.0;
+  float r = texture(uFog, vec2(t1.x, t0.y)).r * g.x * w0.y + texture(uFog, vec2(t0.x, t1.y)).r * w0.x * g.y + texture(uFog, t1).r * g.x * g.y
+    + texture(uFog, vec2(t2.x, t1.y)).r * w3.x * g.y + texture(uFog, vec2(t1.x, t2.y)).r * g.x * w3.y;
+  return clamp(r, 0.0, 1.0) * uSky.w;
+}
+float lum(vec2 uv) { return dot(texture(uLamps, uv).rgb, vec3(0.4, 0.4, 0.2)); }
+void main() {
+  vec2 d = uLightRect.zw * 26.0;
+  oLight = vec4(texture(uLamps, vUv).rgb, hiddenAt(uLightRect.xy + vUv / uLightRect.zw));
+  oSlant = vec4(lum(vUv + vec2(d.x, 0.0)) - lum(vUv - vec2(d.x, 0.0)), lum(vUv + vec2(0.0, d.y)) - lum(vUv - vec2(0.0, d.y)), 0.0, 1.0);
+}`;
 const LAMP_FS = 'in vec2 vQ; flat in vec3 vCol; out vec4 o; void main() { float d = 1.0 - min(1.0, dot(vQ, vQ)); o = vec4(vCol * d * d, 1.0); }';
 
 const MAX_DOTS = 5000;
 const MAX_MARKS = 256;
+const MAX_THINGS = 400;
 const RIB_FLOATS = 10;
 const MAX_RIBS = 9000; // corners
 export const LIGHT_SIZE = 256;
 
-export const sparkPrograms = (glx) => ({ dotProg: glx.program(DOT_VS, DOT_FS), markProg: glx.program(MARK_VS, MARK_FS), ribProg: glx.program(RIB_VS, RIB_FS), lampProg: glx.program(LAMP_VS, LAMP_FS) });
+export const sparkPrograms = (glx) => ({ dotProg: glx.program(DOT_VS, DOT_FS), markProg: glx.program(MARK_VS, MARK_FS), ribProg: glx.program(RIB_VS, RIB_FS), lampProg: glx.program(LAMP_VS, LAMP_FS), mapProg: glx.program(MAP_VS, MAP_FS) });
 
 export class Sparks {
   constructor(glx, models, land) {
@@ -303,8 +331,11 @@ export class Sparks {
     this.ribVao = glx.vao([{ buffer: this.ribs.buffer, stride: RIB_FLOATS * 4, attrs: [[0, 3, 'FLOAT', 0], [1, 3, 'FLOAT', 12], [2, 4, 'FLOAT', 24]] }]);
     this.lamps = new Stream(glx, 8, 400);
     this.lampVao = glx.vao([{ buffer: this.lamps.buffer, stride: 32, divisor: 1, attrs: [[0, 4, 'FLOAT', 0], [1, 4, 'FLOAT', 16]] }]);
-    this.light = glx.target(glx.texture(LIGHT_SIZE, LIGHT_SIZE, { format: 'RGBA16F' }));
-    this.things = new Stream(glx, 16, 400);
+    const map = () => glx.texture(LIGHT_SIZE, LIGHT_SIZE, { format: 'RGBA16F' });
+    this.glare = glx.target(map());
+    this.light = glx.target(map(), null, -1, map());
+    this.things = new Places(glx, MAX_THINGS);
+    this.numbers = glx.buffer(Float32Array.from({ length: MAX_THINGS }, (_, i) => i));
     this.thingVaos = new Map();
     this.begin();
   }
@@ -350,24 +381,23 @@ export class Sparks {
     const { eye } = this;
     const w = typeof width === 'function' ? width : () => width;
     const al = typeof alpha === 'function' ? alpha : () => alpha;
-    let pa = null;
-    let pb = null;
+    let pa = SCRAP[0];
+    let pb = SCRAP[1];
+    let q = SCRAP[2];
+    let r = SCRAP[3];
     for (let i = 0; i < n; i++) {
       const p = points[i];
       const a = points[Math.max(0, i - 1)];
       const b = points[Math.min(n - 1, i + 1)];
-      const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
-      const f = [eye[0] - p[0], eye[1] - p[1], eye[2] - p[2]];
-      let s = [d[1] * f[2] - d[2] * f[1], d[2] * f[0] - d[0] * f[2], d[0] * f[1] - d[1] * f[0]];
-      const l = Math.hypot(...s) || 1;
+      const [dx, dy, dz] = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+      const [fx, fy, fz] = [eye[0] - p[0], eye[1] - p[1], eye[2] - p[2]];
+      const [sx, sy, sz] = [dy * fz - dz * fy, dz * fx - dx * fz, dx * fy - dy * fx];
       const u = i / (n - 1);
-      const k = w(u) / l;
-      s = s.map((v) => v * k);
-      const q = [p[0] + s[0], p[1] + s[1], p[2] + s[2], u, 1, kind, c[0], c[1], c[2], al(u)];
-      const r = [p[0] - s[0], p[1] - s[1], p[2] - s[2], u, -1, kind, c[0], c[1], c[2], al(u)];
-      if (pa) this.quad(pa, pb, q, r);
-      pa = q;
-      pb = r;
+      const k = w(u) / (Math.sqrt(sx * sx + sy * sy + sz * sz) || 1);
+      corner(q, p[0] + sx * k, p[1] + sy * k, p[2] + sz * k, u, 1, kind, c, al(u));
+      corner(r, p[0] - sx * k, p[1] - sy * k, p[2] - sz * k, u, -1, kind, c, al(u));
+      if (i) this.quad(pa, pb, q, r);
+      [pa, pb, q, r] = [q, r, pa, pb];
     }
   }
 
@@ -376,16 +406,22 @@ export class Sparks {
     const n = pairs.length;
     for (let i = 0; i < n - 1; i++) {
       const [u, v] = [i / (n - 1), (i + 1) / (n - 1)];
-      const p = (pt, t, side) => [pt[0], pt[1], pt[2], t, side, R.trail, c[0], c[1], c[2], alpha * (1 - t) ** 1.5];
-      this.quad(p(pairs[i][1], u, -1), p(pairs[i][0], u, 1), p(pairs[i + 1][1], v, -1), p(pairs[i + 1][0], v, 1));
+      [[pairs[i][1], u, -1], [pairs[i][0], u, 1], [pairs[i + 1][1], v, -1], [pairs[i + 1][0], v, 1]].forEach(([p, t, side], j) => corner(SCRAP[j], p[0], p[1], p[2], t, side, R.trail, c, alpha * (1 - t) ** 1.5));
+      this.quad(...SCRAP);
     }
   }
 
   quad(a, b, c, d) {
     const s = this.ribs;
     if (s.n + 6 > MAX_RIBS) return;
+    const { data } = s;
     const o = s.n * RIB_FLOATS;
-    [a, b, c, c, b, d].forEach((v, i) => s.data.set(v, o + i * RIB_FLOATS));
+    for (let i = 0; i < RIB_FLOATS; i++) {
+      data[o + i] = a[i];
+      data[o + RIB_FLOATS + i] = data[o + RIB_FLOATS * 4 + i] = b[i];
+      data[o + RIB_FLOATS * 2 + i] = data[o + RIB_FLOATS * 3 + i] = c[i];
+      data[o + RIB_FLOATS * 5 + i] = d[i];
+    }
     s.n += 6;
   }
 
@@ -422,38 +458,42 @@ export class Sparks {
       }
       this.groups.push({ model, from, n: this.things.n - from });
     }
-    if (this.things.n) this.things.upload();
+    this.things.upload();
   }
 
-  /** Light seen from above: { x, z, size } is the square it covers. */
-  drawLight(rect) {
+  /** Light and fog of war seen from above. rect: the square they cover, as in the frame values; fog: texture */
+  drawLight(rect, fog) {
     const { glx } = this;
     const { gl } = glx;
-    glx.to(this.light);
+    glx.to(this.glare);
     gl.clearColor(0, 0, 0, 1);
     gl.clear(gl.COLOR_BUFFER_BIT);
-    if (!this.lamps.n) return;
     gl.disable(gl.DEPTH_TEST);
-    gl.disable(gl.CULL_FACE);
-    gl.enable(gl.BLEND);
-    gl.blendFunc(gl.ONE, gl.ONE);
-    glx.use(this.lampProg, { uRect: rect });
-    gl.bindVertexArray(this.lampVao);
-    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.lamps.n);
-    gl.disable(gl.BLEND);
+    glx.cull(false);
+    if (this.lamps.n) {
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.ONE, gl.ONE);
+      glx.use(this.lampProg, { uRect: rect });
+      gl.bindVertexArray(this.lampVao);
+      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.lamps.n);
+      gl.disable(gl.BLEND);
+    }
+    glx.to(this.light);
+    glx.bind(0, this.glare.color);
+    glx.bind(1, fog);
+    glx.use(this.mapProg, { uLamps: 0, uFog: 1 });
+    glx.fullscreen();
   }
 
   drawThings(prog) {
     const { glx } = this;
     const { gl } = glx;
     if (!this.groups.length) return;
-    glx.use(prog);
+    glx.use(prog, { uPlaces: this.things.bind() });
     for (const g of this.groups) {
       let vao = this.thingVaos.get(g.model.id);
-      if (!vao) this.thingVaos.set(g.model.id, (vao = this.models.vao(g.model, { buffer: this.things.buffer, stride: 64, divisor: 1, attrs: [[8, 4, 'FLOAT', 0], [9, 4, 'FLOAT', 16], [10, 4, 'FLOAT', 32], [11, 4, 'FLOAT', 48]] })));
-      gl.bindVertexArray(vao);
-      gl.bindBuffer(gl.ARRAY_BUFFER, this.things.buffer);
-      for (let i = 0; i < 4; i++) gl.vertexAttribPointer(8 + i, 4, gl.FLOAT, false, 64, g.from * 64 + i * 16);
+      if (!vao) this.thingVaos.set(g.model.id, (vao = this.models.vao(g.model, this.numbers)));
+      this.models.bind(vao, g.from);
       glx.set(prog, { uSize: g.model.size });
       gl.drawElementsInstanced(gl.TRIANGLES, g.model.count, g.model.type, 0, g.n);
     }
@@ -491,5 +531,10 @@ export class Sparks {
     }
   }
 }
+/** Fill in one corner of a ribbon: place, way along it, side, kind, colour, opacity. */
+function corner(v, x, y, z, u, side, kind, c, a) {
+  v[0] = x; v[1] = y; v[2] = z; v[3] = u; v[4] = side; v[5] = kind; v[6] = c[0]; v[7] = c[1]; v[8] = c[2]; v[9] = a;
+}
+const SCRAP = Array.from({ length: 4 }, () => new Float32Array(RIB_FLOATS)); // used again and again
 const UP = [0, 1, 0];
 const WHITE = [1, 1, 1];

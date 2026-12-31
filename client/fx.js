@@ -224,7 +224,6 @@ export class Effects {
 
   /** In screen coordinates, above bars and names. */
   drawSpeech(view) {
-    const { c } = view;
     const now = performance.now() / 1000;
     for (const [id, b] of this.words) {
       const age = now - b.born;
@@ -236,24 +235,28 @@ export class Effects {
       if (!view.visible(u)) continue;
       const p = view.over(u, u.radius + 44);
       const k = Math.min(1, age * 9, (b.dur - age) * 5);
-      c.font = 'italic 600 17px "Barlow Condensed", sans-serif';
-      const w = c.measureText(b.text).width + 22;
-      const [x, y] = [p.x - w / 2, p.y - 62 - (1 - k) * 6];
-      c.globalAlpha = k;
-      c.fillStyle = '#f4ecd6';
-      c.strokeStyle = 'rgba(20,16,10,0.85)';
-      c.lineWidth = 2;
-      c.beginPath();
-      c.roundRect(x, y, w, 27, 9);
-      c.moveTo(p.x - 6, y + 26);
-      c.lineTo(p.x, y + 36);
-      c.lineTo(p.x + 6, y + 26);
-      c.stroke();
-      c.fill();
-      c.textAlign = 'center';
-      c.fillStyle = '#2a2118';
-      c.fillText(b.text, p.x, y + 19);
-      c.globalAlpha = 1;
+      const wide = (c) => {
+        c.font = 'italic 600 17px "Barlow Condensed", sans-serif';
+        return c.measureText(b.text).width + 22;
+      };
+      view.dim = k;
+      view.stamp(`speech ${b.text}`, p.x, p.y - 62 - (1 - k) * 6, (c) => [wide(c) / 2 + 2, 2, wide(c) / 2 + 2, 38], (c) => {
+        const w = wide(c);
+        c.fillStyle = '#f4ecd6';
+        c.strokeStyle = 'rgba(20,16,10,0.85)';
+        c.lineWidth = 2;
+        c.beginPath();
+        c.roundRect(-w / 2, 0, w, 27, 9);
+        c.moveTo(-6, 26);
+        c.lineTo(0, 36);
+        c.lineTo(6, 26);
+        c.stroke();
+        c.fill();
+        c.textAlign = 'center';
+        c.fillStyle = '#2a2118';
+        c.fillText(b.text, 0, 19);
+      });
+      view.dim = 1;
     }
   }
 

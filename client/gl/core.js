@@ -1,20 +1,25 @@
 // Thin helpers around WebGL2: programs, textures, render targets, meshes.
+import { GRAIN, makeGrain } from './grain.js';
 
 export class GL {
   /** Returns null if the browser cannot do what the 3D view needs. */
   static create(canvas, options = {}) {
     const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'high-performance', ...options });
     if (!gl) return null;
-    if (!gl.getExtension('EXT_color_buffer_float') && !gl.getExtension('EXT_color_buffer_half_float')) return null;
-    return new GL(gl);
+    const full = gl.getExtension('EXT_color_buffer_float');
+    if (!full && !gl.getExtension('EXT_color_buffer_half_float')) return null;
+    return new GL(gl, full ? 'R11F' : 'RGBA16F');
   }
 
-  constructor(gl) {
+  /** @param {string} bright format for pictures with light brighter than white; R11F takes half the memory traffic */
+  constructor(gl, bright) {
     this.gl = gl;
+    this.bright = bright;
     gl.getExtension('OES_texture_float_linear');
     this.aniso = gl.getExtension('EXT_texture_filter_anisotropic');
     this.empty = gl.createVertexArray();
     this.programs = new Map(); // source -> program
+    makeGrain(this);
   }
 
   /** Name of the graphics card, if the browser tells. */
@@ -68,6 +73,8 @@ export class GL {
     }
     const block = gl.getUniformBlockIndex(prog.p, 'Frame');
     if (block !== gl.INVALID_INDEX) gl.uniformBlockBinding(prog.p, block, 0);
+    gl.useProgram(prog.p);
+    for (const [name, unit] of Object.entries(GRAIN)) if (prog.u[name]) gl.uniform1i(prog.u[name].at, unit);
     for (const s of prog.shaders) gl.deleteShader(s);
     prog.src = prog.shaders = null;
   }
@@ -100,6 +107,10 @@ export class GL {
       const u = prog.u[k];
       if (!u) continue;
       const v = values[k];
+      if (typeof v === 'number') { // most of them are the same as last time
+        if (u.last === v) continue;
+        u.last = v;
+      }
       switch (u.type) {
         case gl.FLOAT: if (u.size > 1) gl.uniform1fv(u.at, v); else gl.uniform1f(u.at, v); break;
         case gl.FLOAT_VEC2: gl.uniform2fv(u.at, v); break;
@@ -114,9 +125,9 @@ export class GL {
   // --- textures ------------------------------------------------------------------------------------------------
 
   /**
-   * @param {{ data?: ArrayBufferView | null, source?: TexImageSource, format?: string, layers?: number, linear?: boolean, repeat?: boolean, mips?: boolean }} o
+   * @param {{ data?: ArrayBufferView | null, source?: TexImageSource, format?: string, layers?: number, linear?: boolean, repeat?: boolean, mips?: boolean, levels?: number }} o
    */
-  texture(w, h, { data = null, source = null, format = 'RGBA8', layers = 0, linear = true, repeat = false, mips = false, compare = false } = {}) {
+  texture(w, h, { data = null, source = null, format = 'RGBA8', layers = 0, linear = true, repeat = false, mips = false, levels = mips ? Math.floor(Math.log2(Math.max(w, h))) + 1 : 1, compare = false } = {}) {
     const { gl } = this;
     const [internal, fmt, type] = {
       RGBA8: [gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE], SRGB8: [gl.SRGB8_ALPHA8, gl.RGBA, gl.UNSIGNED_BYTE], R8: [gl.R8, gl.RED, gl.UNSIGNED_BYTE], RG8: [gl.RG8, gl.RG, gl.UNSIGNED_BYTE],
@@ -126,14 +137,14 @@ export class GL {
     const target = layers ? gl.TEXTURE_2D_ARRAY : gl.TEXTURE_2D;
     const t = gl.createTexture();
     gl.bindTexture(target, t);
-    const levels = mips ? Math.floor(Math.log2(Math.max(w, h))) + 1 : 1;
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
     if (layers) gl.texStorage3D(target, levels, internal, w, h, layers);
     else gl.texStorage2D(target, levels, internal, w, h);
-    if (source) gl.texSubImage2D(target, 0, 0, 0, fmt, type, source);
+    if (layers && data) gl.texSubImage3D(target, 0, 0, 0, 0, w, h, layers, fmt, type, data);
+    else if (source) gl.texSubImage2D(target, 0, 0, 0, fmt, type, source);
     else if (data) gl.texSubImage2D(target, 0, 0, 0, w, h, fmt, type, data);
     if (mips && (source || data)) gl.generateMipmap(target);
-    gl.texParameteri(target, gl.TEXTURE_MIN_FILTER, linear ? (mips ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR) : gl.NEAREST);
+    gl.texParameteri(target, gl.TEXTURE_MIN_FILTER, linear ? (levels > 1 ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR) : gl.NEAREST);
     gl.texParameteri(target, gl.TEXTURE_MAG_FILTER, linear ? gl.LINEAR : gl.NEAREST);
     gl.texParameteri(target, gl.TEXTURE_WRAP_S, repeat ? gl.REPEAT : gl.CLAMP_TO_EDGE);
     gl.texParameteri(target, gl.TEXTURE_WRAP_T, repeat ? gl.REPEAT : gl.CLAMP_TO_EDGE);
@@ -160,8 +171,8 @@ export class GL {
 
   // --- render targets ---------------------------------------------------------------------------------------------
 
-  /** Frame buffer drawing into textures. depth: texture, true (own buffer) or null. */
-  target(color, depth = null, layer = -1) {
+  /** Frame buffer drawing into textures. depth: texture, true (own buffer) or null; second: another texture to draw into. */
+  target(color, depth = null, layer = -1, second = null) {
     const { gl } = this;
     const f = gl.createFramebuffer();
     gl.bindFramebuffer(gl.FRAMEBUFFER, f);
@@ -172,6 +183,10 @@ export class GL {
       gl.drawBuffers([gl.NONE]);
       gl.readBuffer(gl.NONE);
     }
+    if (second) {
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.TEXTURE_2D, second.t, 0);
+      gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
+    }
     let rb = null;
     if (depth === true) {
       rb = gl.createRenderbuffer();
@@ -180,13 +195,13 @@ export class GL {
       gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, rb);
     } else if (depth) gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, depth.t, 0);
     const size = color ?? depth;
-    return { f, rb, w: size.w, h: size.h, color, depth };
+    return { f, rb, w: size.w, h: size.h, color, depth, second };
   }
 
   /** Multisampled target that is resolved into a texture afterwards. */
-  multisampled(w, h, samples, format = 'RGBA16F') {
+  multisampled(w, h, samples, format = this.bright) {
     const { gl } = this;
-    const internal = format === 'RGBA16F' ? gl.RGBA16F : gl.RGBA8;
+    const internal = { RGBA16F: gl.RGBA16F, R11F: gl.R11F_G11F_B10F, RGBA8: gl.RGBA8 }[format];
     const n = Math.min(samples, Math.max(0, ...gl.getInternalformatParameter(gl.RENDERBUFFER, internal, gl.SAMPLES)));
     const f = gl.createFramebuffer();
     gl.bindFramebuffer(gl.FRAMEBUFFER, f);
@@ -201,11 +216,11 @@ export class GL {
     return { f, rbs: rb, w, h, samples: n };
   }
 
-  resolve(from, to) {
+  resolve(from, to, w = from.w, h = from.h) {
     const { gl } = this;
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER, from.f);
     gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, to.f);
-    gl.blitFramebuffer(0, 0, from.w, from.h, 0, 0, to.w, to.h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+    gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
     gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, [gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT]);
   }
 
@@ -258,6 +273,15 @@ export class GL {
     return v;
   }
 
+  /** Leave out the backs of triangles? Every command costs time, so only changes are sent. */
+  cull(on) {
+    if (this.culls === on) return;
+    this.culls = on;
+    const { gl } = this;
+    if (on) gl.enable(gl.CULL_FACE);
+    else gl.disable(gl.CULL_FACE);
+  }
+
   /** A triangle that covers the whole target. */
   fullscreen() {
     const { gl } = this;
@@ -286,7 +310,6 @@ export class Stream {
   upload() {
     const { gl } = this.glx;
     gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer);
-    gl.bufferData(gl.ARRAY_BUFFER, this.data.byteLength, gl.DYNAMIC_DRAW); // a fresh block, the old one may still be in use
-    gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.data, 0, this.n * this.floats);
+    gl.bufferData(gl.ARRAY_BUFFER, this.data, gl.DYNAMIC_DRAW, 0, this.n * this.floats); // a fresh block, the old one may still be in use
   }
 }

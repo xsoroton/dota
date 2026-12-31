@@ -594,33 +594,27 @@ export class Magic extends Effects {
     s.lamp(x, z, r * 3, c, 0.6);
   }
 
-  /** Numbers and words, on the canvas above the picture. */
+  /** Numbers and words above the picture. */
   write(view) {
-    const { c } = view;
-    c.textAlign = 'center';
-    c.lineJoin = 'round';
     const boxes = [];
     for (const t of this.texts) {
       const k = t.age / t.life;
       const pop = t.pop ? 1 + max(0, 0.16 - t.age) * 5 : 1;
       const p = view.toScreen(t.x, t.y, 118 + (t.high ?? 0) + t.up);
-      c.globalAlpha = k > 0.6 ? (1 - k) / 0.4 : 1;
-      c.font = `700 ${t.size * pop}px "Barlow Condensed", sans-serif`;
+      const font = `700 ${t.size}px "Barlow Condensed", sans-serif`;
       if (!t.w) {
-        t.w = c.measureText(t.str).width / pop;
+        view.c.font = font;
+        t.w = view.c.measureText(t.str).width;
         const [dx, dy] = freeSpot(boxes, p.x + t.sx, p.y, t.w, t.size);
         t.sx += dx;
         t.sy = dy;
       }
       const [x, y] = [p.x + t.sx, p.y + t.sy];
       boxes.push([x, y, t.w, t.size]);
-      c.lineWidth = 4;
-      c.strokeStyle = 'rgba(10,8,8,0.85)';
-      c.strokeText(t.str, x, y);
-      c.fillStyle = t.c;
-      c.fillText(t.str, x, y);
+      view.dim = k > 0.6 ? (1 - k) / 0.4 : 1;
+      view.words(t.str, x, y, font, t.c, 4, 'rgba(10,8,8,0.85)', pop);
     }
-    c.globalAlpha = 1;
+    view.dim = 1;
     this.drawSpeech(view);
   }
 

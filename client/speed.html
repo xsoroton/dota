@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>LAN MOBA speed</title>
+<link rel="icon" href="/client/icon.svg" type="image/svg+xml">
+<style>
+html, body { margin: 0; height: 100%; background: #14171c; color: #ece7da; font: 14px/1.4 sans-serif; overflow: hidden; }
+canvas { position: fixed; left: 0; top: 0; }
+#ui { position: fixed; left: 12px; top: 12px; padding: 10px 14px; background: rgba(20, 23, 28, 0.88); border: 1px solid #38414f; border-radius: 4px; user-select: text; }
+#ui p { margin: 0 0 6px; }
+td, th { padding: 2px 18px 2px 0; text-align: right; }
+td:first-child, th:first-child { text-align: left; }
+</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<canvas id="view"></canvas>
+<div id="ui"><p>Loading</p></div>
+<script type="module" src="/client/speed.js"></script>
+</body>
+</html>
