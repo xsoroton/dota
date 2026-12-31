@@ -133,8 +133,13 @@ const LONG = { Space: tr`Space`, Mouse1: tr`Middle button`, Mouse3: tr`Mouse 4 (
 export const label = (code) => SHORT[code] ?? code.replace(/^(Key|Digit)/, '').replace(/^Numpad/, 'Num').replace(/^Mouse(\d+)$/, (_, n) => `M${Number(n) + 1}`);
 export const longLabel = (code) => LONG[code] ?? label(code);
 
+let hidden = false;
+/** A phone has no keys, so no text may name one. */
+export function keyless() { hidden = true; }
+
 /** What to press for an action, '' if it has no key. */
 export function keyFor(settings, action, name = longLabel) {
+  if (hidden) return '';
   const code = keysOf(settings).of[action].find(Boolean);
   return code ? name(code) : '';
 }

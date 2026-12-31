@@ -30,7 +30,7 @@ async function langFor(languages, choice = null) {
 
 /** All texts that go through tr(), in English. */
 function needed() {
-  const client = readdirSync(new URL('../client/', import.meta.url)).filter((f) => f.endsWith('.js') && f !== 'lang.js').map((f) => read(`client/${f}`)).join('\n');
+  const client = ['client/', 'client/mobile/'].flatMap((dir) => readdirSync(new URL(`../${dir}`, import.meta.url)).map((f) => dir + f)).filter((f) => f.endsWith('.js') && f !== 'client/lang.js').map(read).join('\n');
   const marked = all(client, /\btr`([^`]*)`/g).map(keyOf);
   const called = all(read('client/hud.js'), /^const (?:STREAK|MULTI) = (.*);$/gm).flatMap((table) => all(table, /'([^']+)'/g));
   const server = ['session', 'lobby', 'sim/commands', 'sim/economy', 'sim/itemfx', 'sim/creeps', 'sim/world'].map((f) => read(`server/${f}.js`)).join('\n');

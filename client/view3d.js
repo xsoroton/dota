@@ -66,11 +66,15 @@ function modelPrograms(glx, { soft }) {
 }
 
 export class Renderer3D extends Renderer {
-  /** Loads models and grows the land. Returns null if this computer cannot show it. */
-  static async create(stage, overlay, { level = 'auto', progress = () => {} } = {}) {
+  /**
+   * Loads models and grows the land. Returns null if this computer cannot show it.
+   * hand: for the small, dense screen of a phone, what is different there in every one of the LEVELS
+   */
+  static async create(stage, overlay, { level = 'auto', hand = null, progress = () => {} } = {}) {
     const glx = GL.create(stage, { failIfMajorPerformanceCaveat: level === 'auto' });
     if (!glx || (level === 'auto' && SOFTWARE.test(glx.card))) return null;
     const r = new Renderer3D(stage, overlay, glx);
+    r.hand = hand;
     r.setLevel(level);
     // ask for all programs at once: they compile side by side while the models load
     for (const ask of [soilPrograms, modelPrograms, sparkPrograms, postPrograms]) ask(glx, r.o);
@@ -111,11 +115,11 @@ export class Renderer3D extends Renderer {
     this.auto = name === 'auto';
     if (this.auto) {
       const { card } = this.glx;
-      name = SOFTWARE.test(card) ? 'low' : MODEST.test(card) ? 'medium' : 'high';
+      name = SOFTWARE.test(card) ? 'low' : this.hand || MODEST.test(card) ? 'medium' : 'high';
       this.first = null;
     }
     this.levelName = LEVELS[name] ? name : 'medium';
-    this.o = LEVELS[this.levelName];
+    this.o = this.hand ? { ...LEVELS[this.levelName], ...this.hand[this.levelName] } : LEVELS[this.levelName];
     this.governor = new Pace();
     this.part = 1;
     if (this.frame) {
@@ -310,8 +314,9 @@ export class Renderer3D extends Renderer {
     this.now = now;
     this.dt = dt;
     this.g = g;
-    if (!g.sound.busy) this.adapt(g.fps, dt); // while sounds are being made, a slow picture proves nothing
-    this.part = this.o.steady ? this.governor.next(dt) : 1;
+    const k = this.rate / 60;
+    if (!g.sound.busy) this.adapt(g.fps / k, dt); // while sounds are being made, a slow picture proves nothing
+    this.part = this.o.steady ? this.governor.next(dt * k) : 1;
     this.shakeAmount *= Math.exp(-7 * dt);
     const [cx, cy] = [cam.x, cam.y];
     if (g.settings.shake && this.shakeAmount > 0.3) {

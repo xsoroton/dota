@@ -16,7 +16,7 @@ export const REL_COLOR = { self: '#63e06c', ally: '#4fc3e8', enemy: '#f0483a', n
 const HERO_BAR = Object.fromEntries(Object.entries(REL_COLOR).map(([k, v]) => [k, [shade(v, 0.28), shade(v, -0.28)]])); // brighter above
 
 /** Rough physical damage multiplier of lane creeps, for the last-hit helper. */
-const CREEP_TAKES = { melee: 0.89, ranged: 1, siege: 0.5 };
+export const CREEP_TAKES = { melee: 0.89, ranged: 1, siege: 0.5 };
 
 const STATUS = [
   [F.HEX, tr`HEXED`, '#8fe06a'], [F.STUN, tr`STUNNED`, '#ffd24a'], [F.TAUNT, tr`TAUNTED`, '#ff6a4a'], [F.ROOT, tr`ROOTED`, '#8fd8ff'],
@@ -38,6 +38,9 @@ export class Renderer {
     this.fogNow = new Float32Array(TILES * TILES).fill(1);
     this.night = 0;
     this.quality = 1;
+    this.finest = 1.5; // at most this many dots per CSS pixel,
+    this.small = 1; // size of bars and names, and
+    this.rate = 60; // pictures per second to aim for: a phone has its own numbers, see mobile/game.js
     this.slant = 1; // how much shorter ways up and down look, seen from the camera
     this.resize();
     addEventListener('resize', () => this.resize());
@@ -46,7 +49,7 @@ export class Renderer {
   resize() {
     this.w = innerWidth;
     this.h = innerHeight;
-    this.dpr = Math.min(devicePixelRatio || 1, 1.5) * this.quality;
+    this.dpr = Math.min(devicePixelRatio || 1, this.finest) * this.quality;
     this.cv.width = Math.round(this.w * this.dpr);
     this.cv.height = Math.round(this.h * this.dpr);
     this.cv.style.opacity = ''; // the 3D view may have hidden it
@@ -593,8 +596,8 @@ export class Renderer {
     }
     const rel = state.relation(u);
     const boss = u.kind === K.BOSS;
-    const w = boss ? 120 : u.kind === K.COURIER ? 30 : clamp(u.radius * 1.9, 34, 60);
-    const h = boss ? 9 : 5;
+    const w = (boss ? 120 : u.kind === K.COURIER ? 30 : clamp(u.radius * 1.9, 34, 60)) * this.small;
+    const h = Math.round((boss ? 9 : 5) * this.small);
     const p = this.over(u, u.radius + (u.has(F.AIR) ? 88 : boss ? 40 : 26));
     const x = Math.round(p.x - w / 2);
     const y = Math.round(p.y);
@@ -620,22 +623,22 @@ export class Renderer {
   heroBar(u, state) {
     const rel = state.relation(u);
     const mine = rel === 'self';
-    const w = 96;
-    const h = 11;
+    const q = this.small;
+    const [w, h, m] = [96, 11, 4].map((v) => Math.round(v * q)); // m: height of the mana
     const p = this.over(u, u.radius + (u.has(F.AIR) ? 112 : 44) + (u.air ?? 0));
-    const x = Math.round(p.x - w / 2) + 9;
+    const x = Math.round(p.x - w / 2) + Math.round(9 * q);
     const y = Math.round(p.y);
     this.dim = u.fade * (u.has(F.INVIS) ? 0.7 : 1);
     // frame
-    this.slab(x - 2, y - 2, w + 4, h + 8, 'rgba(7,8,10,0.88)');
+    this.slab(x - 2, y - 2, w + 4, h + m + 4, 'rgba(7,8,10,0.88)');
     this.slab(x, y, w, h, 'rgba(40,16,14,0.95)');
     this.slab(x, y, (w * u.shownHp) / u.maxHp, h, '#ffd9a0');
     this.slab(x, y, (w * u.hp) / u.maxHp, h, ...HERO_BAR[rel]);
     // a tick every 250 health
     for (let v = 250; v < u.maxHp; v += 250) this.slab(Math.round(x + (w * v) / u.maxHp), y, v % 1000 ? 1 : 2, v % 1000 ? h * 0.55 : h, 'rgba(0,0,0,0.55)');
-    this.slab(x, y + h + 1, w, 4, '#12203a');
-    if (u.maxMana) this.slab(x, y + h + 1, (w * u.mana) / u.maxMana, 4, '#4a86f0');
-    this.stamp(`level ${u.level} ${u.team}`, x - 11, y + 6, () => [12, 12, 12, 12], (c) => {
+    this.slab(x, y + h + 1, w, m, '#12203a');
+    if (u.maxMana) this.slab(x, y + h + 1, (w * u.mana) / u.maxMana, m, '#4a86f0');
+    this.stamp(`level ${u.level} ${u.team}`, x - 11 * q, y + 6 * q, () => [12, 12, 12, 12], (c) => {
       circle(c, 0, 0, 11);
       c.fillStyle = '#14161b';
       c.fill();
@@ -646,14 +649,14 @@ export class Renderer {
       c.fillStyle = '#ffffff';
       c.font = '700 13px "Barlow Condensed", sans-serif';
       c.fillText(u.level, 0, 4.5);
-    });
+    }, q);
     const player = u.illusion ? { name: tr('Illusion') } : state.players[u.pid];
-    let ty = y - 6;
-    if (player) this.label(player.name, x + w / 2 - 4, ty, 13, mine ? '#e8ffe0' : rel === 'enemy' ? '#ffd8d0' : '#dff4ff');
-    ty -= 14;
+    let ty = y - 6 * q;
+    if (player) this.label(player.name, x + w / 2 - 4, ty, 13 * q, mine ? '#e8ffe0' : rel === 'enemy' ? '#ffd8d0' : '#dff4ff');
+    ty -= 14 * q;
     for (const [flag, text, color] of STATUS) {
       if (!u.has(flag)) continue;
-      this.label(text, x + w / 2 - 4, ty, 14, color);
+      this.label(text, x + w / 2 - 4, ty, 14 * q, color);
       break;
     }
     if (u.has(F.CHANNEL) || (u.casting && u.casting.dur > 700)) {
