@@ -222,7 +222,7 @@ button (`M3`), the side buttons (`M4`, `M5`) and the wheel (`Wh↑`, `Wh↓`) co
 Open the address of the host in the browser of the phone, and hold it sideways. The game notices that it is on a phone or tablet and brings its own
 controls and layout. They give the same orders as mouse and keys, so everybody can play in the same match. On a computer nothing of this appears.
 
-![A fight on a phone: the left thumb walks, the right one shows where the spell shall go](docs/phone.jpg)
+![A match on a phone: the stick on the left, attack, abilities and items on the right](docs/phone.jpg)
 
 | What you want | What you do |
 |---|---|
