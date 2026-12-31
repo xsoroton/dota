@@ -1,7 +1,8 @@
 // Trees, rocks and what grows between them. These are drawn hundreds of times, so they are kept light.
 // Leaves come last in every tree: info.leaves tells where they start, so that weak computers can draw fewer.
 import { add, around, seg } from './anatomy.js';
-import { blade, block, leaf, place, shard, strand, turned, unit } from './geo.js';
+import { STAIRS } from '../../client/gl/frame.js';
+import { blade, block, brick, leaf, place, shard, slab, strand, turned, unit } from './geo.js';
 import { Model } from './model.js';
 import { noise3, random } from './noise.js';
 import { ball, crag, ell, facet, half, rough } from './sdf.js';
@@ -187,7 +188,7 @@ export function dusk_shroom() {
 
 // --- rocks -------------------------------------------------------------------------------------------------------------
 
-const ROCK = { rock: ['#8d8a80', { pat: 'stone' }], dark: ['#6a685f', { pat: 'stone' }], moss: ['#6f9a38', { pat: 'leaf' }], ash: ['#4a4456', { pat: 'stone' }], ash2: ['#37323f', { pat: 'stone' }], violet: ['#a86aff', { pat: 'crystal', glow: 0.4 }], blue: ['#6ae0ff', { pat: 'crystal', glow: 0.4 }], lichen: ['#6a3f63', { pat: 'leaf' }] };
+const ROCK = { rock: ['#8d8a80', { pat: 'stone' }], hewn: ['#8d8a80', { pat: 'hewn' }], basalt: ['#3a3444', { pat: 'hewn' }], dark: ['#6a685f', { pat: 'stone' }], moss: ['#6f9a38', { pat: 'leaf' }], ash: ['#4a4456', { pat: 'stone' }], ash2: ['#37323f', { pat: 'stone' }], gold: ['#c9a04a', { pat: 'metal', rough: 0.45 }], ember: ['#ff6a2a', { glow: 0.8 }], violet: ['#a86aff', { pat: 'crystal', glow: 0.4 }], blue: ['#6ae0ff', { pat: 'crystal', glow: 0.4 }], lichen: ['#6a3f63', { pat: 'leaf' }] };
 function stone(id, h, grid, tris, build) {
   const m = new Model(id, { height: h, dark: 0.74, light: 1.08 });
   m.materials(ROCK);
@@ -200,17 +201,17 @@ function stone(id, h, grid, tris, build) {
 const crags = (m, rng, mat, list) => m.part({ mat, name: 'rock', detail: 0.9 }, list.map(([x, z, r, h, n = 6]) => ['root', crag([x, h * 1.55, z], -14, r * 1.25, n, rng, rng() * 6)]));
 /** Cliffs of Dawn: broken blocks, one above the other, with moss wherever rain and dust can settle. */
 const wall = (m, rng, list) => {
-  m.part({ mat: 'rock', k: 1.5, name: 'rock' }, list.flatMap(([x, z, r, h]) => [0.42, 0.78, 1].map((t, i) => {
+  m.part({ mat: 'rock', k: 0.7, name: 'rock' }, list.flatMap(([x, z, r, h]) => [0.42, 0.78, 1].map((t, i) => {
     const q = r * (1.06 - i * 0.14);
     const y = h * t;
     const at = [x + (rng() - 0.5) * 12 * i, z + (rng() - 0.5) * 12 * i];
-    return ['root', facet(half(ell([at[0], y - h * 0.3, at[1]], [q, h * 0.44, q * 0.92], [0, rng() * 360, 0]), [at[0], y, at[1]], [(rng() - 0.5) * 0.3, 1, (rng() - 0.5) * 0.3]), 22, 0.2, rng)];
+    return ['root', facet(ell([at[0], y - h * 0.3, at[1]], [q * 1.2, h * 0.36, q * 1.05], [(rng() - 0.5) * 24, rng() * 360, (rng() - 0.5) * 24]), 13, 0.42, rng)];
   })));
-  const moss = rgb('#6d9438');
+  const moss = rgb('#5d7c34');
   const pale = rgb('#a39a86');
   m.tone = (p, n, mat) => {
     const f = noise3(p[0] / 17, p[1] / 17, p[2] / 17, 9);
-    const g = min(1, max(0, (n[1] - 0.42 + (f - 0.5) * 0.7) * 5));
+    const g = min(1, max(0, (n[1] - 0.6 + (f - 0.5) * 1.1) * 4));
     const layer = 0.5 + 0.5 * sin(p[1] * 0.16 + f * 3);
     return mix(mix(mat.c, pale, layer * 0.45), moss.map((v) => v * (0.8 + 0.4 * f)), g);
   };
@@ -222,6 +223,140 @@ export const dusk_cliff2 = () => stone('dusk_cliff2', 200, 5.2, 900, (m, rng) =>
 export const rock1 = () => stone('rock1', 40, 2.4, 260, (m, rng) => m.part({ mat: 'rock', k: 0.5 }, [['root', facet(ell([0, 10, 0], [30, 24, 24]), 16, 0.24, rng)], ['root', facet(ell([24, 4, 12], [15, 12, 14]), 12, 0.26, rng)]]));
 export const rock2 = () => stone('rock2', 52, 2.6, 260, (m, rng) => m.part({ mat: 'dark', k: 0.5 }, [['root', facet(ell([0, 15, 0], [22, 34, 20], [8, 0, -10]), 16, 0.24, rng)], ['root', facet(ell([-20, 6, 8], [16, 14, 15]), 12, 0.26, rng)], ['root', facet(ell([14, 4, -16], [13, 10, 13]), 12, 0.26, rng)]]));
 export const rock3 = () => stone('rock3', 22, 1.8, 200, (m, rng) => m.part({ mat: 'rock', k: 0.4 }, [['root', facet(ell([0, 4, 0], [16, 10, 13]), 12, 0.28, rng)], ['root', facet(ell([-17, 2, 6], [9, 6, 8]), 10, 0.28, rng)], ['root', facet(ell([12, 1, 12], [7, 5, 7]), 10, 0.28, rng)]]));
+/** Broken rock in the banks of the river, for both sides: the colour comes from where it lies. */
+const outcrop = (id, list) => () => stone(id, 40, 2.6, 360, (m, rng) => {
+  m.part({ mat: 'hewn', k: 0.6, name: 'rock' }, list.map(([x, z, r, h]) => ['root', facet(ell([x, h * 0.2, z], [r * 1.25, h * 1.05, r], [(rng() - 0.5) * 30, rng() * 360, (rng() - 0.5) * 30]), 12, 0.46, rng)]));
+  m.tone = (p, n, mat) => mat.c.map((v) => v * (0.7 + 0.35 * min(1, max(0, p[1] / 22)) + 0.14 * n[1]));
+});
+export const outcrop1 = outcrop('outcrop1', [[0, 0, 28, 30], [36, 10, 18, 17], [-30, 16, 20, 21], [10, -28, 15, 12]]);
+export const outcrop2 = outcrop('outcrop2', [[-6, 0, 22, 22], [24, -10, 24, 32], [54, 8, 14, 12], [-36, 6, 15, 13]]);
+
+// --- hewn stone: stairs, walls and what stands beside them, see "ways up to high ground" in client/gl/furnish.js
+
+const STONES = ['#8f8a77', '#979079', '#898875', '#86887a', '#9c937c', '#8d8672'].map(rgb);
+const stoneOf = (rng, a, b) => { const k = a + rng() * (b - a); return STONES[Math.floor(rng() * STONES.length)].map((v) => v * k); };
+/** A flat stone seen from above: outline [[x, z], ...] around it, height of its top, how far down it goes. No underside. */
+function flagstone(outline, y, deep, edge) {
+  const n = outline.length;
+  const mid = [0, 1].map((k) => outline.reduce((s, p) => s + p[k], 0) / n);
+  const pos = [];
+  const tri = [];
+  for (const [r, h] of [[edge, 0], [0, -edge * 0.8], [0, -deep]]) {
+    for (const [x, z] of outline) {
+      const l = Math.hypot(x - mid[0], z - mid[1]);
+      pos.push(x - ((x - mid[0]) / l) * r, y + h, z - Math.sign(z - mid[1]) * Math.min(r, Math.abs(z - mid[1])));
+    }
+  }
+  for (let i = 1; i < n - 1; i++) tri.push(0, i, i + 1);
+  for (let k = 0; k < 2; k++) for (let i = 0; i < n; i++) {
+    const [p, q, j] = [k * n, (k + 1) * n, (i + 1) % n];
+    tri.push(p + i, q + i, p + j, p + j, q + i, q + j);
+  }
+  return { pos, tri, uv: new Array((pos.length / 3) * 2).fill(0), crease: 24 };
+}
+/** Outline of a worn, almost rectangular stone. Runs around so that its top looks up. */
+function worn(x0, x1, z0, z1, rng, chip, wave = 2) {
+  const c = () => (rng() < 0.6 ? 2 + rng() * chip * 0.4 : chip * (0.5 + rng() * 0.6));
+  const j = () => (rng() - 0.5) * wave;
+  const out = [];
+  for (const [x, z, sx, sz] of [[x0, z0, 1, 1], [x0, z1, 1, -1], [x1, z1, -1, -1], [x1, z0, -1, 1]]) {
+    const [p, q] = [[x + sx * c() + j() * 0.3, z + j()], [x + j() * 0.5, z + sz * Math.min(c(), (z1 - z0) * 0.35)]];
+    out.push(...(sx === sz ? [p, q] : [q, p]));
+  }
+  return out;
+}
+/** Lay a flat stone: darker and mossy at the back where dirt gathers, worn bright along its front (+z). */
+function lay(m, outline, y, deep, edge, rng, moss = 0.5) {
+  const c = stoneOf(rng, 0.88, 1.08);
+  const zs = outline.map((p) => p[1]);
+  const [z0, z1] = [min(...zs), max(...zs)];
+  const green = rgb('#5b6638');
+  m.geo({ mat: 'hewn', bone: 'root', color: (u, v, p) => {
+    const t = max(0, min(1, (p[2] - z0) / (z1 - z0)));
+    const low = max(0, (y - edge - p[1]) / deep);
+    return mix(c.map((v) => v * (0.62 + 0.46 * t) * (1 - 0.72 * low)), green, moss * (1 - t) ** 2 * (1 - low));
+  } }, flagstone(outline, y, deep, edge));
+}
+/** A squared block whose corners are not quite where they should be. Half sizes. */
+function hewn(at, size, rng, { rot = null, off = 0.07, bevel = 3, top = 1 } = {}) {
+  const b = brick(size, bevel);
+  const move = Array.from({ length: 8 }, (_, i) => size.map((v, k) => (rng() - 0.5) * 2 * off * v + (k !== 1 && i & 2 ? (i & (1 << k) ? 1 : -1) * v * (top - 1) : 0)));
+  for (let i = 0; i < 24; i++) for (let k = 0; k < 3; k++) b.pos[i * 3 + k] += move[i % 8][k];
+  return place(b, { at, rot });
+}
+function pile(m, rng, mat, list, { moss = 0.4, low = 0, high = 100 } = {}) {
+  const green = rgb('#66763c');
+  for (const [at, size, o] of list) {
+    const c = stoneOf(rng, 1.02, 1.16);
+    const up = at[1] + size[1] * 0.6;
+    m.geo({ mat, bone: 'root', color: (u, v, p) => mix(c.map((v) => v * (0.62 + 0.4 * min(1, max(0, (p[1] - low) / (high - low))))), green, p[1] > up ? moss * noise3(p[0] / 19, p[1] / 19, p[2] / 19, 4) : 0) }, hewn(at, size, rng, o));
+  }
+}
+const masonry = (id, top, build) => () => {
+  const m = new Model(id, { height: top, dark: 0.74, light: 1.08 });
+  m.materials(ROCK);
+  m.bone('root', null, [0, 0, 0]);
+  build(m, random(id.length * 13 + top));
+  Object.assign(m.info, { rig: 'prop', top });
+  return m;
+};
+
+/** The stairs into a base. Their front looks along z, their middle is half way up: see STAIRS in client/gl/land.js. */
+export const stairs = masonry('stairs', 40, (m, rng) => {
+  const { half, run, rise, steps } = STAIRS;
+  const row = (z0, z1, y, wide, k) => {
+    const n = 4 + Math.floor(rng() * 2.6);
+    const w = Array.from({ length: n }, () => 0.6 + rng());
+    const sum = w.reduce((a, b) => a + b, 0);
+    let x = -wide;
+    for (const q of w) {
+      const to = x + (q / sum) * wide * 2;
+      const f = (rng() - 0.5) * 5;
+      lay(m, worn(x + 0.8, to - 0.8, z0 - 5, z1 + f, rng, 9), y + (rng() - 0.5) * 2.4, 30, 2.6, rng, k);
+      x = to;
+    }
+  };
+  const d = run / steps;
+  row(run / 2 + 1, run / 2 + 40, -rise / 2 + 1.5, half - 26, 0.35);
+  for (let i = 0; i < steps; i++) row(run / 2 - (i + 1) * d, run / 2 - i * d, -rise / 2 + ((i + 0.5) * rise) / steps - 1, half + (rng() - 0.5) * 8, 0.55);
+  row(-run / 2 - 44, -run / 2, rise / 2 + 1.5, half - 8, 0.35);
+});
+/** Beside the stairs: two blocks that go down with them. */
+export const cheek = masonry('cheek', 90, (m, rng) => {
+  const { run, rise } = STAIRS;
+  pile(m, rng, 'hewn', [[0.09, 0.14], [0.37, 0.14]].map(([z, l]) => [[(rng() - 0.5) * 4, -z * rise - 14, z * run], [24, 36, l * run * 0.97], { rot: [(rng() - 0.5) * 4, (rng() - 0.5) * 5, 0], bevel: 4 }]), { low: -rise / 2 - 10, high: 20, moss: 0.5 });
+});
+/** The wall around a base: 0 is the low ground, the high ground behind it lies at STAIRS.rise. */
+const wallOf = (id, list) => masonry(id, 200, (m, rng) => pile(m, rng, 'hewn', list, { low: -10, high: 150 }));
+export const wall1 = wallOf('wall1', [
+  [[0, 8, 4], [74, 22, 30], { bevel: 4 }], [[-35, 60, 0], [36, 32, 25]], [[37, 58, 1], [35, 30, 24]], [[-18, 118, -1], [54, 28, 23]], [[54, 116, 0], [18, 27, 24]],
+  [[-44, 164, 0], [28, 18, 22]], [[22, 163, -1], [38, 18, 23]], [[-2, 189, 0], [75, 9, 29], { bevel: 4, rot: [0, 0, 0.8] }]]);
+export const wall2 = wallOf('wall2', [
+  [[0, 8, 4], [72, 22, 31], { bevel: 4 }], [[-36, 60, 0], [35, 32, 25]], [[34, 56, 2], [36, 28, 25]], [[-40, 118, -1], [32, 28, 23]], [[22, 108, 0], [30, 26, 24], { rot: [0, 4, -3] }],
+  [[-42, 166, 0], [27, 20, 23], { rot: [0, -5, 2] }], [[14, 152, 2], [22, 18, 20], { rot: [0, 12, -6] }], [[60, 90, 6], [14, 12, 17], { rot: [8, 20, -14] }]]);
+/** At the top of the stairs. Dawn: a tall smooth fin of pale stone. */
+export const dawn_pillar = masonry('dawn_pillar', 330, (m, rng) => {
+  pile(m, rng, 'hewn', [[[0, 12, 0], [42, 26, 42], { bevel: 5 }], [[0, 96, 0], [33, 60, 33], { bevel: 5, top: 0.92, off: 0.03 }], [[0, 164, 0], [39, 12, 39], { bevel: 4, off: 0.03 }]], { low: -10, high: 150 });
+  const fin = [-30, 0, 28, 0, 32, 36, 29, 76, 15, 122, -12, 166, -24, 176, -17, 142, -15, 104, -24, 62, -32, 28];
+  const c = rgb('#b8a992');
+  m.geo({ mat: 'hewn', bone: 'root', color: (u, v, p) => c.map((v) => v * (0.8 + 0.26 * min(1, (p[1] - 170) / 90))) }, place(slab(fin, 20, { edge: 6, lip: 12 }), { at: [0, 174, 0] }));
+  m.geo({ mat: 'gold', bone: 'root' }, place(slab([-9, 20, 9, 20, 13, 40, 9, 70, 0, 92, -5, 70, -11, 40], 21, { edge: 2 }), { at: [0, 174, 0] }));
+});
+/** Dusk: broken basalt with fire inside. */
+export const dusk_pillar = masonry('dusk_pillar', 300, (m, rng) => {
+  pile(m, rng, 'basalt', [[[0, 12, 0], [44, 26, 44], { bevel: 5 }], [[0, 92, 0], [32, 56, 32], { bevel: 5, top: 0.9, off: 0.06 }], [[0, 170, 0], [38, 13, 38], { bevel: 5, off: 0.06 }]], { low: -10, high: 150, moss: 0 });
+  m.geo({ mat: 'ember', bone: 'root' }, place(brick([27, 5, 27], 1), { at: [0, 153, 0] }));
+  for (const [x, z, h, r, a, b] of [[0, 0, 124, 17, 3, -4], [25, 20, 66, 9, -16, 14], [-24, 22, 74, 9, 15, 13], [22, -24, 58, 9, -14, -14], [-24, -22, 50, 8, 14, -15]]) m.geo({ mat: 'basalt', bone: 'root' }, place(shard(h, r, { sides: 5, base: 0.7, cut: 0.6, seed: h }), { at: [x, 178, z], rot: [b, 0, a] }));
+});
+/** Long thin stones that lie across a sandy way down to the river. */
+const plank = (id, l, d) => masonry(id, 10, (m, rng) => lay(m, worn(-l, l, -d, d, rng, 13, 5), 5, 16, 2.4, rng, 0.3));
+export const plank1 = plank('plank1', 74, 15);
+export const plank2 = plank('plank2', 52, 14);
+export const plank3 = plank('plank3', 32, 12);
+/** Large squared blocks at the sides of such a way. */
+export const blocks1 = masonry('blocks1', 60, (m, rng) => pile(m, rng, 'hewn', [[[0, 14, 0], [31, 30, 28], { bevel: 5, rot: [3, 6, -3], off: 0.12 }], [[10, 1, 47], [25, 20, 19], { bevel: 4, rot: [-4, -12, 5], off: 0.12 }]], { low: -20, high: 40, moss: 0.7 }));
+export const blocks2 = masonry('blocks2', 66, (m, rng) => pile(m, rng, 'hewn', [[[0, 6, 0], [36, 24, 27], { bevel: 5, rot: [2, -5, 3], off: 0.12 }], [[-7, 42, -2], [23, 17, 21], { bevel: 4, rot: [0, 17, -3], off: 0.12 }]], { low: -20, high: 50, moss: 0.7 }));
+export const blocks3 = masonry('blocks3', 40, (m, rng) => pile(m, rng, 'hewn', [[[0, 6, 0], [24, 20, 22], { bevel: 4, rot: [6, 20, 8], off: 0.14 }]], { low: -20, high: 30, moss: 0.7 }));
 export const crystals = () => stone('crystals', 60, 2.4, 160, (m, rng) => {
   m.part({ mat: 'dark', k: 0.5 }, [['root', facet(ell([0, 2, 0], [24, 10, 20]), 12, 0.28, rng)]]);
   m.geo({ mat: 'blue', bone: 'root' }, ...[[0, 0, 50, 8, 2, 4], [10, 6, 34, 6, 26, 10], [-10, 4, 38, 6.4, -22, 8], [3, -9, 28, 5, 8, -28], [-6, 10, 22, 5, -14, 30]].map(([x, z, l, r, a, b]) => place(shard(l, r, { sides: 6, seed: l }), { at: [x, 4, z], rot: [b, 0, -a] })));

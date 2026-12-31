@@ -1,6 +1,6 @@
 // The look of the ground: ten surfaces painted by the graphics card when the game loads, and the shaders that
 // mix them and draw the water.
-import { FRAME, LIGHT, NOISE } from './shaders.js';
+import { FRAME, LIGHT, NOISE, SHROUD } from './shaders.js';
 
 const SIZE = 512;
 /** Order of the painted surfaces. */
@@ -163,7 +163,7 @@ const SURFACES = [
   ['TURF', [0.17, 0.15, 0.08, 0.21, 0.32, 0.11, 0.36, 0.45, 0.17, 0.56, 0.62, 0.27]],
   ['LITTER', [0.17, 0.15, 0.08, 0.30, 0.36, 0.12, 0.42, 0.31, 0.13, 0.22, 0.30, 0.10]],
   ['EARTH', [0.42, 0.31, 0.19, 0.60, 0.47, 0.30, 0.62, 0.58, 0.50], 0.5], // how many cracks
-  ['SLABS', [0.57, 0.52, 0.42, 0.70, 0.65, 0.53, 0.27, 0.31, 0.14], 7], // rows
+  ['SLABS', [0.55, 0.53, 0.43, 0.66, 0.63, 0.52, 0.35, 0.36, 0.21], 7], // rows
   ['EARTH', [0.47, 0.42, 0.29, 0.62, 0.56, 0.40, 0.50, 0.53, 0.50], 0],
   ['ROCK', [0.30, 0.29, 0.27, 0.56, 0.54, 0.49]],
   ['TURF', [0.15, 0.11, 0.13, 0.26, 0.19, 0.27, 0.38, 0.27, 0.36, 0.62, 0.40, 0.50]],
@@ -223,7 +223,7 @@ export function paintSoil(glx, { paint, slopes }) {
 export const FIELD = `
 uniform sampler2D uField1; // distance to a lane, to the river (positive on the side of Dawn), to a path; forest
 uniform sampler2D uField2; // distance to the middle of a base, a camp, a boss pit; cliffs
-uniform sampler2D uHeight; // height, slope x, slope z
+uniform sampler2D uHeight; // height, slope x, slope z, how much higher than its surroundings
 uniform vec3 uFieldAt;
 vec2 fieldUv(vec2 p) { return (p - uFieldAt.xy) * uFieldAt.z; }
 `;
@@ -267,7 +267,7 @@ void main() {
   #ifdef BAKE
   vP.xz = uPlace.xy + gl_FragCoord.xy * uPlace.z;
   vec2 uv = fieldUv(vP.xz);
-  vec3 land = texture(uHeight, uv).xyz;
+  vec4 land = texture(uHeight, uv);
   vP.y = land.x;
   vN = normalize(vec3(-land.y, 1.0, -land.z));
   gFine = log2(uPlace.z) + ${Math.log2(SIZE)}.0;
@@ -277,6 +277,7 @@ void main() {
   vec2 gX = dFdx(vP.xz), gY = dFdy(vP.xz);
   gFine = 0.5 * log2(abs(gX.x * gY.y - gX.y * gY.x)) + ${Math.log2(SIZE)}.0;
   vec2 uv = fieldUv(vP.xz);
+  vec4 land = texture(uHeight, uv);
   #endif
   vec4 f1 = texture(uField1, uv), f2 = texture(uField2, uv);
   float big = vnoise(vP.xz / 420.0), mid = vnoise(vP.xz / 130.0 + 9.0), small = vnoise(vP.xz / 34.0);
@@ -284,47 +285,53 @@ void main() {
   float river = f1.y + (big - 0.5) * 240.0 + n * 160.0;
   float dawn = smoothstep(-90.0, 90.0, river);
   float lane = f1.x + n * 96.0;
-  float bank = abs(f1.y) + n * 110.0;
 
   float road = 1.0 - smoothstep(158.0, 226.0, lane);
   float path = (1.0 - smoothstep(34.0, 104.0, f1.z + n * 80.0)) * 0.9;
   float camp = 1.0 - smoothstep(150.0, 268.0, f2.y + n * 130.0);
   float woods = smoothstep(0.2, 0.62, f1.w + n * 0.3);
-  float sand = 1.0 - smoothstep(345.0, 455.0, bank);
-  float pit = 1.0 - smoothstep(300.0, 392.0, f2.z + n * 70.0);
-  float yard = 1.0 - smoothstep(1880.0, 1975.0, f2.x + n * 34.0);
+  float sand = 1.0 - smoothstep(uMisc.y + 11.0, uMisc.y + 27.0, vP.y + n * 16.0); // only there is the land so low
+  float yard = 1.0 - smoothstep(1935.0, 1995.0, f2.x + n * 34.0);
   float worn = smoothstep(0.47, 0.66, big * 0.6 + mid * 0.4);              // grass between the stones of a base
   float court = yard * max(max(1.0 - smoothstep(150.0, 260.0, lane), 1.0 - smoothstep(760.0, 1180.0, f2.x + n * 220.0)), worn * 0.9);
-  float steep = smoothstep(0.80, 0.62, vN.y);
+  float rough = 0.92, ao;
+  // high ground: bare earth where it is steep, dark at the foot, a light edge at the top
+  float up = vN.y / length(vN), way = max(road, step(f1.z, 120.0));
+  court = max(court, road * smoothstep(2600.0, 2360.0, f2.x + n * 260.0) * step(2215.0, f2.x)); // paving goes on at the foot of the steps
+  float steep = smoothstep(0.975, 0.90, up + n * 0.07) * (1.0 - way) * smoothstep(2015.0, 2050.0, f2.x); // not behind the wall of a base
+  float foot = smoothstep(-5.0, -30.0, land.w), edge = smoothstep(7.0, 20.0, land.w + n * 8.0);
 
   vec4 c = vec4(0.0, 0.0, 0.0, -1.0);
   vec2 s = vec2(0.0);
   float wild = 1.0 - max(max(road * 0.0, sand * step(0.99, sand)), court * step(0.99, court));
-  if (dawn > 0.0) put(c, s, ${LAYER.grass}.0, wild, 330.0);
-  if (dawn < 1.0) put(c, s, ${LAYER.heath}.0, wild * (1.0 - dawn), 330.0);
-  put(c, s, ${LAYER.woods}.0, woods * dawn, 300.0);
-  put(c, s, ${LAYER.ashwoods}.0, woods * (1.0 - dawn), 300.0);
-  float bare = max(max(path * (1.0 - woods * 0.4), camp), road) * (1.0 - court);
-  put(c, s, ${LAYER.dirt}.0, bare * dawn, 460.0);
-  put(c, s, ${LAYER.ashroad}.0, bare * (1.0 - dawn), 460.0);
+  bool sunny = dawn > 0.5; // the two sides only meet under water, so every place needs the surfaces of one of them
+  #define SIDE(a, b) (sunny ? a : b)
+  put(c, s, SIDE(${LAYER.grass}.0, ${LAYER.heath}.0), wild, 330.0);
+  put(c, s, SIDE(${LAYER.woods}.0, ${LAYER.ashwoods}.0), woods, 300.0);
+  float bare = max(max(path * (1.0 - woods * 0.4), camp), max(road, steep)) * (1.0 - court); // slopes, too, are bare earth
+  put(c, s, SIDE(${LAYER.dirt}.0, ${LAYER.ashroad}.0), bare, 460.0);
   // what is left of an old road
   float old = road * smoothstep(0.44, 0.86, vnoise(vP.xz / 270.0 + 41.0) + n * 0.5) * (1.0 - court) * (1.0 - sand);
-  put(c, s, ${LAYER.cobbles}.0, old * dawn * 0.8, 380.0);
-  put(c, s, ${LAYER.slabs}.0, old * (1.0 - dawn) * 0.8, 330.0);
-  put(c, s, ${LAYER.sand}.0, max(sand, pit), 420.0);
-  put(c, s, ${LAYER.flags}.0, court * dawn, 470.0);
-  put(c, s, ${LAYER.slabs}.0, court * (1.0 - dawn), 520.0);
-  float rock = max(steep, smoothstep(0.45, 0.9, f2.w + n * 0.4));
+  put(c, s, SIDE(${LAYER.cobbles}.0, ${LAYER.slabs}.0), old * 0.8, SIDE(380.0, 330.0));
+  sand = max(sand, smoothstep(0.99, 0.95, up) * way * smoothstep(20.0, -14.0, vP.y + n * 30.0) * step(2600.0, f2.x)); // and on the ways down to the river
+  put(c, s, ${LAYER.sand}.0, sand, 420.0);
+  put(c, s, SIDE(${LAYER.flags}.0, ${LAYER.slabs}.0), court, SIDE(470.0, 520.0));
+  float rock = smoothstep(0.45, 0.9, f2.w + n * 0.4);
   put(c, s, ${LAYER.rock}.0, rock, 480.0);
 
-  vec3 base = pow(c.rgb, vec3(2.2)) * mix(vec3(1.0), mix(vec3(0.24, 0.21, 0.31), vec3(0.8, 0.8, 0.72), dawn), rock);
+  vec3 base = pow(c.rgb, vec3(2.2)) * mix(vec3(1.0), mix(vec3(0.24, 0.21, 0.31), vec3(0.8, 0.8, 0.72), dawn), smoothstep(0.0, 0.5, rock))
+    * mix(vec3(1.0), vec3(0.62, 0.56, 0.72), sand * (1.0 - dawn));
+  ao = 0.55 + 0.5 * clamp(c.a, 0.0, 1.0);
   // nothing in nature has one colour
   base *= mix(vec3(0.80, 0.92, 0.78), vec3(1.16, 1.08, 0.94), big) * (0.80 + 0.4 * mid);
+  float verge = smoothstep(330.0, 225.0, lane) * (1.0 - bare) * (1.0 - court) * (1.0 - woods) * wild; // dry grass along the roads
+  base *= mix(vec3(1.0), mix(vec3(1.12, 1.0, 0.92), vec3(1.5, 1.2, 0.95), dawn), verge * 0.8);
   base *= mix(0.80, 0.62, max(court, max(road, bare)) * dawn); // figures and spells should stand out against the ground
   // tracks of a thousand marches in the middle of the road
   base *= 1.0 - 0.17 * road * smoothstep(0.35, 0.75, vnoise(vec2(f1.x * 0.055, big * 9.0))) * (1.0 - court);
   base *= mix(1.0, 0.56, smoothstep(0.15, 0.9, f1.w));
-  float rough = 0.92, ao = 0.55 + 0.5 * clamp(c.a, 0.0, 1.0);
+  base = mix(base, base * vec3(1.42, 1.34, 1.16) + 0.012, edge * (1.0 - max(rock, max(steep, court))));
+  base *= (1.0 - 0.55 * foot) * (1.0 + steep * (0.62 * vnoise(vec2((vP.x + vP.z) / 150.0, vP.y / 7.0 + n * 1.5)) - 0.38)); // layers of earth
   vec3 glow = vec3(0.0);
 
   // rings around the ancients and fountains, which stand in the bases
@@ -359,7 +366,7 @@ void main() {
   rough = mix(rough, 0.42, wet * step(deep, 1.0));
   #ifdef BAKE
   oBase = vec4(base, clamp(ao, 0.0, 1.0));
-  oMore = vec4(s * 0.5 + 0.5, marks);
+  oMore = vec4(clamp(s, -1.0, 1.0) * 0.5 + 0.5, marks);
   #else
 
   vec3 N = normalize(vec3(vN.x, vN.y, vN.z) + vec3(-s.x, 0.0, -s.y) * 0.95 * uMisc.z);
@@ -437,7 +444,7 @@ void main() {
     col += base.rgb * uSunCol.rgb * (sh * k * k * k * k * 1.7 * smoothstep(0.0, 8.0, deep));
   }
   // what the team cannot see is dim and grey
-  vec3 dark = mix(vec3(dot(col, vec3(0.3, 0.55, 0.15))), col, 0.45) * mix(vec3(0.30, 0.36, 0.48), vec3(0.34, 0.38, 0.52), uNight);
+  vec3 dark = mix(vec3(dot(col, vec3(0.3, 0.55, 0.15))), col, ${SHROUD.keep}) * mix(${SHROUD.day}, ${SHROUD.night}, uNight);
   o = vec4(mix(col, dark, smoothstep(0.0, 1.0, lit.a)), 1.0);
 }`;
 
@@ -479,7 +486,7 @@ void main() {
   float h = texture(uHeight, fieldUv(vP.xz)).r;
   float deep = uMisc.y - h;
   if (deep < -3.0) discard;
-  vec2 w = waves(vP.xz) * 3.0;
+  vec2 w = waves(vP.xz) * 1.15;
   vec3 N = normalize(vec3(-w.x, 0.115, -w.y));
   vec3 V = normalize(uEye.xyz - vP);
   float nv = max(dot(N, V), 0.0);
@@ -488,7 +495,7 @@ void main() {
   vec3 local = localLight(vP, N);
   vec3 lit = uSunCol.rgb * (0.35 + 0.65 * sh) * 0.5 + uSky.rgb + local;
   float d = clamp(deep / 26.0, 0.0, 1.0);
-  vec3 body = mix(vec3(0.10, 0.30, 0.30), vec3(0.015, 0.105, 0.155), d) * lit * 0.62;
+  vec3 body = mix(vec3(0.10, 0.36, 0.33), vec3(0.010, 0.120, 0.190), d) * lit * 0.68;
   vec3 R = reflect(-V, N);
   vec3 sky = mix(uSky.rgb * 0.8, uSky.rgb * 2.1 + uSunCol.rgb * 0.05, smoothstep(0.0, 0.8, R.y));
   float shine = max(dot(normalize(uSun.xyz + V), N), 0.0);
@@ -503,7 +510,7 @@ void main() {
     foam = smoothstep(7.0, 0.5, edge) * (0.35 + 0.65 * ripple) * smoothstep(0.36, 0.58, vnoise(q * 0.09 + uTime * 0.2) * 0.6 + vnoise(q.yx * 0.21 - uTime * 0.3) * 0.4);
   }
   float streak = vnoise(vec2(q.x * 0.0052 - uTime * 0.42, q.y * 0.075)) * 0.6 + vnoise(vec2(q.x * 0.016 - uTime * 0.8, q.y * 0.17 + 5.0)) * 0.4;
-  foam += smoothstep(0.58, 0.95, streak) * 0.2 * d;
+  foam += smoothstep(0.58, 0.95, streak) * 0.11 * d;
   c = mix(c, vec3(0.62, 0.72, 0.72) * lit, clamp(foam, 0.0, 1.0) * 0.75);
   float a = clamp(smoothstep(-1.5, 3.0, deep) * (0.42 + 0.5 * d) + foam * 0.5 + fres * 0.3, 0.0, 1.0) * smoothstep(-3.0, 0.0, deep);
   o = vec4(shroud(c, vP.xz) * a, a);

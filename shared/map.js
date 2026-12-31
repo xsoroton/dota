@@ -133,10 +133,14 @@ export const PATHS = [...DAWN_PATHS, ...DAWN_PATHS.map((p) => p.map(mirrorPt))];
 
 export const laneDist = (x, y) => Math.min(polyDist(x, y, TOP), polyDist(x, y, MID), polyDist(x, y, BOT));
 export const riverDist = (x, y) => polyDist(x, y, RIVER);
+/** Natural, uneven edges. */
+const wobble = (x, y) => (noise2(x / 420, y / 420, 7) - 0.5) * 130;
+/** For the pictures: distance to the river, uneven like its bank. High ground begins at RIVER_HALF, on a lane 40 earlier. */
+export const bankDist = (x, y) => riverDist(x, y) - (y > WORLD / 2 ? wobble(WORLD - x, WORLD - y) : wobble(x, y)) * 0.5;
 
 function classify(x, y, tx, ty) {
   if (tx < 2 || ty < 2 || tx >= TILES - 2 || ty >= TILES - 2) return T.CLIFF;
-  const wob = (noise2(x / 420, y / 420, 7) - 0.5) * 130; // natural, uneven edges
+  const wob = wobble(x, y);
   const dLane = laneDist(x, y);
 
   for (const [bx, by] of BASE_CENTER) {

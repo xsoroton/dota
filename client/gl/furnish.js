@@ -1,6 +1,8 @@
 // Puts trees, rocks, plants, lamps and the homes of monsters on the land. Always the same, thanks to seeded random numbers.
 import { CELL, CELLS, TILES, WORLD } from '/shared/constants.js';
 import { BASE_CENTER, BOSS_PITS, CAMPS, LANE_GEO, PATHS, RUNE_SPOTS, T } from '/shared/map.js';
+import { EDGES, ramps, walled } from '../ramps.js';
+import { STAIRS, WATER } from './frame.js';
 import { hash2, mulberry32, noise2 } from '/shared/util.js';
 
 const { PI } = Math;
@@ -50,12 +52,15 @@ export function furnish(land, s, detail) {
     }
   }
 
+  const ways = ramps();
+
   // --- cliffs ----------------------------------------------------------------------------------------------
   for (let ty = 0; ty < TILES; ty++) {
     for (let tx = 0; tx < TILES; tx++) {
       if (tiles[ty * TILES + tx] !== T.CLIFF) continue;
       const rim = tx < 2 || ty < 2 || tx >= TILES - 2 || ty >= TILES - 2;
       if ((tx + ty) % 2 && rng() < 0.45) continue;
+      if (!rim && walled(tx * 100 + 50, ty * 100 + 50)) continue;
       const [x, y] = [(tx + 0.5) * 100 + (rng() - 0.5) * 26, (ty + 0.5) * 100 + (rng() - 0.5) * 26];
       const dawn = land.isDawn(x, y);
       const k = (rim ? 0.95 : 0.7) + rng() * 0.22;
@@ -69,6 +74,41 @@ export function furnish(land, s, detail) {
     }
   }
 
+  // --- ways up to high ground ------------------------------------------------------------------------------
+  for (const w of ways) {
+    const dawn = land.isDawn(w.x, w.y);
+    const tone = (a, b) => shade(a, b).map((v, i) => v * (dawn ? [1, 1, 1] : [0.40, 0.355, 0.56])[i]);
+    /** a: across the way, u: up the way, turn: from looking downhill, y: height, from the ground if it is not given */
+    const at = (id, a, u, turn, o, y = null) => {
+      const [px, py] = [w.x - w.uy * a + w.ux * u, w.y + w.ux * a + w.uy * u];
+      s.add(id, px, y ?? land.at(px, py) - (o.sink ?? 0), py, { yaw: Math.atan2(-w.ux, -w.uy) + turn, ...o });
+    };
+    if (w.base) { // fitted stairs between two pillars, and the wall that goes on from there around the base
+      at('stairs', 0, 0, 0, { tint: tone(1, 1) }, STAIRS.rise / 2);
+      for (const side of [-1, 1]) at('cheek', side * (w.half + 24), 0, 0, { tint: tone(0.95, 1.08) }, STAIRS.rise / 2);
+      for (const [kind, a, u, turn] of EDGES) at({ pillar: dawn ? 'dawn_pillar' : 'dusk_pillar', wall: 'wall1', ruin: 'wall2' }[kind], a, u, turn, { tint: tone(0.95, 1.07) }, 0);
+      continue;
+    }
+    // sand with long stones across it, held by blocks at both sides
+    const rows = Math.round(w.run / 34);
+    for (let r = 0; r < rows; r++) {
+      const u = ((r + 0.5) / rows - 0.5) * w.run;
+      for (let a = -w.half + rng() * 40; a < w.half - 30;) {
+        const id = pick(w.half > 150 ? ['plank1', 'plank1', 'plank2', 'plank3'] : ['plank2', 'plank2', 'plank3']);
+        const k = 0.9 + rng() * 0.3;
+        const wide = { plank1: 74, plank2: 52, plank3: 32 }[id] * k;
+        if (a + wide * 2 < w.half + 25 && rng() > 0.12) at(id, a + wide, u + (rng() - 0.5) * 9, (rng() - 0.5) * 0.2 + (rng() < 0.5 ? PI : 0), { s: k, tilt: (rng() - 0.5) * 0.08, roll: (rng() - 0.5) * 0.06, tint: tone(0.9, 1.12), sink: 1 });
+        a += wide * 2 + 3 + rng() ** 2 * 60;
+      }
+    }
+    for (const side of [-1, 1]) {
+      const out = side * (w.half + 26);
+      const list = w.half > 150 ? [['blocks2', 58, 1], ['blocks1', -4, 1], ['blocks3', -66, 1.05]] : [['blocks1', 44, 0.8], ['blocks3', -28, 0.95]];
+      for (const [id, u, k] of list) at(id, out + side * rng() * 9, u + (rng() - 0.5) * 12, (rng() - 0.5) * 0.4 + (side > 0 ? PI : 0), { s: k * (0.92 + rng() * 0.16), tint: tone(0.92, 1.08), sink: 5 });
+    }
+  }
+  const onWay = (x, y) => ways.some((w) => Math.abs((x - w.x) * w.ux + (y - w.y) * w.uy) < w.run / 2 + 20 && Math.abs((y - w.y) * w.ux - (x - w.x) * w.uy) < w.half + 40);
+
   // --- open ground -----------------------------------------------------------------------------------------
   const G = 58 / Math.sqrt(Math.max(0.3, detail));
   for (let gy = 60; gy < WORLD - 60; gy += G) {
@@ -76,23 +116,28 @@ export function furnish(land, s, detail) {
       const x = gx + (rng() - 0.5) * G;
       const y = gy + (rng() - 0.5) * G;
       const t = tile(x, y);
-      if (t === T.CLIFF || t === T.TREE || t === T.PIT) continue;
+      if (t === T.CLIFF || t === T.TREE || t === T.PIT || onWay(x, y)) continue;
       const r = Math.abs(river(x, y));
       const l = lane(x, y);
       const b = base(x, y);
       const dawn = land.isDawn(x, y);
       const h = rng();
       if (r < 335) {
-        if (l > 380 && r > 190 && h < 0.02) put('lily', x, y, { s: 0.9 + rng() * 0.5 }, land.at(x, y) + 21);
+        if (l > 380 && r > 190 && h < 0.02) put('lily', x, y, { s: 0.9 + rng() * 0.5 }, land.at(x, y) - WATER - 1);
         else if (r > 285 && l > 300 && h < 0.05) put('reeds', x, y, { s: 0.8 + rng() * 0.5, tint: dawn ? shade() : [0.85, 0.62, 0.8] }, 4);
-        else if (h > 0.985) put('rock3', x, y, { s: 0.7 + rng() * 0.7, tint: shade(0.6, 0.9) }, 4);
+        else if (h > 0.985) put('rock3', x, y, { s: 0.7 + rng() * 0.7, tint: shade(0.45, 0.7) }, 4);
         continue;
       }
-      if (r < 430) {
-        if (l > 280 && h < 0.09) put('reeds', x, y, { s: 0.8 + rng() * 0.6, tint: dawn ? shade() : [0.85, 0.62, 0.8] }, 3);
-        else if (h < 0.13) put(pick(['rock1', 'rock2', 'rock3']), x, y, { s: 0.5 + rng() * 0.5, tint: dawn ? shade(0.8, 1.05) : [0.62, 0.58, 0.72] }, 5);
+      if (r < 440 && l > 262) { // the bank: reeds at its foot, rocks and bushes in its face, grass hanging over its edge
+        const stony = noise2(x / 190, y / 190, 15);
+        const big = blocked(x, y) ? 1.35 : 1; // where nobody walks
+        if (r < 356 && h < 0.24 && stony < 0.56) put('reeds', x, y, { s: 0.7 + rng() * 0.6, tint: dawn ? shade() : [0.85, 0.62, 0.8] }, 3);
+        else if (stony > 0.45 && h < 0.42) put(pick(['outcrop1', 'outcrop2']), x, y, { s: (0.6 + rng() * 0.6) * big, tint: shade(0.85, 1.15).map((v, i) => v * (dawn ? [0.5, 0.45, 0.37] : [0.24, 0.205, 0.3])[i]) }, 5);
+        else if (h < 0.66) put('rock3', x, y, { s: 0.45 + rng() * 0.4, tint: dawn ? shade(0.5, 0.75) : [0.27, 0.24, 0.34] }, 4);
+        else if (r > 385 || h > 0.9) put(dawn ? pick(['grass', 'grass', 'fern', 'bush']) : pick(['dusk_grass', 'dusk_grass', 'dusk_fern', 'dusk_bush']), x, y, { s: 0.75 + rng() * 0.6, tint: shade() });
         continue;
       }
+      if (r < 420) continue;
       if (b < 1960) {
         const worn = noise2(x / 420, y / 420, 0) * 0.6 + noise2(x / 130, y / 130, 9) * 0.4;
         if (worn > 0.5 || b < 720 || l < 300) continue;
@@ -192,7 +237,7 @@ export function furnish(land, s, detail) {
       for (let d = 260; d < 700; d += 20) {
         const [x, y] = [cx + d * q * 0.707, cy - d * q * 0.707];
         if (x < 260 || y < 260 || x > WORLD - 260 || y > WORLD - 260) break;
-        if (Math.abs(river(x, y)) < 385 || lane(x, y) < 330 || pit(x, y) < 460) continue;
+        if (Math.abs(river(x, y)) < 415 || lane(x, y) < 330 || pit(x, y) < 460) continue;
         if (rng() < 0.42) {
           const k = 0.7 + rng() * 0.6;
           put('crystals', x, y, { s: k }, 3);

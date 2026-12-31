@@ -44,6 +44,9 @@ float vnoise(vec3 p) {
 float fbm(vec2 p) { return vnoise(p) * 0.5 + vnoise(p * 2.03 + 17.1) * 0.27 + vnoise(p * 4.11 + 5.3) * 0.15 + vnoise(p * 8.2 + 9.7) * 0.08; }
 `;
 
+/** The fog of war, which three shaders draw: how much of the colour is left, and how bright it is by day and at night. */
+export const SHROUD = { keep: '0.62', grey: 'vec3(0.114, 0.209, 0.057)', day: 'vec3(0.34, 0.41, 0.50)', night: 'vec3(0.36, 0.41, 0.54)' };
+
 /** Sun with shadows, sky, light from spells and torches, reflections, fog of war. */
 export const LIGHT = `
 uniform sampler2DShadow uShadow;
@@ -107,7 +110,7 @@ vec3 light(vec3 base, vec3 N, vec3 P, float rough, float metal, float ao, float 
 vec3 shroud(vec3 c, vec2 p) {
   float h = textureLod(uLight, (p - uLightRect.xy) * uLightRect.zw, 0.0).a;
   float l = dot(c, vec3(0.3, 0.55, 0.15));
-  vec3 dark = mix(vec3(l), c, 0.45) * mix(vec3(0.30, 0.36, 0.48), vec3(0.34, 0.38, 0.52), uNight);
+  vec3 dark = mix(vec3(l), c, ${SHROUD.keep}) * mix(${SHROUD.day}, ${SHROUD.night}, uNight);
   return mix(c, dark, smoothstep(0.0, 1.0, h));
 }
 `;
@@ -117,19 +120,19 @@ vec3 shroud(vec3 c, vec2 p) {
 /** defines: STATIC = placed by a matrix instead of bones; DEPTH = only the shadow is wanted; LEAN = light for every corner, see LEAN_FS */
 const MATERIALS = `
 // What the materials look like. The numbers are those of PATTERNS in tools/sculpt/model.js:
-// 0 plain, 1 cloth, 2 metal, 3 fur, 4 scales, 5 wood, 6 stone, 7 skin, 8 feathers, 9 crystal, 10 glowing cracks, 11 leather, 12 team, 13 bone, 14 spirit, 15 leaves
+// 0 plain, 1 cloth, 2 metal, 3 fur, 4 scales, 5 wood, 6 stone, 7 skin, 8 feathers, 9 crystal, 10 glowing cracks, 11 leather, 12 team, 13 bone, 14 spirit, 15 leaves, 16 hewn stone
 /** How fine two noises are: sideways and upwards, for each. */
-const vec4 STRETCH[16] = vec4[16](
+const vec4 STRETCH[17] = vec4[17](
   vec4(0.1), vec4(0.22, 0.05, 0.22, 0.05), vec4(0.9, 0.12, 0.12, 0.12), vec4(0.95, 0.24, 2.1, 0.5), vec4(0.1), vec4(0.8, 0.07, 2.4, 0.12), vec4(0.16, 0.16, 0.62, 0.62), vec4(0.3, 0.3, 0.9, 0.9),
-  vec4(0.7, 0.18, 0.7, 0.18), vec4(0.22), vec4(0.17, 0.17, 0.41, 0.41), vec4(0.45, 0.45, 1.7, 1.7), vec4(0.22, 0.06, 0.22, 0.06), vec4(0.5, 0.14, 0.5, 0.14), vec4(0.12), vec4(0.3, 0.3, 0.9, 0.9));
+  vec4(0.7, 0.18, 0.7, 0.18), vec4(0.22), vec4(0.17, 0.17, 0.41, 0.41), vec4(0.45, 0.45, 1.7, 1.7), vec4(0.22, 0.06, 0.22, 0.06), vec4(0.5, 0.14, 0.5, 0.14), vec4(0.12), vec4(0.3, 0.3, 0.9, 0.9), vec4(0.045, 0.045, 0.19, 0.19));
 /** What they do: darkest, how much brighter; height and depth of the bumps. */
-const vec4 EFFECT[16] = vec4[16](
+const vec4 EFFECT[17] = vec4[17](
   vec4(1.0, 0.0, 0.0, 0.0), vec4(0.86, 0.28, 2.2, 0.55), vec4(0.84, 0.32, 1.0, 0.3), vec4(0.62, 0.76, 2.0, 0.6), vec4(1.18, -0.75, -1.6, 0.9), vec4(0.6, 0.8, 1.6, 0.7), vec4(0.66, 0.68, 4.0, 0.7), vec4(0.88, 0.24, 1.0, 0.35),
-  vec4(0.7, 0.42, 1.6, 0.5), vec4(0.55, 0.7, 0.0, 0.0), vec4(1.0, 0.0, 5.0, 0.7), vec4(0.72, 0.56, 1.2, 0.45), vec4(1.0, 0.0, 0.0, 0.0), vec4(0.74, 0.42, 1.0, 0.5), vec4(1.0, 0.0, 0.0, 0.0), vec4(0.78, 0.44, 1.4, 0.3));
+  vec4(0.7, 0.42, 1.6, 0.5), vec4(0.55, 0.7, 0.0, 0.0), vec4(1.0, 0.0, 5.0, 0.7), vec4(0.72, 0.56, 1.2, 0.45), vec4(1.0, 0.0, 0.0, 0.0), vec4(0.74, 0.42, 1.0, 0.5), vec4(1.0, 0.0, 0.0, 0.0), vec4(0.78, 0.44, 1.4, 0.3), vec4(0.74, 0.5, 5.0, 0.5));
 /** Light on the edges: how narrow, from the sky, from the sun; then the share of the second noise. */
-const vec4 SHEEN[16] = vec4[16](
+const vec4 SHEEN[17] = vec4[17](
   vec4(1.0, 0.0, 0.0, 0.0), vec4(3.0, 0.5, 0.15, 0.0), vec4(1.0, 0.0, 0.0, 0.4), vec4(2.5, 0.9, 0.225, 0.35), vec4(1.0, 0.0, 0.0, 0.0), vec4(1.0, 0.0, 0.0, 0.4), vec4(1.0, 0.0, 0.0, 0.38), vec4(2.0, 0.28, 0.168, 0.4),
-  vec4(3.0, 0.8, 0.0, 0.0), vec4(1.0, 0.0, 0.0, 0.0), vec4(1.0, 0.0, 0.0, 0.0), vec4(1.0, 0.0, 0.0, 0.4), vec4(1.0, 0.0, 0.0, 0.0), vec4(2.0, 0.0, 0.12, 0.0), vec4(1.0, 0.0, 0.0, 0.0), vec4(1.0, 0.0, 0.0, 0.4));
+  vec4(3.0, 0.8, 0.0, 0.0), vec4(1.0, 0.0, 0.0, 0.0), vec4(1.0, 0.0, 0.0, 0.0), vec4(1.0, 0.0, 0.0, 0.4), vec4(1.0, 0.0, 0.0, 0.0), vec4(2.0, 0.0, 0.12, 0.0), vec4(1.0, 0.0, 0.0, 0.0), vec4(1.0, 0.0, 0.0, 0.4), vec4(1.0, 0.0, 0.0, 0.5));
 
 /** Distance to the middle of the nearest scale, squared. */
 float scales(vec3 g) {
@@ -249,10 +252,10 @@ void main() {
   rest += own * (aProp.z * aProp.z * 7.0 * iTeam.w * (0.55 + 0.75 * uNight));
   vec3 sun = (base + 0.0035) * uSunCol.rgb * (wrap * wrap * (0.35 + 0.65 * ao));
   // the fog of war only multiplies and adds, so both parts can take it on their own; see shroud()
-  vec3 dim = mix(vec3(0.30, 0.36, 0.48), vec3(0.34, 0.38, 0.52), uNight), grey = vec3(0.165, 0.3025, 0.0825);
+  vec3 dim = mix(${SHROUD.day}, ${SHROUD.night}, uNight), grey = ${SHROUD.grey};
   float h = smoothstep(0.0, 1.0, lit.a);
-  vSun = mix(sun, (dot(sun, grey) + sun * 0.45) * dim, h);
-  vRest = mix(rest, (dot(rest, grey) + rest * 0.45) * dim, h);
+  vSun = mix(sun, (dot(sun, grey) + sun * ${SHROUD.keep}) * dim, h);
+  vRest = mix(rest, (dot(rest, grey) + rest * ${SHROUD.keep}) * dim, h);
   vShade.xyz = (uSVP * vec4(P + N * 2.2, 1.0)).xyz * 0.5 + 0.5;
   vec2 e = smoothstep(vec2(0.0), vec2(0.04), vShade.xy) * smoothstep(vec2(0.0), vec2(0.04), 1.0 - vShade.xy);
   vShade.w = uSun.w * e.x * e.y;

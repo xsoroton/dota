@@ -10,7 +10,7 @@ import { Copy } from './gl/copy.js';
 import { GL } from './gl/core.js';
 import { Crowd, GHOST_FS } from './gl/crowd.js';
 import { AFTER, Figure, stepOf } from './gl/figure.js';
-import { Frame } from './gl/frame.js';
+import { Frame, WATER } from './gl/frame.js';
 import { Ink } from './gl/ink.js';
 import { Land } from './gl/land.js';
 import { invert, linear, lookAt, mul, ortho, perspective, project } from './gl/mat.js';
@@ -243,7 +243,7 @@ export class Renderer3D extends Renderer {
     let h = this.level3;
     let p = this.hit(a, b, h);
     for (let i = 0; i < 7; i++) {
-      const g = max(this.land.at(p[0], p[1]), -22);
+      const g = max(this.land.at(p[0], p[1]), WATER);
       h += (g - h) * 0.75;
       p = this.hit(a, b, h);
     }
@@ -253,7 +253,7 @@ export class Renderer3D extends Renderer {
   /** h: height above the ground */
   toScreen(x, y, h = 0) {
     if (!this.vp) return super.toScreen(x, y);
-    const p = project(this.vp, x, max(this.land.at(x, y), -22) + h, y);
+    const p = project(this.vp, x, max(this.land.at(x, y), WATER) + h, y);
     return { x: (p[0] * 0.5 + 0.5) * this.w, y: (0.5 - p[1] * 0.5) * this.h };
   }
 
@@ -380,7 +380,7 @@ export class Renderer3D extends Renderer {
   /** The camera follows the height of the land slowly. */
   settle(dt) {
     const want = this.land.at(clamp(this.cam.x, 0, WORLD), clamp(this.cam.y, 0, WORLD));
-    this.level3 += (max(want, -10) - this.level3) * (Math.abs(want - this.level3) > 200 ? 1 : 1 - Math.exp(-dt * 5));
+    this.level3 += (max(want, WATER + 12) - this.level3) * (Math.abs(want - this.level3) > 200 ? 1 : 1 - Math.exp(-dt * 5));
   }
 
   /**
@@ -564,7 +564,7 @@ export class Renderer3D extends Renderer {
     e.pep = lerp(e.pep ?? 0, e.hasBuff('pep_pie') ? 1 : 0, min(1, this.dt * 5));
     scale *= 1 + e.might * 0.22 + e.pep * 0.08;
     const ground = this.land.at(e.px, e.py);
-    const y = (e.kind === K.COURIER || e.has(F.AIR) ? max(ground, -22) : ground) + e.lift + e.air;
+    const y = (e.kind === K.COURIER || e.has(F.AIR) ? max(ground, WATER) : ground) + e.lift + e.air;
     f.update(s, { x: e.px, y, z: e.py, yaw, scale, floor: ground }, this.dt);
     e.modelTop = f.model.info.top * scale;
     e.fig = f;
@@ -648,7 +648,7 @@ export class Renderer3D extends Renderer {
         const q = (k * 3) % 1;
         this.sparks.mark(D.ring, m.x, m.y, 34 + q * 150, c, 1 - q, { y: 5, add: 0.8 });
         this.sparks.mark(D.target, m.x, m.y, 60, c, min(1, (1 - k) * 3), { add: 0.6 });
-        const y = max(this.land.at(m.x, m.y), -22);
+        const y = max(this.land.at(m.x, m.y), WATER);
         this.sparks.ribbon([[m.x, y, m.y], [m.x, y + 480, m.y]], 16, c, (u) => (1 - u) * 0.8 * min(1, (1 - k) * 3), 0);
         this.sparks.lamp(m.x, m.y, 300, c, 1 - k);
       } else this.sparks.mark(D.click, m.x, m.y, 46, c, 1 - k * k, { t: min(1, k * 2.2), turn: PI / 4, add: 0.5 });
