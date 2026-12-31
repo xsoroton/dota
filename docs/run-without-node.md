@@ -93,7 +93,7 @@ engine, so without that two matches drift apart after a while, like any two matc
 - After a change of `cmd/lancients/icon.png`, `go generate ./cmd/lancients` puts it into the Windows program.
 - A new version for download: raise the version number in the `go:generate` line of `cmd/lancients/main.go` and in `shared/constants.js`, run `go generate ./cmd/lancients`,
   raise it in the download links of `README.md` (the file names contain it), commit, make the zip files and publish them with
-  `gh release create v0.5.0 dist/*.zip`. They do not belong into git, which would keep
+  `gh release create v0.6.0 dist/*.zip`. They do not belong into git, which would keep
   every version forever.
 
 ## Not settled yet

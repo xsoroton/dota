@@ -58,7 +58,7 @@ Five rules hold everywhere:
 | `client/lang/` | The interface in Spanish and Russian |
 | `tools/` | Bot matches in the terminal, and everything that makes models, sounds, icons and packages |
 | `test/` | Tests of the rules, the network, the bots and the client |
-| `docs/` | Why things are the way they are: [3D](docs/3d-options.md), [hosting without Node](docs/run-without-node.md) |
+| `docs/` | Why things are the way they are: [3D](docs/3d-options.md), [keeping it fast](docs/performance.md), [what made 3D faster](docs/3d-speed.md), [hosting without Node](docs/run-without-node.md) |
 
 ## Two ways to host, one game
 
@@ -487,8 +487,32 @@ checks this.
 | Figures | `gl/figure.js`, `gl/stances.js`, `models.bin` | `sprites.js`, `originals2d.js` |
 | Ground | `gl/land.js`, `gl/soil.js`, `gl/furnish.js` | `terrain.js` |
 
-**One 3D picture** is drawn in this order: shadows, the light that spells throw on the ground, buildings and trees, the ground, figures, water,
-marks and particles. Then come glow and colours (`gl/post.js`), and at last bars, names and numbers on a second canvas on top.
+**One 3D picture** is drawn in this order: shadows, a small map with the light of spells and the fog of war (`gl/sparks.js`), buildings and trees, the
+ground, silhouettes of hidden figures, figures, water, marks and particles. Then come glow and colours (`gl/post.js`), and at last bars, names and
+numbers (`gl/ink.js`). Both renderers draw these with the same code in `renderer.js`: `slab` is a rectangle, `stamp` a small picture with a name that says
+everything it depends on. The 3D view keeps that picture and does not paint it again.
+
+What keeps it fast ([guide for changes](docs/performance.md), [measurements](docs/3d-speed.md)):
+
+- `gl/scatter.js` draws only plants that are in the picture or throw a shadow into it, from near to far. Only trees in front of a hero use a shader with
+  `discard`, because that stops a graphics card from skipping what is hidden.
+- Trees and plants have a shader of their own that knows only the materials in `PLANT` (`gl/shaders.js`). A new material on a tree must be added there; a
+  test checks it.
+- With *medium* and *fast* (`lean` in `LEVELS`) the light on plants, figures and buildings is calculated for every corner instead of every pixel (`LEAN_FS`,
+  `UNIT_FS`), and the ground is a finished picture around the camera that is only added to where the camera newly looks (`gl/carpet.js`). Whoever
+  changes how the ground or a material looks has to look at *medium* and *all details*: `GROUND_FS` paints both, but `CARPET_FS` lights the first, and
+  `UNIT` in `MODEL_VS` repeats what `MODEL_FS` does.
+- What a shader costs shows in its number of instructions, not on a fast graphics card.
+- Commands and data cost the processor time, above all in Firefox: `glx.set()`, `glx.cull()` and the vertex arrays only send what has changed. Switch
+  the culling with `glx.cull()` only, otherwise it no longer knows what is set.
+- While the computer stays below 56 pictures per second, *medium* and *fast* draw the scene with up to a fifth fewer dots in width and height (`gl/pace.js`,
+  `steady` in `LEVELS`). What `gl/ink.js` draws keeps all of them. A program that compares pictures has to replace `renderer.governor`.
+- Corners of models are packed into two attributes (`LAYOUT` in `gl/models.js`), and what belongs to a whole plant, thing or figure is read from a
+  texture (`gl/places.js`, `gl/crowd.js`): Intel chips read about one attribute per clock.
+- Nothing may wait for the graphics card: the moving portrait is collected a picture or two later (`gl/copy.js`).
+- Shadows and silhouettes of figures use a coarse mesh that is made while loading (`gl/coarse.js`). Only heroes with something in front of them get a silhouette.
+- The minimap is painted 15 times per second. Its land and fog are only painted again when the fog changes.
+- Random numbers in shaders come from tables (`gl/grain.js`), not from a formula.
 
 If the computer is too slow, the view draws less by itself (`LEVELS` and `adapt` in `view3d.js`).
 
@@ -529,8 +553,9 @@ flowchart LR
 | `node tools/build-icons.js <icons.json>` | After using a new icon name. The head of the file tells where to get the collection |
 | `go run ./tools/package [windows-x64 …]` | For the ready-to-run program, into `dist/`. [How to publish a new version](docs/run-without-node.md#what-changes-for-work-on-the-game) |
 
-While the server runs, <http://localhost:8080/client/viewer.html> shows every model with its movements, and
-<http://localhost:8080/client/sounds.html> plays every sound, voice and piece of music.
+While the server runs, <http://localhost:8080/client/viewer.html> shows every model with its movements,
+<http://localhost:8080/client/sounds.html> plays every sound, voice and piece of music, and <http://localhost:8080/client/speed.html> measures how fast
+this computer draws in 3D.
 
 The pictures of the other items are paintings that have no source here. A painting can also replace a picture made by the tool: put it into
 `client/items/` under the same name and remove the shape from `tools/sculpt/items.js`.

@@ -13,6 +13,7 @@ export const VIEW_H = 1400;
 const HERO_SCALE = 1.16;
 export const TOWER_RANGE = 650;
 export const REL_COLOR = { self: '#63e06c', ally: '#4fc3e8', enemy: '#f0483a', neutral: '#d8b36a' };
+const HERO_BAR = Object.fromEntries(Object.entries(REL_COLOR).map(([k, v]) => [k, [shade(v, 0.28), shade(v, -0.28)]])); // brighter above
 
 /** Rough physical damage multiplier of lane creeps, for the last-hit helper. */
 const CREEP_TAKES = { melee: 0.89, ranged: 1, siege: 0.5 };
@@ -30,6 +31,7 @@ export class Renderer {
     this.terrain = terrain;
     this.cam = { x: WORLD / 2, y: WORLD / 2, zoom: 1 };
     this.shakeAmount = 0;
+    this.dim = 1;
     this.fogCv = makeCanvas(TILES);
     this.fogCtx = this.fogCv.getContext('2d');
     this.fogImg = this.fogCtx.createImageData(TILES, TILES);
@@ -47,6 +49,7 @@ export class Renderer {
     this.dpr = Math.min(devicePixelRatio || 1, 1.5) * this.quality;
     this.cv.width = Math.round(this.w * this.dpr);
     this.cv.height = Math.round(this.h * this.dpr);
+    this.cv.style.opacity = ''; // the 3D view may have hidden it
     this.cv.style.width = `${this.w}px`;
     this.cv.style.height = `${this.h}px`;
     this.updateScale();
@@ -510,35 +513,84 @@ export class Renderer {
     if (b.kind === K.FOUNTAIN) return;
     const rel = state.relation(b);
     this.screenSpace(() => {
-      const { c } = this;
       const p = this.over(b, b.radius + (b.kind === K.ANCIENT ? 46 : 26));
       const w = b.kind === K.ANCIENT ? 150 : 92;
       const x = Math.round(p.x - w / 2);
       const y = Math.round(p.y);
       const locked = b.has(F.INVULN) || b.has(F.BACKDOOR);
       if (b.has(F.INVULN) && b.hp >= b.maxHp) {
-        drawIcon(c, 'padlock', p.x, y, 17, 'rgba(220,226,236,0.75)');
+        this.icon('padlock', p.x, y, 17, 'rgba(220,226,236,0.75)');
         return;
       }
       b.shownHp = Math.max(b.hp, (b.shownHp ?? b.hp) - b.maxHp * 0.25 * this.dt);
-      c.fillStyle = 'rgba(8,9,11,0.85)';
-      c.fillRect(x - 2, y - 2, w + 4, 11);
-      c.fillStyle = '#ffe9c0';
-      c.fillRect(x, y, (w * b.shownHp) / b.maxHp, 7);
-      c.fillStyle = locked ? '#8a93a6' : REL_COLOR[rel === 'ally' ? 'self' : rel];
-      c.fillRect(x, y, (w * b.hp) / b.maxHp, 7);
-      if (locked) drawIcon(c, b.has(F.BACKDOOR) ? 'checked-shield' : 'padlock', x + w + 13, y + 3, 16, '#c8d0de');
+      this.slab(x - 2, y - 2, w + 4, 11, 'rgba(8,9,11,0.85)');
+      this.slab(x, y, (w * b.shownHp) / b.maxHp, 7, '#ffe9c0');
+      this.slab(x, y, (w * b.hp) / b.maxHp, 7, locked ? '#8a93a6' : REL_COLOR[rel === 'ally' ? 'self' : rel]);
+      if (locked) this.icon(b.has(F.BACKDOOR) ? 'checked-shield' : 'padlock', x + w + 13, y + 3, 16, '#c8d0de');
     });
   }
 
   // --- bars (screen space) -----------------------------------------------------------------------------------------
+  // They are made of only two things, slabs and stamps, which the 3D view hands to the graphics card (see gl/ink.js).
+
+  /** A rectangle; end: its colour at the lower edge. this.dim: opacity of all that follows */
+  slab(x, y, w, h, color, end = color) {
+    const { c } = this;
+    c.globalAlpha = this.dim;
+    if (end === color) c.fillStyle = color;
+    else {
+      const g = c.createLinearGradient(0, y, 0, y + h);
+      g.addColorStop(0, color);
+      g.addColorStop(1, end);
+      c.fillStyle = g;
+    }
+    c.fillRect(x, y, w, h);
+    c.globalAlpha = 1;
+  }
+
+  /**
+   * A small picture that always looks the same under the same name, so it has to be painted only once.
+   * @param {(c: CanvasRenderingContext2D) => number[]} reach how far it goes from (x, y) to the left, up, to the right and down
+   * @param {(c: CanvasRenderingContext2D) => void} paint paints it around (0, 0)
+   */
+  stamp(name, x, y, reach, paint, size = 1) {
+    const { c } = this;
+    c.save();
+    c.translate(x, y);
+    c.scale(size, size);
+    c.globalAlpha = this.dim;
+    paint(c);
+    c.restore();
+  }
+
+  icon(name, x, y, size, color) {
+    this.stamp(`${name} ${size} ${color}`, x, y, () => [size / 2, size / 2, size / 2, size / 2], (c) => drawIcon(c, name, 0, 0, size, color));
+  }
+
+  /** Words with a dark edge, centred. edge: how wide */
+  words(text, x, y, font, color, edge, dark, size = 1) {
+    this.stamp(`${text} ${font} ${color}`, x, y, (c) => {
+      c.font = font;
+      const m = c.measureText(text);
+      const w = m.width / 2 + edge;
+      return [w, (m.actualBoundingBoxAscent ?? 20) + edge, w, (m.actualBoundingBoxDescent ?? 6) + edge];
+    }, (c) => {
+      c.font = font;
+      c.textAlign = 'center';
+      c.lineJoin = 'round';
+      c.lineWidth = edge;
+      c.strokeStyle = dark;
+      c.strokeText(text, 0, 0);
+      c.fillStyle = color;
+      c.fillText(text, 0, 0);
+    }, size);
+  }
 
   creepBar(u, state) {
     if (u.kind === K.WARD) {
       this.wardTimer(u);
       return;
     }
-    const { c } = this;
     const rel = state.relation(u);
     const boss = u.kind === K.BOSS;
     const w = boss ? 120 : u.kind === K.COURIER ? 30 : clamp(u.radius * 1.9, 34, 60);
@@ -546,21 +598,18 @@ export class Renderer {
     const p = this.over(u, u.radius + (u.has(F.AIR) ? 88 : boss ? 40 : 26));
     const x = Math.round(p.x - w / 2);
     const y = Math.round(p.y);
-    c.globalAlpha = u.fade;
+    this.dim = u.fade;
     let killable = false;
     const st = state.me.st;
     if (u.kind === K.CREEP && st && state.hero && this.g.settings.lastHit && (rel === 'enemy' || u.hp < u.maxHp * 0.5)) {
       killable = u.hp <= (st[3] + st[5]) * CREEP_TAKES[u.type];
     }
-    c.fillStyle = killable ? '#ffffff' : 'rgba(8,9,11,0.82)';
-    c.fillRect(x - (killable ? 2 : 1), y - (killable ? 2 : 1), w + (killable ? 4 : 2), h + (killable ? 4 : 2));
-    c.fillStyle = 'rgba(30,14,12,0.9)';
-    c.fillRect(x, y, w, h);
-    c.fillStyle = '#f3dcae';
-    c.fillRect(x, y, (w * u.shownHp) / u.maxHp, h);
-    c.fillStyle = killable ? '#ffd24a' : rel === 'self' ? REL_COLOR.self : REL_COLOR[rel];
-    c.fillRect(x, y, (w * u.hp) / u.maxHp, h);
-    c.globalAlpha = 1;
+    const edge = killable ? 2 : 1;
+    this.slab(x - edge, y - edge, w + edge * 2, h + edge * 2, killable ? '#ffffff' : 'rgba(8,9,11,0.82)');
+    this.slab(x, y, w, h, 'rgba(30,14,12,0.9)');
+    this.slab(x, y, (w * u.shownHp) / u.maxHp, h, '#f3dcae');
+    this.slab(x, y, (w * u.hp) / u.maxHp, h, killable ? '#ffd24a' : REL_COLOR[rel]);
+    this.dim = 1;
   }
 
   wardTimer(u) {
@@ -569,7 +618,6 @@ export class Renderer {
   }
 
   heroBar(u, state) {
-    const { c } = this;
     const rel = state.relation(u);
     const mine = rel === 'self';
     const w = 96;
@@ -577,38 +625,28 @@ export class Renderer {
     const p = this.over(u, u.radius + (u.has(F.AIR) ? 112 : 44) + (u.air ?? 0));
     const x = Math.round(p.x - w / 2) + 9;
     const y = Math.round(p.y);
-    c.globalAlpha = u.fade * (u.has(F.INVIS) ? 0.7 : 1);
+    this.dim = u.fade * (u.has(F.INVIS) ? 0.7 : 1);
     // frame
-    c.fillStyle = 'rgba(7,8,10,0.88)';
-    c.fillRect(x - 2, y - 2, w + 4, h + 8);
-    c.fillStyle = 'rgba(40,16,14,0.95)';
-    c.fillRect(x, y, w, h);
-    c.fillStyle = '#ffd9a0';
-    c.fillRect(x, y, (w * u.shownHp) / u.maxHp, h);
-    const col = REL_COLOR[rel];
-    const g = c.createLinearGradient(0, y, 0, y + h);
-    g.addColorStop(0, shade(col, 0.28));
-    g.addColorStop(1, shade(col, -0.28));
-    c.fillStyle = g;
-    c.fillRect(x, y, (w * u.hp) / u.maxHp, h);
+    this.slab(x - 2, y - 2, w + 4, h + 8, 'rgba(7,8,10,0.88)');
+    this.slab(x, y, w, h, 'rgba(40,16,14,0.95)');
+    this.slab(x, y, (w * u.shownHp) / u.maxHp, h, '#ffd9a0');
+    this.slab(x, y, (w * u.hp) / u.maxHp, h, ...HERO_BAR[rel]);
     // a tick every 250 health
-    c.fillStyle = 'rgba(0,0,0,0.55)';
-    for (let v = 250; v < u.maxHp; v += 250) c.fillRect(Math.round(x + (w * v) / u.maxHp), y, v % 1000 ? 1 : 2, v % 1000 ? h * 0.55 : h);
-    c.fillStyle = '#12203a';
-    c.fillRect(x, y + h + 1, w, 4);
-    c.fillStyle = '#4a86f0';
-    c.fillRect(x, y + h + 1, u.maxMana ? (w * u.mana) / u.maxMana : 0, 4);
-    // level
-    circle(c, x - 11, y + 6, 11);
-    c.fillStyle = '#14161b';
-    c.fill();
-    c.strokeStyle = TEAM_COLOR[u.team];
-    c.lineWidth = 2;
-    c.stroke();
-    c.textAlign = 'center';
-    c.fillStyle = '#ffffff';
-    c.font = '700 13px "Barlow Condensed", sans-serif';
-    c.fillText(u.level, x - 11, y + 10.5);
+    for (let v = 250; v < u.maxHp; v += 250) this.slab(Math.round(x + (w * v) / u.maxHp), y, v % 1000 ? 1 : 2, v % 1000 ? h * 0.55 : h, 'rgba(0,0,0,0.55)');
+    this.slab(x, y + h + 1, w, 4, '#12203a');
+    if (u.maxMana) this.slab(x, y + h + 1, (w * u.mana) / u.maxMana, 4, '#4a86f0');
+    this.stamp(`level ${u.level} ${u.team}`, x - 11, y + 6, () => [12, 12, 12, 12], (c) => {
+      circle(c, 0, 0, 11);
+      c.fillStyle = '#14161b';
+      c.fill();
+      c.strokeStyle = TEAM_COLOR[u.team];
+      c.lineWidth = 2;
+      c.stroke();
+      c.textAlign = 'center';
+      c.fillStyle = '#ffffff';
+      c.font = '700 13px "Barlow Condensed", sans-serif';
+      c.fillText(u.level, 0, 4.5);
+    });
     const player = u.illusion ? { name: tr('Illusion') } : state.players[u.pid];
     let ty = y - 6;
     if (player) this.label(player.name, x + w / 2 - 4, ty, 13, mine ? '#e8ffe0' : rel === 'enemy' ? '#ffd8d0' : '#dff4ff');
@@ -622,26 +660,15 @@ export class Renderer {
       // channel / long cast progress
       const k = u.casting && !u.has(F.CHANNEL) ? clamp((state.rt - u.casting.t) / u.casting.dur, 0, 1) : null;
       if (k !== null) {
-        c.fillStyle = 'rgba(7,8,10,0.85)';
-        c.fillRect(x, y + h + 8, w, 5);
-        c.fillStyle = '#ffd24a';
-        c.fillRect(x, y + h + 8, w * k, 5);
+        this.slab(x, y + h + 8, w, 5, 'rgba(7,8,10,0.85)');
+        this.slab(x, y + h + 8, w * k, 5, '#ffd24a');
       }
     }
-    c.globalAlpha = 1;
+    this.dim = 1;
   }
 
   label(text, x, y, size, color) {
-    if (!text) return;
-    const { c } = this;
-    c.font = `600 ${size}px "Barlow Condensed", sans-serif`;
-    c.textAlign = 'center';
-    c.lineJoin = 'round';
-    c.lineWidth = 3;
-    c.strokeStyle = 'rgba(6,7,9,0.85)';
-    c.strokeText(text, x, y);
-    c.fillStyle = color;
-    c.fillText(text, x, y);
+    if (text) this.words(text, x, y, `600 ${size}px "Barlow Condensed", sans-serif`, color, 3, 'rgba(6,7,9,0.85)');
   }
 
   // --- ground areas ----------------------------------------------------------------------------------------------------

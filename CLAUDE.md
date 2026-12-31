@@ -28,7 +28,7 @@ go run ./tools/package [windows-x64 ...]                                 # packs
 - Under WSL, `npm` may be the Windows one. `npm test` then runs in the wrong folder, finds **0 tests and still looks successful**. Call `node --test` directly and check the number of tests.
 - `client/icons.js`, `client/models.bin`, and in `client/sound/` all `.bank` files and `CREDITS.md` are generated (`tools/build-icons.js`, `tools/build-models.js`, `tools/build-sounds.js`), and so are the pictures in `client/items/` whose shapes are in `tools/sculpt/items.js`. Do not edit them by hand. A new icon name needs the icon collection, see the head of `tools/build-icons.js`.
 - `tools/build-sounds.js` needs recordings and Python tools that are not in the repository, by default in `~/.cache/lancients-sound`. `tools/sound/README.md` tells how to get them.
-- While the server runs, `http://localhost:8080/client/viewer.html` shows every 3D model with its animations, and `http://localhost:8080/client/sounds.html` plays every sound, voice and piece of music.
+- While the server runs, `http://localhost:8080/client/viewer.html` shows every 3D model with its animations, `http://localhost:8080/client/sounds.html` plays every sound, voice and piece of music, and `http://localhost:8080/client/speed.html` measures how fast the 3D picture is drawn. Read [docs/performance.md](docs/performance.md) before changing how it is drawn: *medium* has nothing to spare on a weak laptop.
 
 ## Architecture
 

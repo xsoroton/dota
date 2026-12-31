@@ -16,6 +16,7 @@ export class Minimap {
     this.fog = makeCanvas(TILES);
     this.fogImg = this.fog.getContext('2d').createImageData(TILES, TILES);
     this.fogVersion = -1;
+    this.under = makeCanvas(canvas.width); // land and fog
     this.faces = new Map();
     this.held = false;
     canvas.addEventListener('mousedown', (e) => this.down(e));
@@ -54,14 +55,36 @@ export class Minimap {
     }
   }
 
-  face(id) {
-    let im = this.faces.get(id);
-    if (!im) {
-      im = new Image();
+  /** The face of a hero in a coloured ring, cut out once. r: how large */
+  face(id, r, color) {
+    const key = `${id} ${r} ${color}`;
+    let cv = this.faces.get(key);
+    if (!cv) {
+      cv = makeCanvas(r * 2 + 4);
+      this.faces.set(key, cv);
+      const c = cv.getContext('2d');
+      c.translate(r + 2, r + 2);
+      const ring = () => {
+        c.strokeStyle = color;
+        c.lineWidth = 3;
+        c.beginPath();
+        c.arc(0, 0, r, 0, TAU);
+        c.stroke();
+      };
+      const im = new Image();
+      im.onload = () => {
+        c.save();
+        c.beginPath();
+        c.arc(0, 0, r, 0, TAU);
+        c.clip();
+        c.drawImage(im, -r, -r, r * 2, r * 2);
+        c.restore();
+        ring();
+      };
       im.src = heroPortrait(id, 48);
-      this.faces.set(id, im);
+      ring();
     }
-    return im;
+    return cv;
   }
 
   draw(now) {
@@ -69,14 +92,18 @@ export class Minimap {
     const { state, renderer } = g;
     const S = this.cv.width;
     const k = S / WORLD;
-    c.drawImage(renderer.terrain.minimap, 0, 0, S, S);
-    if (state.fogVersion !== this.fogVersion) {
+    const land = renderer.terrain.minimap;
+    if (state.fogVersion !== this.fogVersion || this.land !== land) {
       this.fogVersion = state.fogVersion;
+      this.land = land;
       const d = this.fogImg.data;
       for (let i = 0; i < state.fogTarget.length; i++) d[i * 4 + 3] = state.fogTarget[i] ? 0 : 125;
       this.fog.getContext('2d').putImageData(this.fogImg, 0, 0);
+      const u = this.under.getContext('2d');
+      u.drawImage(land, 0, 0, S, S);
+      u.drawImage(this.fog, 0, 0, S, S);
     }
-    c.drawImage(this.fog, 0, 0, S, S);
+    c.drawImage(this.under, 0, 0);
 
     // creeps lie at the bottom, so they never cover a tower or the face of a hero
     const heroes = [];
@@ -108,21 +135,8 @@ export class Minimap {
     }
     heroes.sort((a, b) => (a.pid === state.you) - (b.pid === state.you));
     for (const e of heroes) {
-      const x = e.px * k;
-      const y = e.py * k;
       const r = e.pid === state.you ? 13 : 11;
-      const im = this.face(e.type);
-      c.save();
-      c.beginPath();
-      c.arc(x, y, r, 0, TAU);
-      c.clip();
-      if (im.complete) c.drawImage(im, x - r, y - r, r * 2, r * 2);
-      c.restore();
-      c.strokeStyle = REL_COLOR[state.relation(e)];
-      c.lineWidth = 3;
-      c.beginPath();
-      c.arc(x, y, r, 0, TAU);
-      c.stroke();
+      c.drawImage(this.face(e.type, r, REL_COLOR[state.relation(e)]), e.px * k - r - 2, e.py * k - r - 2);
     }
 
     for (const m of g.markers) {

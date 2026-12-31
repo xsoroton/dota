@@ -1,20 +1,25 @@
 // Draws the battlefield in three dimensions. Rules and network know nothing of it: it shows the same flat positions
-// as the 2D renderer, on land with hills. Bars, names and numbers are painted on a second, transparent canvas above.
+// as the 2D renderer, on land with hills. Bars, names and numbers come on top (gl/ink.js), always with all dots of the
+// screen, even if the scene below has fewer.
 import { F, K, TILES, WORLD } from '/shared/constants.js';
 import { ANCIENTS, BARRACKS, FOUNTAINS, LANE_POINTS, RIVER, TOWERS } from '/shared/map.js';
 import { RUNES } from '/shared/buffs.js';
 import { clamp, lerp } from '/shared/util.js';
 import { hop } from './fx.js';
+import { Copy } from './gl/copy.js';
 import { GL } from './gl/core.js';
 import { Crowd, GHOST_FS } from './gl/crowd.js';
 import { AFTER, Figure, stepOf } from './gl/figure.js';
 import { Frame } from './gl/frame.js';
+import { Ink } from './gl/ink.js';
 import { Land } from './gl/land.js';
 import { invert, linear, lookAt, mul, ortho, perspective, project } from './gl/mat.js';
 import { Models } from './gl/models.js';
+import { Pace } from './gl/pace.js';
 import { Post, postPrograms } from './gl/post.js';
-import { DEPTH_FS, MODEL_FS, MODEL_VS } from './gl/shaders.js';
-import { soilPrograms } from './gl/soil.js';
+import { DEPTH_FS, LEAN_FS, MODEL_FS, MODEL_VS, PLANT, UNIT_FS } from './gl/shaders.js';
+import { hides, inside, sides } from './gl/scatter.js';
+import { groundPrograms, soilPrograms } from './gl/soil.js';
 import { D, P, Sparks, sparkPrograms } from './gl/sparks.js';
 import { GESTURE } from './gl/stances.js';
 import { HERO_COLOR, Magic } from './magic.js';
@@ -26,13 +31,15 @@ const PITCH = 0.98; // radians below the horizon
 const { abs, sin, cos, tan, atan2, PI, min, max, hypot } = Math;
 
 /**
- * Picture settings. dpr: at most this many pixels per CSS pixel; pixels: at most this many in all; detail: how much
- * grows on the ground; leaves, shade: share of the leaves that are drawn, that throw shadows.
+ * Picture settings. The scene has dpr: at most this many pixels per CSS pixel; pixels: at most this many in all; detail: how much
+ * grows on the ground; leaves, shade: share of the leaves that are drawn, that throw shadows;
+ * lean: less work for every pixel: light for every corner of a model, ground from a finished picture (see carpet.js);
+ * steady: rather fewer dots for a moment than fewer pictures (see pace.js).
  */
 export const LEVELS = {
   high: { dpr: 1.5, pixels: 3.8e6, samples: 4, shadow: 4096, soft: true, detail: 1, leaves: 1, shade: 0.75, bloom: true },
-  medium: { dpr: 1, pixels: 2.1e6, samples: 4, shadow: 2048, soft: true, detail: 0.7, leaves: 0.7, shade: 0.45, bloom: true },
-  low: { dpr: 0.6, pixels: 0.75e6, samples: 0, shadow: 1024, soft: false, detail: 0.35, leaves: 0.4, shade: 0.2, bloom: false },
+  medium: { dpr: 1, pixels: 2.1e6, samples: 2, shadow: 2048, soft: true, detail: 0.7, leaves: 0.6, shade: 0.3, bloom: true, lean: true, steady: true },
+  low: { dpr: 0.6, pixels: 0.75e6, samples: 0, shadow: 1024, soft: false, detail: 0.35, leaves: 0.4, shade: 0.2, bloom: false, lean: true, steady: true },
 };
 const ORDER = ['high', 'medium', 'low'];
 const SOFTWARE = /swiftshader|llvmpipe|software|basic render/i;
@@ -41,15 +48,20 @@ const MODEST = /intel(?!.*\barc\b)|\biris\b|mali|adreno|radeon(\(tm\))? (vega|gr
 const TEAMS = [linear('#ffc83d'), linear('#e2453a')];
 const NEUTRAL_TEAM = [0.5, 0.45, 0.4];
 const REL = Object.fromEntries(Object.entries(REL_COLOR).map(([k, v]) => [k, linear(v)]));
-const G = { building: 1, unit: 2, hero: 4 };
+const G = { building: 1, unit: 2, hero: 4, unseen: 8, hidden: 16 }; // unseen: a building of which only the shadow is in the picture; hidden: a hero behind something
 const HERO_SIZE = 1.2;
 const ANCIENT_SIZE = 1.22;
 
-function modelPrograms(glx, soft) {
+/** Shaders for heroes and creeps, trees and plants. lean: light for every corner instead of every pixel */
+function livePrograms(glx, { soft, lean }) {
+  const v = (o) => (lean ? glx.program(MODEL_VS, LEAN_FS, { STATIC: true, LEAN: true, ...o }) : glx.program(MODEL_VS, MODEL_FS, { SOFT_SHADOW: soft, STATIC: true, TINT: true, ONLY: PLANT, ...o }));
+  return { plant: v({}), tree: v({ SEE: true }), unit: glx.program(MODEL_VS, lean ? UNIT_FS : MODEL_FS, lean ? { UNIT: true } : { SOFT_SHADOW: soft }) };
+}
+
+function modelPrograms(glx, { soft }) {
   const v = (o) => glx.program(MODEL_VS, o.DEPTH ? DEPTH_FS : MODEL_FS, { SOFT_SHADOW: soft, ...o });
   return {
     fig: v({}), figDepth: v({ DEPTH: true }), ghost: glx.program(MODEL_VS, GHOST_FS), solid: v({ STATIC: true, TINT: true }), solidDepth: v({ STATIC: true, DEPTH: true }),
-    tree: v({ STATIC: true, TINT: true, SEE: true }),
   };
 }
 
@@ -61,7 +73,8 @@ export class Renderer3D extends Renderer {
     const r = new Renderer3D(stage, overlay, glx);
     r.setLevel(level);
     // ask for all programs at once: they compile side by side while the models load
-    for (const ask of [soilPrograms, modelPrograms, sparkPrograms, postPrograms]) ask(glx, r.o.soft);
+    for (const ask of [soilPrograms, modelPrograms, sparkPrograms, postPrograms]) ask(glx, r.o);
+    livePrograms(glx, r.o);
     progress(0.05);
     r.models = await Models.load(glx);
     progress(0.4);
@@ -84,6 +97,8 @@ export class Renderer3D extends Renderer {
     this.level3 = 0; // height of the ground the camera looks at
     this.auto = true;
     this.slow = 0;
+    this.governor = new Pace();
+    this.part = 1; // share of the width and height that is drawn, see pace.js
     this.is3d = true;
     stage.addEventListener('webglcontextlost', (e) => {
       e.preventDefault();
@@ -101,10 +116,25 @@ export class Renderer3D extends Renderer {
     }
     this.levelName = LEVELS[name] ? name : 'medium';
     this.o = LEVELS[this.levelName];
+    this.governor = new Pace();
+    this.part = 1;
     if (this.frame) {
       this.targets();
       this.resize();
+      this.swap();
     }
+  }
+
+  /** The shaders for this level. Until the browser has translated them, the ones before go on. */
+  swap() {
+    const { glx, o } = this;
+    const plants = livePrograms(glx, o);
+    const ground = groundPrograms(glx, o);
+    this.swapped = glx.ready().then(() => {
+      if (this.o !== o || this.lost) return;
+      Object.assign(this.progs, plants);
+      this.land.use(ground);
+    });
   }
 
   setup() {
@@ -113,11 +143,12 @@ export class Renderer3D extends Renderer {
     this.post = new Post(glx);
     this.crowd = new Crowd(glx, this.models);
     this.sparks = new Sparks(glx, this.models, this.land);
+    this.ink = new Ink(glx);
     this.fogTex = glx.texture(TILES, TILES, { format: 'R8' });
     this.fogBytes = new Uint8Array(TILES * TILES);
     this.black = glx.texture(1, 1, { data: new Uint8Array([0, 0, 0, 255]) });
     this.targets();
-    this.progs = modelPrograms(glx, this.o.soft);
+    this.progs = { ...modelPrograms(glx, this.o), ...livePrograms(glx, this.o) };
     this.see = new Float32Array(48);
     this.seeN = 0;
     this.dust = Array.from({ length: 90 }, () => ({ x: Math.random(), y: Math.random(), z: Math.random(), s: Math.random(), a: Math.random() * 6.28 }));
@@ -138,11 +169,25 @@ export class Renderer3D extends Renderer {
     const k = min(devicePixelRatio || 1, this.o.dpr, Math.sqrt(this.o.pixels / (this.w * this.h)));
     this.pw = max(16, Math.round(this.w * k));
     this.ph = max(16, Math.round(this.h * k));
-    this.stage.width = this.pw;
-    this.stage.height = this.ph;
+    this.stage.width = this.cv.width;
+    this.stage.height = this.cv.height;
     this.stage.style.width = `${this.w}px`;
     this.stage.style.height = `${this.h}px`;
     this.post.resize(this.pw, this.ph, this.o);
+    // nothing is painted on the canvas of the flat map now, it only takes the clicks
+    this.cv.width = this.cv.height = 1;
+    this.cv.style.opacity = 0;
+  }
+
+  slab(x, y, w, h, color, end = color) { this.ink.slab(x, y, w, h, color, end, this.dim); }
+
+  stamp(name, x, y, reach, paint, size = 1) { this.ink.stamp(name, x, y, reach, paint, this.dim, size); }
+
+  /** Everything that belongs on top of the finished picture is drawn by fn. */
+  onTop(fn) {
+    this.ink.begin(this.dpr);
+    fn();
+    this.ink.draw(this.stage.width, this.stage.height);
   }
 
   updateScale() {
@@ -161,12 +206,17 @@ export class Renderer3D extends Renderer {
     this.eye = [at[0] + sin(yaw) * cos(pitch) * dist, at[1] + sin(pitch) * dist, at[2] + cos(yaw) * cos(pitch) * dist];
     this.vp = mul(perspective(fov, aspect, dist * 0.12, dist * 6 + 2500), lookAt(this.eye, at));
     this.ivp = invert(this.vp);
+    this.planes = sides(this.vp);
     this.dist = dist;
     const c = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => this.hit(a, b, at[1], dist * 2.6));
     this.corners = c;
     const xs = c.map((p) => p[0]);
     const zs = c.map((p) => p[1]);
     this.view = { x0: min(...xs), x1: max(...xs), y0: min(...zs), y1: max(...zs) };
+    // all the ground that can be in the picture, from the deepest river bed to the highest hill; pixels for one unit of the map
+    const all = [-60, 320].flatMap((h) => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => this.hit(a, b, h, dist * 2.6)));
+    const [gx, gz] = [0, 1].map((k) => all.map((p) => p[k]));
+    this.reach = { x0: min(...gx), x1: max(...gx), z0: min(...gz), z1: max(...gz), size: [this.pw, this.ph], fine: this.ph / 2 / tan(fov / 2) / dist };
   }
 
   ray(a, b) {
@@ -261,6 +311,7 @@ export class Renderer3D extends Renderer {
     this.dt = dt;
     this.g = g;
     if (!g.sound.busy) this.adapt(g.fps, dt); // while sounds are being made, a slow picture proves nothing
+    this.part = this.o.steady ? this.governor.next(dt) : 1;
     this.shakeAmount *= Math.exp(-7 * dt);
     const [cx, cy] = [cam.x, cam.y];
     if (g.settings.shake && this.shakeAmount > 0.3) {
@@ -306,17 +357,15 @@ export class Renderer3D extends Renderer {
     this.lamps(now);
     this.render(now, state.team < 2);
 
-    const { c } = this;
-    c.setTransform(1, 0, 0, 1, 0, 0);
-    c.clearRect(0, 0, this.cv.width, this.cv.height);
-    c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-    for (const b of buildings) if (this.visible(b)) this.buildingBar(b, state);
-    units.sort((a, b) => a.py - b.py || a.id - b.id);
-    for (const u of units) if (!u.isHero) this.creepBar(u, state);
-    for (const u of units) if (u.isHero && u.pid !== state.you) this.heroBar(u, state);
-    for (const u of units) if (u.isHero && u.pid === state.you) this.heroBar(u, state);
-    fx.write(this);
-    this.pings(g);
+    this.onTop(() => {
+      for (const b of buildings) if (this.visible(b)) this.buildingBar(b, state);
+      units.sort((a, b) => a.py - b.py || a.id - b.id);
+      for (const u of units) if (!u.isHero) this.creepBar(u, state);
+      for (const u of units) if (u.isHero && u.pid !== state.you) this.heroBar(u, state);
+      for (const u of units) if (u.isHero && u.pid === state.you) this.heroBar(u, state);
+      fx.write(this);
+      this.pings(g);
+    });
     cam.x = cx;
     cam.y = cy;
   }
@@ -352,8 +401,8 @@ export class Renderer3D extends Renderer {
     }
   }
 
-  /** Only the map, as a backdrop for the lobby. */
-  drawLandscape(now, night = 0.5 - 0.5 * cos(now * 0.02)) {
+  /** Only the map, as a backdrop for the lobby. add: puts more into the picture */
+  drawLandscape(now, night = 0.5 - 0.5 * cos(now * 0.02), add = () => {}) {
     if (this.lost) return;
     this.settle(0.016);
     this.updateScale();
@@ -367,13 +416,12 @@ export class Renderer3D extends Renderer {
         this.stand(`${b.team ? 'dusk' : 'dawn'}_${name(b)}`, `m${name(b)}${b.team}${i}`, b.x, b.y, b.team, now, { glow: 0.55 + this.night * 0.6, s: b.s });
       });
     }
+    add();
     this.seeN = 0;
     this.air(now, 0.016);
     this.lamps(now);
     this.night = night;
     this.render(now, false);
-    this.c.setTransform(1, 0, 0, 1, 0, 0);
-    this.c.clearRect(0, 0, this.cv.width, this.cv.height);
   }
 
   // --- who stands where ----------------------------------------------------------------------------------------------------
@@ -396,7 +444,10 @@ export class Renderer3D extends Renderer {
     const f = this.figure(key, id);
     if (!f) return null;
     f.update({ t, atk: o.atk ?? null }, { x, y: this.land.at(x, y) + (o.up ?? 0), z: y, yaw: o.yaw ?? facing(x, y, team), tilt: o.tilt ?? 0, roll: o.roll ?? 0, scale: o.s ?? 1 });
-    this.crowd.add(f, { group: G.building, team: TEAMS[team] ?? NEUTRAL_TEAM, ...o });
+    const { box } = f.model;
+    const s = o.s ?? 1;
+    const seen = !box || inside(this.planes, x, this.land.at(x, y) + ((box.low + box.high) / 2) * s, y, hypot(box.wide, (box.high - box.low) / 2) * s + 40, UP, 0);
+    this.crowd.add(f, { group: seen ? G.building : G.unseen, team: TEAMS[team] ?? NEUTRAL_TEAM, ...o });
     return f;
   }
 
@@ -646,9 +697,9 @@ export class Renderer3D extends Renderer {
     }
     for (const b of this.crowd.list) {
       const { light } = b.model.info;
-      if (!light || b.group !== G.building) continue;
-      const m = b.row * 48 * 12;
-      sparks.lamp(this.crowd.matrices[m + 3], this.crowd.matrices[m + 11], b.model.info.top * 1.05 + 120, light.map((v) => (v / 255) ** 2.2), (0.5 + night * 0.9) * b.glow);
+      if (!light || !(b.group & (G.building | G.unseen))) continue;
+      const [x, , z] = b.fig.solver.t;
+      sparks.lamp(x, z, b.model.info.top * 1.05 + 120, light.map((v) => (v / 255) ** 2.2), (0.5 + night * 0.9) * b.glow);
     }
   }
 
@@ -672,14 +723,22 @@ export class Renderer3D extends Renderer {
   fog(state, dt) {
     const { fogNow, fogBytes } = this;
     const target = state.fogTarget;
-    const k = 1 - Math.exp(-dt * 7);
-    for (let i = 0; i < fogNow.length; i++) {
-      const want = target[i] ? 0 : 1;
-      const v = fogNow[i];
-      if (v !== want) fogNow[i] = Math.abs(want - v) < 0.01 ? want : v + (want - v) * k;
-      fogBytes[i] = fogNow[i] * 255;
+    if (this.fogDone !== target || this.fogSeen !== state.fogVersion) { // otherwise nothing has changed
+      const k = 1 - Math.exp(-dt * 7);
+      let moving = false;
+      for (let i = 0; i < fogNow.length; i++) {
+        const want = target[i] ? 0 : 1;
+        const v = fogNow[i];
+        if (v !== want) {
+          moving = true;
+          fogNow[i] = Math.abs(want - v) < 0.01 ? want : v + (want - v) * k;
+        }
+        fogBytes[i] = fogNow[i] * 255;
+      }
+      this.glx.update(this.fogTex, fogBytes);
+      this.fogDone = moving ? null : target;
+      this.fogSeen = state.fogVersion;
     }
-    this.glx.update(this.fogTex, fogBytes);
     this.night = lerp(this.night, state.global?.day === 0 ? 1 : 0, min(1, dt * 0.5));
   }
 
@@ -700,60 +759,67 @@ export class Renderer3D extends Renderer {
       vp: this.vp, eye: this.eye, time: now, night: n, shadow: Frame.shadow(sun, mid, r, this.o.shadow, 5200), texel: 1 / this.o.shadow, fog, lightRect: rect, detail: 1,
       scale: this.scale, look: o.look,
     });
-    land.scatter.look(area);
+    if (!o.bare) land.scatter.look(area, this.planes, sun, { eye: this.eye, at: this.see, n: this.seeN });
+    if (!o.bare) this.findHidden();
     crowd.end();
     sparks.upload();
+    if (!o.bare) land.prepare(this.reach);
 
     gl.enable(gl.DEPTH_TEST);
     gl.depthFunc(gl.LEQUAL);
     gl.depthMask(true);
-    gl.enable(gl.CULL_FACE);
+    glx.cull(true);
     gl.disable(gl.BLEND);
     // shadows
     glx.to(this.shadow);
     gl.clear(gl.DEPTH_BUFFER_BIT);
     gl.enable(gl.POLYGON_OFFSET_FILL);
     gl.polygonOffset(1.6, 3);
-    if (!o.bare) land.scatter.draw((t) => (t.small ? null : progs.solidDepth), this.o.shade);
-    crowd.draw(progs.figDepth, 7);
+    if (!o.bare) land.scatter.drawShadows(progs.solidDepth, this.o.shade);
+    crowd.draw(progs.figDepth, 15, null, o.bare ? '' : 'rough');
     sparks.drawThings(progs.solidDepth);
     gl.disable(gl.POLYGON_OFFSET_FILL);
-    sparks.drawLight(rect);
+    sparks.drawLight(rect, fog ? this.fogTex : this.black);
 
     // the scene
-    glx.to(this.post.scene);
+    const { post } = this;
+    const part = o.bare || o.whole ? 1 : this.part;
+    const size = [Math.round(post.w * part), Math.round(post.h * part)];
+    glx.to(post.scene, ...size);
     gl.clearColor(...(o.back ?? [0.02, 0.03, 0.04]), 1);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.enable(gl.DEPTH_TEST);
-    gl.enable(gl.CULL_FACE);
+    glx.cull(true);
     glx.bind(0, this.shadow.depth);
-    glx.bind(1, fog ? this.fogTex : this.black);
+    glx.bind(1, sparks.light.second);
     glx.bind(2, sparks.light.color);
     land.bind();
-    const common = { uShadow: 0, uFog: 1, uLight: 2 };
+    const common = { uShadow: 0, uSlant: 1, uLight: 2 };
+    const less = this.o.lean && !o.bare ? 'lean' : '';
     if (!o.bare) {
       glx.use(progs.solid, common);
+      glx.use(progs.plant, common);
       glx.use(progs.tree, { ...common, uSee: this.see, uSeeN: this.seeN });
-      crowd.draw(progs.fig, G.building, common);
-      land.scatter.draw((t) => (t.tree ? progs.tree : progs.solid), this.o.leaves);
+      crowd.draw(progs.unit, G.building, common, less);
+      land.scatter.draw(progs, this.o.leaves, !this.o.lean);
       land.drawGround(area);
       // figures hidden by the scenery, then the figures themselves
       gl.depthFunc(gl.GREATER);
       gl.depthMask(false);
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-      crowd.draw(progs.ghost, G.hero);
+      crowd.draw(progs.ghost, G.hidden, null, 'rough');
       gl.depthFunc(gl.LEQUAL);
       gl.depthMask(true);
       gl.disable(gl.BLEND);
     }
-    crowd.draw(progs.fig, o.bare ? 7 : G.unit | G.hero, common);
+    crowd.draw(o.bare ? progs.fig : progs.unit, o.bare ? 7 : G.unit | G.hero, common, less);
     glx.use(progs.solid, common);
     sparks.drawThings(progs.solid);
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.depthMask(false);
-    gl.disable(gl.CULL_FACE);
+    glx.cull(false);
     if (!o.bare) {
       land.drawWater(area);
       sparks.drawMarks();
@@ -761,10 +827,23 @@ export class Renderer3D extends Renderer {
     sparks.drawAir();
     gl.depthMask(true);
     gl.disable(gl.BLEND);
-    this.post.finish({ exposure: 0.62 + n * 0.1, saturation: 1.04 - n * 0.06, vignette: 0.5, sharp: this.o.dpr < 1 ? 0.4 : 0, ...o.post });
+    const larger = this.stage.width / size[0]; // enlarging makes it soft
+    post.finish({ size, exposure: 0.62 + n * 0.1, saturation: 1.04 - n * 0.06, vignette: 0.5, sharp: clamp((larger - 1) * 2, 0, 0.4), ...o.post });
   }
 
   /** A picture of the land from above for the corner map: smoothed, so that it stays calm, with clear roads and river. */
+  /** Which heroes are, at least in part, behind trees, rocks or buildings? Only they need to shine through. */
+  findHidden() {
+    const { crowd: { list }, land: { scatter }, eye } = this;
+    const ball = ({ fig: { solver: { t, sc } }, model: { height } }) => [t[0], t[1] + height * sc[0] * 0.5, t[2], height * sc[0] * 0.5];
+    const houses = list.filter((e) => e.group === G.building).map(ball);
+    for (const e of list) {
+      if (e.group !== G.hero) continue;
+      const place = { eye, at: ball(e), n: 1 };
+      if (scatter.covers(place) || houses.some((b) => hides(place, ...b))) e.group |= G.hidden;
+    }
+  }
+
   paintMinimap(final) {
     const size = 1024;
     const { glx } = this;
@@ -775,15 +854,16 @@ export class Renderer3D extends Renderer {
     this.sparks.eye = [WORLD / 2, 6000, WORLD / 2];
     this.eye = [WORLD / 2, 6000, WORLD / 2 + 1];
     this.vp = mul(ortho(-WORLD / 2, WORLD / 2, -WORLD / 2, WORLD / 2, 10, 9000), lookAt([WORLD / 2, 6000, WORLD / 2], [WORLD / 2, 0, WORLD / 2], [0, 0, -1]));
+    this.planes = sides(this.vp);
     this.corners = [[0, 0], [WORLD, 0], [WORLD, WORLD], [0, WORLD]];
     this.view = { x0: 0, x1: WORLD, y0: 0, y1: WORLD };
+    this.reach = { x0: 0, x1: WORLD, z0: 0, z1: WORLD, size: [size, size], fine: size / WORLD };
     this.seeN = 0;
     this.scale = 0.05;
     const out = glx.target(glx.texture(size, size));
-    this.render(0, false, { post: { out, exposure: 0.74, vignette: 0, saturation: 1.25 } });
+    this.render(0, false, { whole: true, post: { sharp: 0, out, exposure: 0.74, vignette: 0, saturation: 1.25 } });
     let cv = this.read(out, size, size);
     glx.free(out, out.color);
-    this.land.scatter.range = '';
     this.ivp = null;
     const scaled = (from, n) => {
       const to = Object.assign(document.createElement('canvas'), { width: n, height: n });
@@ -831,10 +911,10 @@ export class Renderer3D extends Renderer {
    * @param {{ at: number[], dist: number, pitch?: number, yaw?: number, fov?: number, color: string, now?: number, room?: number, add: () => void }} o
    *   at: what the camera looks at, yaw: where it stands (0 = in front of somebody who faces +z)
    */
-  studio(canvas, { at, dist, pitch = 0.1, yaw = 0.5, fov = 0.36, color, now = 1.4, room = 100, add }) {
+  studio(canvas, { at, dist, pitch = 0.1, yaw = 0.5, fov = 0.36, color, now = 1.4, room = 100, add, copy }) {
     const w = min(canvas.width, this.stage.width);
     const h = min(canvas.height, this.stage.height);
-    const keep = [this.vp, this.ivp, this.eye, this.view, this.corners, this.level3, this.night, this.dist];
+    const keep = [this.vp, this.ivp, this.planes, this.eye, this.view, this.corners, this.level3, this.night, this.dist];
     const { post, sparks } = this;
     this.mini ??= new Post(this.glx);
     if (this.mini.w !== w || this.mini.h !== h || !this.mini.scene) this.mini.resize(w, h, { samples: 4, bloom: this.o.bloom });
@@ -855,20 +935,21 @@ export class Renderer3D extends Renderer {
     const sun = norm3([0.75 * c + 0.85 * s, 0.62, 0.85 * c - 0.75 * s]);
     this.render(now, false, {
       bare: true, back: wall.map((v) => v * 0.07 + 0.006), look: { sun, col: [2.7, 2.45, 2.1], sky: [0.62, 0.72, 0.95], earth: [0.3, 0.26, 0.24] },
-      post: { view: [0, 0, w, h], vignette: 0.7, exposure: 0.74 },
+      post: { sharp: 0, view: [0, 0, w, h], vignette: 0.7, exposure: 0.74, out: copy?.target(w, h) },
     });
-    canvas.getContext('2d').drawImage(this.stage, 0, this.stage.height - h, w, h, 0, 0, canvas.width, canvas.height);
-    [this.vp, this.ivp, this.eye, this.view, this.corners, this.level3, this.night, this.dist] = keep;
+    if (copy) copy.ask();
+    else canvas.getContext('2d').drawImage(this.stage, 0, this.stage.height - h, w, h, 0, 0, canvas.width, canvas.height);
+    [this.vp, this.ivp, this.planes, this.eye, this.view, this.corners, this.level3, this.night, this.dist] = keep;
     this.post = post;
   }
 
   /** Head and shoulders of a figure, seen from half left. */
-  face(canvas, fig, id, { yaw = 0, now = 1.4, scale = 1, glow = 1 } = {}) {
+  face(canvas, fig, id, { yaw = 0, now = 1.4, scale = 1, glow = 1, copy } = {}) {
     const head = fig.joint('head') ?? fig.joint('root');
     const [c, s] = [cos(yaw), sin(yaw)];
     const { above = 0 } = fig.model.info; // room for what he wears on his head
     const at = [head[0] + s * 3, head[1] + (8 + above) * scale, head[2] + c * 3];
-    this.studio(canvas, { at, dist: (235 + above * 4) * scale, pitch: 0.1, yaw: yaw + 0.5, color: HERO_COLOR[id] ?? '#5a6a80', now, add: () => this.crowd.add(fig, { group: G.hero, team: TEAMS[0], glow }) });
+    this.studio(canvas, { at, dist: (235 + above * 4) * scale, pitch: 0.1, yaw: yaw + 0.5, color: HERO_COLOR[id] ?? '#5a6a80', now, copy, add: () => this.crowd.add(fig, { group: G.hero, team: TEAMS[0], glow }) });
   }
 
   /** Portraits of all heroes: Map of id to canvas. */
@@ -889,7 +970,9 @@ export class Renderer3D extends Renderer {
   /** The moving portrait of your hero: does whatever the hero does. */
   livePortrait(canvas, e, now) {
     if (this.lost || !e.fig || !this.vp) return;
-    this.face(canvas, e.fig, e.fig.model.id, { yaw: PI / 2 - e.angle, now, scale: e.modelTop / e.fig.model.info.top });
+    this.copy ??= new Copy(this.glx);
+    if (!this.copy.fetch(canvas)) return; // the last one is not ready yet
+    this.face(canvas, e.fig, e.fig.model.id, { copy: this.copy, yaw: PI / 2 - e.angle, now, scale: e.modelTop / e.fig.model.info.top });
   }
 
   /** A hero on a pedestal: breathes, and now and then strikes or casts. */
@@ -931,6 +1014,7 @@ export class Renderer3D extends Renderer {
 }
 
 const NONE = [0, 0, 0, 0];
+const UP = [0, 1, 0];
 const mod = (a, b) => ((a % b) + b) % b;
 const norm3 = (a) => { const l = hypot(...a); return a.map((v) => v / l); };
 /** Doors look towards the middle of the map. */

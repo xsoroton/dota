@@ -2,22 +2,26 @@
 
 const VS = `
 out vec2 vUv;
+out vec2 vAt; // the same in a scene that fills only a part of its texture
+uniform vec2 uPart;
 void main() {
   vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2);
   vUv = p;
+  vAt = p * uPart;
   gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
 }`;
 
 const DOWN = `
-in vec2 vUv;
+in vec2 vAt;
 out vec4 o;
 uniform sampler2D uTex;
 uniform vec2 uTexel;
+uniform vec2 uEnd; // of the part that is filled
 uniform float uFirst;
 void main() {
   vec3 c = vec3(0.0);
   for (int y = 0; y < 2; y++) for (int x = 0; x < 2; x++) {
-    vec3 s = texture(uTex, vUv + (vec2(x, y) * 2.0 - 1.0) * uTexel).rgb;
+    vec3 s = texture(uTex, min(vAt + (vec2(x, y) * 2.0 - 1.0) * uTexel, uEnd)).rgb;
     if (uFirst > 0.5) {
       float l = max(s.r, max(s.g, s.b));
       s *= smoothstep(1.7, 4.2, l) / (1.0 + l * 0.12); // only what is much brighter than white
@@ -42,19 +46,22 @@ void main() {
 
 const FINAL = `
 in vec2 vUv;
+in vec2 vAt;
 out vec4 o;
 uniform sampler2D uTex;
 uniform sampler2D uBloom;
 uniform vec4 uGrade;   // exposure, bloom, saturation, vignette
 uniform vec4 uTintEdge; // colour at the edges of the screen, amount
 uniform vec2 uTexel;
+uniform vec2 uEnd;
 uniform float uSharp;
 uniform float uGrey;
 vec3 curve(vec3 x) { return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
 void main() {
-  vec3 c = texture(uTex, vUv).rgb;
+  vec2 at = min(vAt, uEnd);
+  vec3 c = texture(uTex, at).rgb;
   if (uSharp > 0.0) {
-    vec3 n = texture(uTex, vUv + vec2(uTexel.x, 0.0)).rgb + texture(uTex, vUv - vec2(uTexel.x, 0.0)).rgb + texture(uTex, vUv + vec2(0.0, uTexel.y)).rgb + texture(uTex, vUv - vec2(0.0, uTexel.y)).rgb;
+    vec3 n = texture(uTex, min(vAt + vec2(uTexel.x, 0.0), uEnd)).rgb + texture(uTex, at - vec2(uTexel.x, 0.0)).rgb + texture(uTex, min(vAt + vec2(0.0, uTexel.y), uEnd)).rgb + texture(uTex, at - vec2(0.0, uTexel.y)).rgb;
     c = max(c + clamp((c - n * 0.25) * uSharp, -0.12, 0.12), 0.0);
   }
   c += texture(uBloom, vUv).rgb * uGrade.y;
@@ -74,6 +81,8 @@ void main() {
   o = vec4(c + (d - 0.5) / 255.0, 1.0);
 }`;
 
+const ALL = [1, 1];
+
 export const postPrograms = (glx) => ({ down: glx.program(VS, DOWN), up: glx.program(VS, UP), final: glx.program(VS, FINAL) });
 
 export class Post {
@@ -85,14 +94,16 @@ export class Post {
   }
 
   /** (Re)create the targets for a scene of w x h pixels. */
-  resize(w, h, { samples = 4, bloom = true } = {}) {
+  resize(w, h, { samples = 4, bloom = true, lean = false } = {}) {
     const { glx } = this;
     this.release();
     this.w = w;
     this.h = h;
+    this.spread = lean ? 1.17 : 1; // makes up for the level that is left out
     this.scene = glx.multisampled(w, h, samples);
-    this.flat = glx.target(glx.texture(w, h, { format: 'RGBA16F' }));
-    for (let i = 0, a = w >> 1, b = h >> 1; bloom && i < 5 && a > 4 && b > 4; i++, a >>= 1, b >>= 1) this.levels.push(glx.target(glx.texture(a, b, { format: 'RGBA16F' })));
+    this.flat = glx.target(glx.texture(w, h, { format: glx.bright }));
+    // light that spreads: every level is half as large. The first ones cost the most and spread the least, so lean leaves out the largest
+    for (let i = lean ? 2 : 1; bloom && i < 6 && w >> i > 4 && h >> i > 4; i++) this.levels.push(glx.target(glx.texture(w >> i, h >> i, { format: glx.bright })));
   }
 
   release() {
@@ -105,20 +116,23 @@ export class Post {
 
   /**
    * Bring the drawn scene to the screen (or to `out`).
-   * @param {{ exposure?: number, bloom?: number, saturation?: number, vignette?: number, edge?: number[], sharp?: number, grey?: number, view?: number[], out?: object }} o
+   * size: how many of its dots were drawn, from the lower left corner
+   * @param {{ size?: number[], exposure?: number, bloom?: number, saturation?: number, vignette?: number, edge?: number[], sharp?: number, grey?: number, view?: number[], out?: object }} o
    */
   finish(o = {}) {
     const { glx } = this;
     const { gl } = glx;
     gl.disable(gl.DEPTH_TEST);
     gl.disable(gl.BLEND);
-    gl.disable(gl.CULL_FACE);
-    glx.resolve(this.scene, this.flat);
+    glx.cull(false);
+    const [w, h] = o.size ?? [this.w, this.h];
+    glx.resolve(this.scene, this.flat, w, h);
     let from = this.flat;
+    const [uPart, uEnd] = [[w / this.w, h / this.h], [(w - 0.5) / this.w, (h - 0.5) / this.h]];
     this.levels.forEach((l, i) => {
       glx.to(l);
       glx.bind(0, from.color);
-      glx.use(this.down, { uTex: 0, uTexel: [0.5 / from.w, 0.5 / from.h], uFirst: i ? 0 : 1 });
+      glx.use(this.down, { uTex: 0, uTexel: [Math.round(from.w / l.w) / 4 / from.w, Math.round(from.h / l.h) / 4 / from.h], uFirst: i ? 0 : 1, uPart: i ? ALL : uPart, uEnd: i ? ALL : uEnd });
       glx.fullscreen();
       from = l;
     });
@@ -139,8 +153,8 @@ export class Post {
     glx.bind(0, this.flat.color);
     glx.bind(1, this.levels[0]?.color ?? this.black);
     glx.use(this.final, {
-      uTex: 0, uBloom: 1, uGrade: [o.exposure ?? 0.62, o.bloom ?? 0.5, o.saturation ?? 1.12, o.vignette ?? 0.55], uTintEdge: o.edge ?? [0, 0, 0, 0],
-      uTexel: [1 / this.w, 1 / this.h], uSharp: o.sharp ?? 0, uGrey: o.grey ?? 0,
+      uTex: 0, uBloom: 1, uGrade: [o.exposure ?? 0.62, (o.bloom ?? 0.5) * this.spread, o.saturation ?? 1.12, o.vignette ?? 0.55], uTintEdge: o.edge ?? [0, 0, 0, 0],
+      uTexel: [1 / this.w, 1 / this.h], uPart, uEnd, uSharp: o.sharp ?? 0, uGrey: o.grey ?? 0,
     });
     glx.fullscreen();
   }

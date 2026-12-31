@@ -33,6 +33,7 @@ export class Hud {
     this.chat = new Chat(g);
     this.demo = new DemoPanel(g);
     this.nextSlow = 0;
+    this.nextMap = 0;
     this.buildCorner();
     this.buildPanel();
     this.buildPurse();
@@ -237,6 +238,7 @@ export class Hud {
       this.shop.start(h.id);
     }
     this.nextSlow = 0;
+    this.nextMap = 0;
     this.deadShown = null;
   }
 
@@ -275,7 +277,10 @@ export class Hud {
 
   update(now) {
     const { state } = this.g;
-    this.minimap.draw(now);
+    if (now >= this.nextMap || this.minimap.held) { // nobody sees more pictures than this on so small a map, and painting it takes long
+      this.nextMap = now + 1 / 15;
+      this.minimap.draw(now);
+    }
     this.updateSlots();
     if (now < this.nextSlow) return;
     this.nextSlow = now + 0.08;
@@ -293,13 +298,13 @@ export class Hud {
     this.chat.update(now);
   }
 
-  /** In the 3D view the portrait in the panel shows what the hero is doing, every second frame. */
+  /** In the 3D view the portrait in the panel shows what the hero is doing: every second frame, every third where the computer has enough to do. */
   livePortrait(now) {
     const { renderer, state, fps } = this.g;
     const on = !!renderer.is3d && renderer.levelName !== 'low' && !!state.hero?.fig;
     if (this.live.hidden === on) this.live.hidden = !on;
-    this.skip = !this.skip;
-    if (on && !(this.skip && fps > 40)) renderer.livePortrait(this.live, state.hero, now);
+    this.skip = ((this.skip ?? 0) + 1) % (fps > 40 ? 2 : 3);
+    if (on && !this.skip) renderer.livePortrait(this.live, state.hero, now);
   }
 
   /** The button next to the minimap: does the camera follow the hero? */
