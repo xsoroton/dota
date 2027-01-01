@@ -1,16 +1,13 @@
 // Values shared by the authoritative server and the browser client.
 
 // shown in the lobby; the same as --product-version in cmd/lancients/main.go (a test compares them)
-export const VERSION = '0.6.0';
+export const VERSION = '0.7.0';
 
 export const TICK_RATE = 30;
 export const DT = 1 / TICK_RATE;
 
-export const WORLD = 12000; // world is WORLD x WORLD units (hero speed is ~300 units/s)
-export const TILE = 100; // terrain + vision tile
-export const TILES = WORLD / TILE;
+export const TILE = 100; // terrain + vision tile; how large the world is, depends on the map (see map.js)
 export const CELL = 50; // navigation cell (2x2 per tile)
-export const CELLS = WORLD / CELL;
 
 export const DAWN = 0; // players see TEAM_NAMES: this is the Radiant
 export const DUSK = 1; // and this the Dire
@@ -18,7 +15,6 @@ export const NEUTRAL = 2;
 
 export const TEAM_NAMES = ['Radiant', 'Dire', 'Neutral'];
 export const TEAM_SIZE = 5;
-export const LANES = ['top', 'mid', 'bot'];
 /** What players can tell the bots of their team, in the order of the buttons. See server/sim/commands.js */
 export const COMMANDS = ['tower', 'hero', 'defend', 'retreat', 'gather', 'follow'];
 
@@ -33,14 +29,17 @@ export const BOUNTY_RUNE_INTERVAL = 180;
 /** From here on buildings crumble faster and respawns get longer every minute, so that every match ends. */
 export const SIEGE_TIME = 2400;
 
-/** Match speeds the host can choose. `length` is where about half of all bot matches end (see tools/batch.sh). */
+/**
+ * Match speeds the host can choose. For every map: `siegeAt` is the second from which buildings crumble, `length` is where about half of
+ * all bot matches end (see tools/batch.sh).
+ */
 export const SPEEDS = {
-  classic: { label: 'Classic', goldMul: 1, xpMul: 1, siegeAt: SIEGE_TIME, length: '42-49 min' },
-  quick: { label: 'Quick', goldMul: 1.35, xpMul: 1.45, siegeAt: SIEGE_TIME, length: '38-50 min' },
-  turbo: { label: 'Turbo', goldMul: 2, xpMul: 2.2, siegeAt: 900, length: '26-33 min' },
+  classic: { label: 'Classic', goldMul: 1, xpMul: 1, siegeAt: { three: SIEGE_TIME, mid: 1800 }, length: { three: '42-49 min', mid: '31-38 min' } },
+  quick: { label: 'Quick', goldMul: 1.35, xpMul: 1.45, siegeAt: { three: SIEGE_TIME, mid: 1800 }, length: { three: '38-50 min', mid: '28-36 min' } },
+  turbo: { label: 'Turbo', goldMul: 2, xpMul: 2.2, siegeAt: { three: 900, mid: 720 }, length: { three: '26-33 min', mid: '20-25 min' } },
 };
-/** The part of a speed that the simulation needs. */
-export const speedRules = ({ goldMul, xpMul, siegeAt }) => ({ goldMul, xpMul, siegeAt });
+/** The part of a speed that the simulation needs, on this map. */
+export const speedRules = ({ goldMul, xpMul, siegeAt }, map = 'three') => ({ goldMul, xpMul, siegeAt: siegeAt[map] });
 export const DAY_LENGTH = 240; // half of a full day/night cycle
 
 export const MAX_LEVEL = 25;

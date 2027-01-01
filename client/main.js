@@ -1,6 +1,7 @@
 // Entry point: wires network, state, renderer and interface together and runs the frame loop.
 import { HEROES } from '/shared/heroes.js';
-import { TEAM_NAMES, WORLD } from '/shared/constants.js';
+import { TEAM_NAMES } from '/shared/constants.js';
+import { MAPS, mapOf } from '/shared/map.js';
 import { fmtTime } from '/shared/util.js';
 import { ITEMS } from '/shared/items.js';
 import { Sound } from './audio.js';
@@ -18,12 +19,12 @@ import { Net } from './net.js';
 import { Renderer } from './renderer.js';
 import { heroPortrait, usePortraits } from './sprites.js';
 import { GameState } from './state.js';
-import { Terrain } from './terrain.js';
 import { setupTooltips } from './tooltip.js';
 
 const DEFAULTS = {
   name: '', keys: 'wasd', binds: {}, quickCast: false, lockCamera: false, edgePan: true, panSpeed: 1, autoAttack: true, autoBuy: false, autoSkill: false, autoCourier: true,
   lastHit: true, rightDeny: true, shake: true, volume: 0.5, music: 0.6, effects: 0.7, voices: 0.7, announcer: true, talk: true, picture: 'auto', botLevel: 'normal',
+  map: 'three', // the last one that was played, so that the right one is there when the page has loaded
 };
 const STORE = 'lancients.settings';
 const VERSION = 2; // since 2 the camera is free; before that everybody had "follow my hero" saved without choosing it
@@ -54,6 +55,8 @@ class Game {
     this.markers = [];
     this.paused = false;
     this.fps = 0;
+    this.map = mapOf(this.settings.map in MAPS ? this.settings.map : 'three'); // the one the lobby has chosen
+    this.growing = false; // its land is not ready yet
     this.views = {}; // the flat and the 3D view, as soon as they are needed
     this.renderer = null;
     this.parts = { Input, Hud, Lobby }; // a phone has its own, and
@@ -62,9 +65,8 @@ class Game {
 
   /** Prepare the picture, then everything that depends on it. */
   async start() {
-    const fill = $('#loading .bar i');
     this.sound = new Sound(this); // loads its sounds while the map is being built
-    await this.chooseView((k) => { fill.style.width = `${Math.round(k * 100)}%`; });
+    await this.chooseView(loaded);
     await document.fonts.ready;
     this.net = new Net(() => this.settings.name, this.handlers());
     this.controls = new Controls(this);
@@ -87,8 +89,34 @@ class Game {
     return this.changing;
   }
 
+  /**
+   * Another map. Its land begins to grow as soon as the lobby names it, so that it is there when the match starts. Should it
+   * still be growing then, everybody waits behind the curtain.
+   */
+  chooseMap(id) {
+    const map = mapOf(id);
+    if (map === this.map) return;
+    this.map = map;
+    this.growing = true;
+    this.setSetting('map', map.id);
+    this.changing = this.changing.then(async () => {
+      if (this.map !== map) return; // changed once more meanwhile
+      try {
+        await this.renderer.setMap(map, loaded);
+      } catch (e) {
+        console.error('No land:', e);
+      }
+      this.growing = this.map !== map;
+      if (!this.growing && this.state) this.arrive();
+      this.curtain();
+    });
+  }
+
+  curtain() { $('#loading').hidden = !this.growing || !this.state; }
+
   /** Without a usable graphics card the flat map takes over. */
   async changeView(progress) {
+    const { map } = this;
     const picture = this.tooSlow && this.settings.picture === 'auto' ? 'flat' : this.settings.picture;
     const old = this.renderer;
     let r = null;
@@ -97,7 +125,7 @@ class Game {
         if (this.views.solid) this.views.solid.setLevel(picture);
         else {
           const { Renderer3D } = await import('./view3d.js');
-          this.views.solid = await Renderer3D.create($('#stage'), $('#view'), { level: picture, hand: this.hand, progress });
+          this.views.solid = await Renderer3D.create($('#stage'), $('#view'), { map, level: picture, hand: this.hand, progress });
           if (this.views.solid) {
             usePortraits(this.views.solid.portraits(HEROES));
             this.lobby?.setFaces();
@@ -112,17 +140,13 @@ class Game {
       if (r?.lost) r = null;
     }
     if (!r) {
-      if (!this.views.flat) {
-        const terrain = new Terrain();
-        this.views.flat = new Renderer($('#view'), terrain);
-        await terrain.prepare(progress);
-      }
-      r = this.views.flat;
+      r = this.views.flat ??= new Renderer($('#view'));
       r.quality = picture === 'quick' ? 0.5 : 1;
     }
+    await r.setMap(map, progress); // the other view may have been away while the map changed
     if (old && old !== r) {
       Object.assign(r.cam, old.cam);
-      r.fogNow.set(old.fogNow);
+      if (r.map === old.map) r.fogNow.set(old.fogNow);
       r.night = old.night;
     }
     r.resize();
@@ -168,6 +192,7 @@ class Game {
         if (!this.state) this.lobby.open();
       },
       lobby: (m) => {
+        this.chooseMap(m.map);
         this.lobby.update(m);
         this.hud?.demo.refresh();
         if (!m.playing && this.state && !this.state.ended) this.leaveMatch(); // the server was restarted
@@ -204,6 +229,8 @@ class Game {
     const again = this.state && !this.state.ended && this.state.team === m.team && this.state.you === m.you;
     this.state = new GameState(m);
     this.state.demo = m.demo ?? null;
+    this.chooseMap(m.map);
+    this.curtain();
     this.paused = m.paused;
     this.pausedBy = '';
     this.markers = [];
@@ -216,10 +243,7 @@ class Game {
     this.hud.start();
     if (!again || m.demo) {
       this.hud.chat.clear();
-      this.renderer.fogNow.fill(1);
-      const h = this.state.hero;
-      if (h) Object.assign(this.renderer.cam, { x: h.x, y: h.y });
-      else Object.assign(this.renderer.cam, { x: WORLD / 2, y: WORLD / 2 });
+      this.arrive();
       if (m.you >= 0 && !m.demo) {
         this.hud.announce(tr`Fight for the ${TEAM_NAMES[m.team]}`, tr`You are ${HEROES[m.players[m.you].hero].name}`, 'big');
         this.sound.play('horn', null, { bus: 'news' });
@@ -230,6 +254,13 @@ class Game {
       this.hints(m);
     }
     if (m.you >= 0) for (const k of Object.keys(SERVER_OPTIONS)) this.sendOption(k);
+  }
+
+  /** The first look at the battlefield: at your hero, or at the middle, still in the fog. */
+  arrive() {
+    const { renderer: r, state: { hero: h, map: { size } } } = this;
+    r.fogNow.fill(1);
+    Object.assign(r.cam, h ? { x: h.x, y: h.y } : { x: size / 2, y: size / 2 });
   }
 
   /** What a player should know at the start of a match. */
@@ -244,6 +275,7 @@ class Game {
 
   leaveMatch() {
     this.state = null;
+    this.curtain();
     this.fx = null;
     this.hud.stop();
     $('#end').hidden = true;
@@ -312,6 +344,7 @@ class Game {
     const { state, fx, hud } = this;
     const due = state.advance();
     const instant = state.instant.splice(0);
+    if (this.growing) return; // behind the curtain
     if (!skipped) { // otherwise the tab was in the background, and what happened meanwhile is old news
       for (const ev of due) {
         if (GLOBAL.has(ev[0])) hud.event(ev);
@@ -333,8 +366,9 @@ class Game {
   /** Slow flight over the map behind the lobby. */
   idle(dt, t) {
     const r = this.renderer;
-    r.cam.x = WORLD * (0.5 + Math.sin(t * 0.045) * 0.26);
-    r.cam.y = WORLD * (0.5 + Math.sin(t * 0.031 + 1.7) * 0.23);
+    const { size } = r.map;
+    r.cam.x = size * (0.5 + Math.sin(t * 0.045) * 0.26);
+    r.cam.y = size * (0.5 + Math.sin(t * 0.031 + 1.7) * 0.23);
     r.cam.zoom = 0.9;
     this.lobby.frame(t, dt);
     r.updateScale();
@@ -446,7 +480,7 @@ class Game {
     const close = () => { box.hidden = true; };
     box.replaceChildren(el('div.box.wide', {},
       el('div.helphead', {}, el('h2', {}, tr`How to play`), this.layoutPicker(() => this.showHelp())),
-      el('p.goal', {}, tr`Destroy the enemy Ancient. Creeps walk down three lanes; towers shoot whoever comes close, so let your creeps go first. The last hit on a creep gives you gold, being near gives experience. Spend the gold in the shop, and learn an ability whenever you gain a level.`),
+      el('p.goal', {}, tr`Destroy the enemy Ancient. Creeps walk down the lanes; towers shoot whoever comes close, so let your creeps go first. The last hit on a creep gives you gold, being near gives experience. Spend the gold in the shop, and learn an ability whenever you gain a level.`),
       el('div.cols', {},
         el('section', {}, el('h4', {}, tr`Moving and fighting`), keys(
           [[tr`Right-click`], tr`Move, or attack an enemy`], [[k('attack'), '+', tr`click`], tr`Walk there and attack everything on the way`], [[k('stop')], tr`Stop`], [[k('hold')], tr`Hold position`],
@@ -497,6 +531,8 @@ class Game {
   }
 }
 
+/** How much of the map is ready, 0 to 1. */
+const loaded = (k) => { $('#loading .bar i').style.width = `${Math.round(k * 100)}%`; };
 const GLOBAL = new Set(['kill', 'ann', 'bk', 'boss', 'bb', 'glyph', 'msg', 'siege', 'over', 'cmd', 'say']);
 const score = (p) => p.kills * 2 + p.assists - p.deaths * 1.2 + p.heroDamage / 3000 + p.buildingDamage / 1500 + p.healing / 1800;
 const short = (v) => (v >= 10000 ? `${(v / 1000).toFixed(1)}k` : String(Math.round(v)));

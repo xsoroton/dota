@@ -1,6 +1,7 @@
 // The waiting room: seats, hero picks, bots, chat. A server hosts one match at a time.
 import { SPEEDS, TEAM_NAMES, TEAM_SIZE } from '../shared/constants.js';
 import { HEROES, HERO_IDS } from '../shared/heroes.js';
+import { MAPS } from '../shared/map.js';
 import { DIFFICULTY } from './sim/bots.js';
 import { Session } from './session.js';
 
@@ -20,6 +21,7 @@ export class Lobby {
     this.clients = new Map(); // id -> client
     this.nextId = 1;
     this.seats = [Array(TEAM_SIZE).fill(null), Array(TEAM_SIZE).fill(null)];
+    this.map = 'three';
     this.speed = 'quick';
     this.session = null;
     this.hostToken = ''; // the first player stays host, also after reconnecting
@@ -206,6 +208,7 @@ export class Lobby {
       case 'clear':
         if (isHost) for (const team of this.seats) team.forEach((s, i) => { if (s?.bot) team[i] = null; });
         return;
+      case 'map': if (isHost && Object.hasOwn(MAPS, m.v)) this.map = m.v; return;
       case 'speed': if (isHost && Object.hasOwn(SPEEDS, m.v)) this.speed = m.v; return;
       case 'start': if (isHost) this.start(); return;
       default:
@@ -242,7 +245,7 @@ export class Lobby {
     if (!list.length) return;
     this.log(`match started: ${list.filter((s) => s.client).length} players, ${list.filter((s) => !s.client).length} bots`);
     this.session = new Session({
-      seats: list, speed: this.speed,
+      seats: list, map: this.map, speed: this.speed,
       onEnd: (winner) => {
         this.log(winner === null ? 'match ended, everybody has left' : `match over, ${TEAM_NAMES[winner]} victory`);
         this.endSession();
@@ -268,7 +271,7 @@ export class Lobby {
     this.log(`demo of ${HEROES[hero].name}`);
     this.session = new Session({
       seats: [{ team: 0, hero, name: c.name, client: c }, { team: 1, hero: foe, name: HEROES[foe].name, idle: true }],
-      speed: this.speed, demo: old?.demo.state ?? {},
+      map: this.map, speed: this.speed, demo: old?.demo.state ?? {},
       onEnd: () => this.endSession(),
     });
     this.sendLobby();
@@ -304,6 +307,6 @@ export class Lobby {
   sendLobby() {
     const seats = this.seats.map((team) => team.map((s) => (s ? { name: s.name, hero: s.hero, bot: s.bot ? s.diff : null, cid: s.cid ?? 0 } : null)));
     const online = [...this.clients.values()].map((c) => ({ id: c.id, name: c.name }));
-    this.broadcast({ t: 'lobby', seats, online, host: this.host?.id ?? 0, speed: this.speed, playing: !!this.session, urls: this.urls });
+    this.broadcast({ t: 'lobby', seats, online, host: this.host?.id ?? 0, map: this.map, speed: this.speed, playing: !!this.session, urls: this.urls });
   }
 }

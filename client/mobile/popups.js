@@ -46,7 +46,7 @@ export function menu(g, on) {
 export function help() {
   const row = (icon, title, text) => el('div.row', {}, el('span', { html: iconSvg(icon) }), el('p', {}, el('b', {}, title), ' ', text));
   const close = popup('#help', tr`How to play`, null, el('div', {},
-    el('p.goal', {}, tr`Destroy the enemy Ancient. Creeps walk down three lanes; towers shoot whoever comes close, so let your creeps go first. The last hit on a creep gives you gold, being near gives experience. Spend the gold in the shop, and learn an ability whenever you gain a level.`),
+    el('p.goal', {}, tr`Destroy the enemy Ancient. Creeps walk down the lanes; towers shoot whoever comes close, so let your creeps go first. The last hit on a creep gives you gold, being near gives experience. Spend the gold in the shop, and learn an ability whenever you gain a level.`),
     el('div.cols', {},
       row('walking-boot', tr`Walk`, tr`Put your left thumb down on the left and push. Or tap twice on the ground or the map, and your hero finds the way there.`),
       row('crossed-swords', tr`Attack`, tr`Enemy heroes first, then whatever is closest. Hold the button to go on. To choose yourself, tap an enemy.`),

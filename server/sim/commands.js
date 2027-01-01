@@ -4,7 +4,7 @@
 //   { kind, type, p, x, y, at, until, state }, with b (and its lane) for a building, with t for an enemy hero
 // The TeamMind weighs it again and again against what it knows about the enemy, and every bot minds its own health.
 // What they make of it they say in the team chat: ['say', players, answer], the texts are in client/commands.js.
-import { F, K, LANES, LONG_AGO } from '../../shared/constants.js';
+import { F, K, LONG_AGO } from '../../shared/constants.js';
 
 /** kind -> [type of the task, seconds until the bots go back to their own plans, how many times stronger the enemy may be there] */
 const KINDS = {
@@ -61,7 +61,8 @@ export function command(w, p, kind, t = null, at = null) {
     const b = (kind === 'tower' ? goal : post)(w, p.team, t, c);
     if (!b) return 'There is nothing to attack';
     // the last buildings belong to no lane: go where our creeps are furthest
-    const lane = LANES.includes(b.lane) || !mind ? b.lane : LANES.reduce((m, l) => (mind.lanes[l].ally > mind.lanes[m].ally ? l : m));
+    const { lanes } = w.map;
+    const lane = lanes.includes(b.lane) || !mind ? b.lane : lanes.reduce((m, l) => (mind.lanes[l].ally > mind.lanes[m].ally ? l : m));
     Object.assign(c, { b, lane, x: b.x, y: b.y });
   } else if (kind === 'hero') {
     c.t = t ?? near(inSight(w, p.team), c);

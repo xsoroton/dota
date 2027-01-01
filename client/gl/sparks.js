@@ -1,5 +1,4 @@
 // What magic is made of: particles, marks on the ground, beams and trails, small models, and light.
-import { TILE, TILES } from '/shared/constants.js';
 import { Stream } from './core.js';
 import { Places } from './places.js';
 import { FRAME, NOISE } from './shaders.js';
@@ -283,11 +282,12 @@ uniform sampler2D uLamps;
 uniform sampler2D uFog;
 /** How much of a place the team cannot see, with soft edges. */
 float hiddenAt(vec2 p) {
-  vec2 uv = p / ${TILE}.0 - 0.5;
+  vec2 uv = p * 0.01 - 0.5; // one for every tile
+  float one = uMisc.x * 100.0;
   vec2 i = floor(uv), f = fract(uv);
   vec2 w0 = f * (-0.5 + f * (1.0 - 0.5 * f)), w1 = 1.0 + f * f * (-2.5 + 1.5 * f), w2 = f * (0.5 + f * (2.0 - 1.5 * f)), w3 = f * f * (-0.5 + 0.5 * f);
   vec2 g = w1 + w2;
-  vec2 t0 = (i - 0.5) / ${TILES}.0, t1 = (i + 0.5 + w2 / g) / ${TILES}.0, t2 = (i + 2.5) / ${TILES}.0;
+  vec2 t0 = (i - 0.5) * one, t1 = (i + 0.5 + w2 / g) * one, t2 = (i + 2.5) * one;
   float r = texture(uFog, vec2(t1.x, t0.y)).r * g.x * w0.y + texture(uFog, vec2(t0.x, t1.y)).r * w0.x * g.y + texture(uFog, t1).r * g.x * g.y
     + texture(uFog, vec2(t2.x, t1.y)).r * w3.x * g.y + texture(uFog, vec2(t1.x, t2.y)).r * g.x * w3.y;
   return clamp(r, 0.0, 1.0) * uSky.w;
@@ -310,10 +310,10 @@ export const LIGHT_SIZE = 256;
 export const sparkPrograms = (glx) => ({ dotProg: glx.program(DOT_VS, DOT_FS), markProg: glx.program(MARK_VS, MARK_FS), ribProg: glx.program(RIB_VS, RIB_FS), lampProg: glx.program(LAMP_VS, LAMP_FS), mapProg: glx.program(MAP_VS, MAP_FS) });
 
 export class Sparks {
-  constructor(glx, models, land) {
+  constructor(glx, models) {
     this.glx = glx;
     this.models = models;
-    this.land = land;
+    this.land = null; // the ground that marks lie on, set together with the map
     const { gl } = glx;
     Object.assign(this, sparkPrograms(glx));
     this.dots = new Stream(glx, 16, MAX_DOTS);

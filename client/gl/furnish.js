@@ -1,6 +1,6 @@
 // Puts trees, rocks, plants, lamps and the homes of monsters on the land. Always the same, thanks to seeded random numbers.
-import { CELL, CELLS, TILES, WORLD } from '/shared/constants.js';
-import { BASE_CENTER, BOSS_PITS, CAMPS, LANE_GEO, PATHS, RUNE_SPOTS, T } from '/shared/map.js';
+import { CELL } from '/shared/constants.js';
+import { T } from '/shared/map.js';
 import { EDGES, ramps, walled } from '../ramps.js';
 import { STAIRS, WATER } from './frame.js';
 import { hash2, mulberry32, noise2 } from '/shared/util.js';
@@ -9,16 +9,16 @@ const { PI } = Math;
 
 export function furnish(land, s, detail) {
   const { map } = land;
-  const { tiles, nav } = map;
+  const { size, side: across, cells, tiles, nav } = map;
   const rng = mulberry32(20240607);
   const pick = (list) => list[Math.floor(rng() * list.length)];
   const tile = (x, y) => {
     const [tx, ty] = [Math.floor(x / 100), Math.floor(y / 100)];
-    return tx < 0 || ty < 0 || tx >= TILES || ty >= TILES ? -1 : tiles[ty * TILES + tx];
+    return tx < 0 || ty < 0 || tx >= across || ty >= across ? -1 : tiles[ty * across + tx];
   };
   const blocked = (x, y) => {
     const [cx, cy] = [Math.floor(x / CELL), Math.floor(y / CELL)];
-    return cx < 0 || cy < 0 || cx >= CELLS || cy >= CELLS || nav[cy * CELLS + cx] === 1;
+    return cx < 0 || cy < 0 || cx >= cells || cy >= cells || nav[cy * cells + cx] === 1;
   };
   const put = (id, x, y, o = {}, sink = 0) => s.add(id, x, land.at(x, y) - sink, y, { yaw: rng() * PI * 2, ...o });
   const shade = (a = 0.86, b = 1.14) => { const k = a + rng() * (b - a); return [k * (0.95 + rng() * 0.1), k, k * (0.95 + rng() * 0.1)]; };
@@ -31,7 +31,7 @@ export function furnish(land, s, detail) {
 
   // --- woods ---------------------------------------------------------------------------------------------
   const tree = (x, y, size, seed) => {
-    const dawn = land.isDawn(Math.min(WORLD, Math.max(0, x)), Math.min(WORLD, Math.max(0, y)));
+    const dawn = land.isDawn(x, y);
     const region = noise2(x / 850, y / 850, dawn ? 21 : 22);
     const h = hash2(x, y, 31 + seed);
     let id;
@@ -45,22 +45,22 @@ export function furnish(land, s, detail) {
     if (edge && rng() < 0.5 * detail) put(land.isDawn(t.x, t.y) ? pick(['bush', 'bush', 'fern', 'mushrooms']) : pick(['dusk_bush', 'dusk_bush', 'dusk_fern', 'glowshrooms']), t.x + (rng() - 0.5) * 90, t.y + (rng() - 0.5) * 90, { s: 0.8 + rng() * 0.6, tint: shade() });
   }
   // the woods go on beyond the edge of the map
-  for (let y = -1250; y < WORLD + 1250; y += 159) {
-    for (let x = -1250; x < WORLD + 1250; x += 159) {
-      if (x > 30 && y > 30 && x < WORLD - 30 && y < WORLD - 30) continue;
+  for (let y = -1250; y < size + 1250; y += 159) {
+    for (let x = -1250; x < size + 1250; x += 159) {
+      if (x > 30 && y > 30 && x < size - 30 && y < size - 30) continue;
       tree(x + (rng() - 0.5) * 80, y + (rng() - 0.5) * 80, 0.95 + rng() * 0.5, 2);
     }
   }
 
-  const ways = ramps();
+  const ways = ramps(map);
 
   // --- cliffs ----------------------------------------------------------------------------------------------
-  for (let ty = 0; ty < TILES; ty++) {
-    for (let tx = 0; tx < TILES; tx++) {
-      if (tiles[ty * TILES + tx] !== T.CLIFF) continue;
-      const rim = tx < 2 || ty < 2 || tx >= TILES - 2 || ty >= TILES - 2;
+  for (let ty = 0; ty < across; ty++) {
+    for (let tx = 0; tx < across; tx++) {
+      if (tiles[ty * across + tx] !== T.CLIFF) continue;
+      const rim = tx < 2 || ty < 2 || tx >= across - 2 || ty >= across - 2;
       if ((tx + ty) % 2 && rng() < 0.45 && pit(tx * 100 + 50, ty * 100 + 50) > 600) continue; // but no holes in the wall of a pit
-      if (!rim && walled(tx * 100 + 50, ty * 100 + 50)) continue;
+      if (!rim && walled(map, tx * 100 + 50, ty * 100 + 50)) continue;
       const [x, y] = [(tx + 0.5) * 100 + (rng() - 0.5) * 26, (ty + 0.5) * 100 + (rng() - 0.5) * 26];
       const dawn = land.isDawn(x, y);
       const k = (rim ? 0.95 : 0.7) + rng() * 0.22;
@@ -111,8 +111,8 @@ export function furnish(land, s, detail) {
 
   // --- open ground -----------------------------------------------------------------------------------------
   const G = 58 / Math.sqrt(Math.max(0.3, detail));
-  for (let gy = 60; gy < WORLD - 60; gy += G) {
-    for (let gx = 60; gx < WORLD - 60; gx += G) {
+  for (let gy = 60; gy < size - 60; gy += G) {
+    for (let gx = 60; gx < size - 60; gx += G) {
       const x = gx + (rng() - 0.5) * G;
       const y = gy + (rng() - 0.5) * G;
       const t = tile(x, y);
@@ -172,7 +172,7 @@ export function furnish(land, s, detail) {
     }
     return null;
   };
-  for (const g of Object.values(LANE_GEO)) {
+  for (const g of Object.values(map.geo)) {
     let side = 1;
     for (let d = 420; d < g.length - 300; d += 560) {
       const [x, y] = g.at(d);
@@ -187,23 +187,23 @@ export function furnish(land, s, detail) {
       light(px, py, id);
     }
   }
-  BASE_CENTER.forEach(([bx, by], i) => {
+  map.bases.forEach(([bx, by], i) => {
     for (let k = 0; k < 14; k++) {
       const a = (k / 14) * PI * 2 + 0.2;
       const [x, y] = [bx + Math.cos(a) * 1500, by + Math.sin(a) * 1500];
-      if (x < 260 || y < 260 || x > WORLD - 260 || y > WORLD - 260 || lane(x, y) < 210) continue;
+      if (x < 260 || y < 260 || x > size - 260 || y > size - 260 || lane(x, y) < 210) continue;
       const id = i ? 'dusk_lamp' : 'dawn_lamp';
       put(id, x, y, { yaw: -a + PI / 2, s: 1.2 }, 2);
       light(x, y, id, { s: 1.2, r: 300 });
     }
   });
-  for (const p of PATHS) {
+  for (const p of map.paths) {
     const [x, y] = p[0];
     const spot = lane(x, y) < 420 ? aside(x, y, 60, 190) : null;
     if (!spot) continue;
     put(land.isDawn(...spot) ? 'dawn_menhir' : 'dusk_menhir', spot[0], spot[1], { yaw: Math.atan2(x - spot[0], y - spot[1]), s: 0.9 }, 3);
   }
-  for (const c of CAMPS) {
+  for (const c of map.camps) {
     const id = `camp_${c.type}`;
     const spot = aside(c.x, c.y, 120, 420) ?? [c.x + 150, c.y, 0];
     const k = c.type === 'medium' ? 0.62 : c.type === 'large' ? 0.42 : 0.72;
@@ -215,7 +215,7 @@ export function furnish(land, s, detail) {
       put(pick(['rock3', 'rock1', c.type === 'large' || c.type === 'ancient' ? 'bones' : 'stump']), c.x + Math.cos(a) * 235, c.y + Math.sin(a) * 235, { s: 0.55 + rng() * 0.4, tint: land.isDawn(c.x, c.y) ? shade() : [0.7, 0.64, 0.8] }, 3);
     }
   }
-  for (const p of BOSS_PITS) {
+  for (const p of map.pits) {
     const back = Math.atan2(p.y - p.ey, p.x - p.ex);
     for (const [a, d, id, k] of [[0.7, 235, 'bones', 1.5], [-0.8, 250, 'bones', 1.2], [0.1, 285, 'crystals', 1.7], [-0.35, 290, 'crystals', 1.2], [1.4, 280, 'rock2', 1.1], [-1.5, 280, 'rock1', 1.2]]) {
       const [x, y] = [p.x + Math.cos(back + a) * d, p.y + Math.sin(back + a) * d];
@@ -223,19 +223,19 @@ export function furnish(land, s, detail) {
       if (id === 'crystals') light(x, y, id, { s: k, r: 300 });
     }
   }
-  for (const [x, y] of [...RUNE_SPOTS.power, ...RUNE_SPOTS.bounty]) {
+  for (const [x, y] of [...map.runes.power, ...map.runes.bounty]) {
     for (let i = 0; i < 7; i++) {
       const a = (i / 7) * PI * 2;
       put('rock3', x + Math.cos(a) * 66, y + Math.sin(a) * 66, { s: 0.42 + rng() * 0.2, tint: shade(0.9, 1.1) }, 1);
     }
   }
   // crystals along the river
-  for (let c = 190; c < WORLD; c += 385) {
+  for (let c = 190; c < size; c += 385) {
     const [cx, cy] = [c, c];
     for (const q of [1, -1]) {
       for (let d = 260; d < 700; d += 20) {
         const [x, y] = [cx + d * q * 0.707, cy - d * q * 0.707];
-        if (x < 260 || y < 260 || x > WORLD - 260 || y > WORLD - 260) break;
+        if (x < 260 || y < 260 || x > size - 260 || y > size - 260) break;
         if (Math.abs(river(x, y)) < 415 || lane(x, y) < 330 || pit(x, y) < 460) continue;
         if (rng() < 0.42) {
           const k = 0.7 + rng() * 0.6;
@@ -248,7 +248,7 @@ export function furnish(land, s, detail) {
   }
   // fallen trees and stumps where the woods end
   for (let i = 0; i < 90 * detail; i++) {
-    const [x, y] = [300 + rng() * (WORLD - 600), 300 + rng() * (WORLD - 600)];
+    const [x, y] = [300 + rng() * (size - 600), 300 + rng() * (size - 600)];
     if (tile(x, y) !== T.GRASS || lane(x, y) < 270 || path(x, y) < 100 || Math.abs(river(x, y)) < 480) continue;
     put(pick(['log', 'stump', 'stump', land.isDawn(x, y) ? 'mushrooms' : 'bones']), x, y, { s: 0.6 + rng() * 0.3, tint: land.isDawn(x, y) ? shade() : [0.7, 0.62, 0.76] }, 3);
   }

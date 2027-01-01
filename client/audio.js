@@ -2,7 +2,7 @@
 // what to play when something happens, mixes it, and follows the match with music and surroundings.
 import { K } from '/shared/constants.js';
 import { ABILITIES } from '/shared/heroes.js';
-import { T, riverDist, tileAt } from '/shared/map.js';
+import { T } from '/shared/map.js';
 import { OVERLAP, bank, forget } from './sound/bank.js';
 import { LINES } from './sound/lines.js';
 
@@ -413,7 +413,7 @@ export class Sound {
     const n = floor(((h.walk ?? 0) * (h.pace ?? 1)) / Math.PI);
     if (n === this.steps) return;
     this.steps = n;
-    const tile = tileAt(h.px, h.py);
+    const tile = this.g.map.tileAt(h.px, h.py);
     this.play(`step:${tile === T.WATER || tile === T.PIT ? 'water' : tile === T.ROAD || tile === T.BASE ? 'stone' : 'grass'}`, h);
   }
 
@@ -568,12 +568,12 @@ class Places {
   }
 
   update(dt, scene) {
-    const { renderer } = this.s.g;
+    const { renderer, map } = this.s.g;
     const { x, y } = renderer.cam;
     const dawn = clamp((y - x) / 1500 + 0.5); // Dawn lies in the south-west
     const dark = clamp(renderer.night ?? 0);
     const k = scene === 'lobby' ? 0.55 : scene === 'end' ? 0.3 : 1;
-    const river = clamp(1 - (riverDist(x, y) - 260) / 950) ** 1.6;
+    const river = clamp(1 - (map.riverDist(x, y) - 260) / 950) ** 1.6;
     const want = { forest: dawn * (1 - dark * 0.45) * 0.9 + 0.1, river, night: dawn * dark, dusk: (1 - dawn) * (0.8 + 0.4 * dark) };
     for (const [n, g] of this.loops) g.gain.setTargetAtTime(want[n] * k, this.s.ctx.currentTime, 0.4);
     this.next -= dt;

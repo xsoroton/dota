@@ -1,11 +1,10 @@
-// Fog of war. Each team has a visibility bitmap with one bit for every tile, refreshed a few times per second.
+// Fog of war. Each team has a bitmap of the tiles it sees, refreshed a few times per second.
 // Trees and cliffs block sight. Whoever stands higher can look down, but nobody can look up: not from the river onto the
 // land, and not from the land into a base.
-import { TILE, TILES, K } from '../../shared/constants.js';
-import { buildMap, tileAt } from '../../shared/map.js';
+import { TILE, K } from '../../shared/constants.js';
 
 const rayCache = new Map();
-const areas = new Map(); // what can be seen from a tile, see Vision.areaFrom
+const areasOf = new WeakMap(); // map -> what can be seen from a tile, see Vision.areaFrom
 const MAX_AREAS = 8000; // about 2 MB
 
 /** Rays (as flat [dx, dy, ...] lists) from the centre to every cell on the rim of a circle. */
@@ -36,10 +35,14 @@ function raysFor(r) {
 }
 
 export class Vision {
-  constructor() {
-    this.vh = buildMap().vh;
-    this.grid = [new Uint8Array(TILES * TILES), new Uint8Array(TILES * TILES)];
-    this.staticGrid = [new Uint8Array(TILES * TILES), new Uint8Array(TILES * TILES)];
+  /** @param map from mapOf() in shared/map.js */
+  constructor(map) {
+    this.map = map;
+    if (!areasOf.has(map)) areasOf.set(map, new Map());
+    this.areas = areasOf.get(map);
+    const grids = () => [0, 1].map(() => new Uint8Array(map.side * map.side));
+    this.grid = grids();
+    this.staticGrid = grids();
     this.staticDirty = true;
     this.staticNight = null;
     this.sight = [[], []]; // true-sight sources per team: [x, y, r]
@@ -48,29 +51,30 @@ export class Vision {
   cast(out, x, y, radius, flying) {
     const r = Math.round(radius / TILE);
     if (r <= 0) return;
+    const { side } = this.map;
     const tx = Math.floor(x / TILE);
     const ty = Math.floor(y / TILE);
-    if (tx < 0 || ty < 0 || tx >= TILES || ty >= TILES) return;
+    if (tx < 0 || ty < 0 || tx >= side || ty >= side) return;
     const area = this.areaFrom(tx, ty, r, flying);
     for (let i = 0; i < area.length; i += 2) out.fill(1, area[i], area[i + 1]);
   }
 
-  /** What can be seen from a tile, as stretches of tiles: [from, to, from, to, ...]. The map never changes, so it is remembered. */
+  /** What can be seen from a tile, as stretches of tiles: [from, to, from, to, ...]. A map never changes, so it is remembered. */
   areaFrom(tx, ty, r, flying) {
-    const { vh } = this;
-    const here = ty * TILES + tx;
+    const { areas, map: { vh, side } } = this;
+    const here = ty * side + tx;
     const level = flying ? 9 : vh[here];
-    const key = (r * TILES * TILES + here) * 2 + (flying ? 1 : 0);
+    const key = (r * side * side + here) * 2 + (flying ? 1 : 0);
     let area = areas.get(key);
     if (area) return area;
-    const seen = new Uint8Array(TILES * TILES);
+    const seen = new Uint8Array(side * side);
     seen[here] = 1;
     for (const ray of raysFor(r)) {
       for (let k = 0; k < ray.length; k += 2) {
         const cx = tx + ray[k];
         const cy = ty + ray[k + 1];
-        if (cx < 0 || cy < 0 || cx >= TILES || cy >= TILES) break;
-        const c = cy * TILES + cx;
+        if (cx < 0 || cy < 0 || cx >= side || cy >= side) break;
+        const c = cy * side + cx;
         seen[c] = 1; // the first blocker itself is visible
         if (vh[c] > level) break;
       }
@@ -112,7 +116,7 @@ export class Vision {
   }
 
   tileVisible(team, x, y) {
-    const c = tileAt(x, y);
+    const c = this.map.tileAt(x, y);
     return c >= 0 && this.grid[team][c] === 1;
   }
 

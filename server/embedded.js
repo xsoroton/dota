@@ -1,6 +1,6 @@
 // Where the game starts inside the ready-to-run program (cmd/lancients). The lobby, the match and all rules are the same
 // as with index.js; only the network is on the other side: Go accepts the connections and calls the functions below.
-import { buildMap } from '../shared/map.js';
+import { mapOf } from '../shared/map.js';
 import { Lobby } from './lobby.js';
 
 const { host } = globalThis; // from cmd/lancients/game.go: send(id, text), drop(id), silence(id), log(text), urls
@@ -18,7 +18,7 @@ class Connection {
   get silence() { return host.silence(this.id); }
 }
 
-buildMap();
+mapOf(); // takes a moment, so better now than when the first match starts
 const lobby = new Lobby({ log: host.log, urls: host.urls });
 const all = new Map(); // id -> Connection
 

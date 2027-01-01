@@ -5,14 +5,15 @@ import { Places } from './places.js';
 import { PLANT } from './shaders.js';
 
 const CELL = 400;
-const FROM = -2000; // the squares also cover the woods beyond the edge of the map,
-const SIDE = 40; // on all sides; what lies further out counts to the last square
+const FROM = -2000; // the squares also cover the woods beyond the edge of the map; what lies further out counts to the last square
 const DROP = 80; // shadows may fall on ground that lies this much lower
 
 export class Scatter {
-  constructor(glx, models) {
+  /** @param size length of a side of the map. The squares reach as far beyond its edge as the land does. */
+  constructor(glx, models, size) {
     this.glx = glx;
     this.models = models;
+    this.side = Math.ceil((size - 2 * FROM) / CELL);
     this.types = new Map(); // model id -> { model, list, starts, all, balls, buffer, vao, ... }
     this.rows = 0;
   }
@@ -31,11 +32,15 @@ export class Scatter {
     const [ct, st, cr, sr] = [Math.cos(tilt), Math.sin(tilt), Math.cos(roll), Math.sin(roll)];
     // yaw, then tilt around x, then roll around z
     const m = [c * cr + k * st * sr, -c * sr + k * st * cr, k * ct, ct * sr, ct * cr, -st, -k * cr + c * st * sr, k * sr + c * st * cr, c * ct];
-    t.list.push({ cell: cellOf(x, z), z, s: Math.max(s, sy), up: sy, v: [m[0] * s, m[1] * sy, m[2] * s, x, m[3] * s, m[4] * sy, m[5] * s, y, m[6] * s, m[7] * sy, m[8] * s, z, ...tint.map((v) => v * 0.86), glow] });
+    t.list.push({ cell: this.square(z) * this.side + this.square(x), z, s: Math.max(s, sy), up: sy, v: [m[0] * s, m[1] * sy, m[2] * s, x, m[3] * s, m[4] * sy, m[5] * s, y, m[6] * s, m[7] * sy, m[8] * s, z, ...tint.map((v) => v * 0.86), glow] });
   }
+
+  /** In which row or column of squares a place lies. */
+  square(v) { return Math.min(this.side - 1, Math.max(0, Math.floor((v - FROM) / CELL))); }
 
   /** Sort everything; nothing can be added afterwards. */
   seal() {
+    const { side } = this;
     this.places = new Places(this.glx, [...this.types.values()].reduce((n, t) => n + t.list.length, 0));
     for (const t of this.types.values()) {
       const { info, box } = t.model;
@@ -43,7 +48,7 @@ export class Scatter {
       t.total = t.list.length;
       t.first = this.places.n; // the number of the first one of this kind
       t.balls = new Float32Array(t.total * 4); // around each of them: middle, radius
-      t.starts = new Uint32Array(SIDE * SIDE + 1);
+      t.starts = new Uint32Array(side * side + 1);
       const mid = (box.low + box.high) / 2;
       const r = Math.hypot(box.wide, (box.high - box.low) / 2);
       t.list.forEach((e, i) => {
@@ -51,11 +56,11 @@ export class Scatter {
         t.balls.set([e.v[3] + e.v[1] * mid, e.v[7] + e.v[5] * mid, e.v[11] + e.v[9] * mid, r * e.s], i * 4);
         t.starts[e.cell + 1]++;
       });
-      for (let i = 0; i < SIDE * SIDE; i++) t.starts[i + 1] += t.starts[i];
+      for (let i = 0; i < side * side; i++) t.starts[i + 1] += t.starts[i];
       t.list = null;
       t.order = new Float32Array(0); // the numbers of those in view
       t.sent = 0; // how many of them the graphics card has
-      t.rows = new Uint32Array(SIDE + 1); // where each row of squares begins in t.order, the nearest row first
+      t.rows = new Uint32Array(side + 1); // where each row of squares begins in t.order, the nearest row first
       t.near = 0; // how many stand between the viewer and a hero
       t.shades = 0; // how many are out of view, but their shadow is not
       t.leafy = info.leaves !== undefined;
@@ -68,6 +73,8 @@ export class Scatter {
     this.places.upload();
   }
 
+  free() { this.glx.free(this.places.tex, ...[...this.types.values()].flatMap((t) => [t.vao, { b: t.buffer }])); }
+
   /**
    * Choose what is in view.
    * @param {{ x0: number, x1: number, z0: number, z1: number }} area a rectangle around all that can be seen
@@ -76,13 +83,13 @@ export class Scatter {
    * @param {{ eye: number[], at: Float32Array, n: number }} see places that trees must not hide: position, radius
    */
   look(area, planes, sun, see) {
-    const f = (v) => Math.min(SIDE - 1, Math.max(0, Math.floor((v - FROM) / CELL)));
-    const [i0, i1, j0, j1] = [f(area.x0), f(area.x1), f(area.z0), f(area.z1)];
+    const { side } = this;
+    const [i0, i1, j0, j1] = [area.x0, area.x1, area.z0, area.z1].map((v) => this.square(v));
     const { gl } = this.glx;
     this.rows = j1 - j0 + 1;
     for (const t of this.types.values()) {
       let most = 0;
-      for (let j = j0; j <= j1; j++) most += t.starts[j * SIDE + i1 + 1] - t.starts[j * SIDE + i0];
+      for (let j = j0; j <= j1; j++) most += t.starts[j * side + i1 + 1] - t.starts[j * side + i0];
       t.n = 0;
       t.near = 0;
       t.shades = 0;
@@ -105,7 +112,7 @@ export class Scatter {
       spare.length = 0;
       for (let j = j1, row = 0; j >= j0; j--, row++) {
         t.rows[row] = n;
-        for (let k = t.starts[j * SIDE + i0], end = t.starts[j * SIDE + i1 + 1]; k < end; k++) {
+        for (let k = t.starts[j * side + i0], end = t.starts[j * side + i1 + 1]; k < end; k++) {
           const o = k * 4;
           const seen = inside(planes, balls[o], balls[o + 1], balls[o + 2], balls[o + 3], sun, fall);
           if (!seen) continue;
@@ -116,7 +123,7 @@ export class Scatter {
           } else put(k);
         }
       }
-      for (let row = this.rows; row <= SIDE; row++) t.rows[row] = n;
+      for (let row = this.rows; row <= side; row++) t.rows[row] = n;
       for (const k of spare) put(k);
       t.n = n;
       t.shades = spare.length - t.near;
@@ -130,13 +137,13 @@ export class Scatter {
   /** Does anything large stand between the camera and a place? It can only stand near it: the camera looks down steeply. */
   covers(place) {
     const [x, , z] = place.at;
-    const f = (v) => Math.min(SIDE - 1, Math.max(0, Math.floor((v - FROM) / CELL)));
-    const [i0, i1, j0, j1] = [f(x - 300), f(x + 300), f(z - 200), f(z + 500)];
+    const { side } = this;
+    const [i0, i1, j0, j1] = [x - 300, x + 300, z - 200, z + 500].map((v) => this.square(v));
     for (const t of this.types.values()) {
       if (t.small) continue;
       const { balls, starts } = t;
       for (let j = j0; j <= j1; j++) {
-        for (let k = starts[j * SIDE + i0], end = starts[j * SIDE + i1 + 1]; k < end; k++) if (hides(place, balls[k * 4], balls[k * 4 + 1], balls[k * 4 + 2], balls[k * 4 + 3])) return true;
+        for (let k = starts[j * side + i0], end = starts[j * side + i1 + 1]; k < end; k++) if (hides(place, balls[k * 4], balls[k * 4 + 1], balls[k * 4 + 2], balls[k * 4 + 3])) return true;
       }
     }
     return false;
@@ -225,9 +232,4 @@ export function hides({ eye, at, n }, x, y, z, r) {
     if (Math.hypot(p - a * t, q - b * t, s - c * t) < at[i + 3] * 1.25 + r) return true;
   }
   return false;
-}
-
-function cellOf(x, z) {
-  const f = (v) => Math.min(SIDE - 1, Math.max(0, Math.floor((v - FROM) / CELL)));
-  return f(z) * SIDE + f(x);
 }

@@ -1,6 +1,5 @@
 // Damage, healing, attacks, projectiles and forced movement.
 import { F, K, UPHILL_MISS } from '../../shared/constants.js';
-import { levelAt } from '../../shared/map.js';
 import { angleDiff } from '../../shared/util.js';
 import { breakStealth, removeBuff, removeBuffById } from './buffs.js';
 
@@ -140,7 +139,7 @@ export function canAttack(w, u, t) {
 }
 
 /** Does `u` have to shoot up to higher ground to hit `t`? Only matters for ranged units; towers stand high enough. */
-export const uphill = (u, t) => !u.melee && !u.isBuilding && !t.isBuilding && !t.hitsToKill && levelAt(t.x, t.y) > levelAt(u.x, u.y);
+export const uphill = (u, t) => !u.melee && !u.isBuilding && !t.isBuilding && !t.hitsToKill && u.w.map.levelAt(t.x, t.y) > u.w.map.levelAt(u.x, u.y);
 
 /** Launch one attack at a target (called when the wind-up finishes, or directly by spells). */
 export function performAttack(w, u, t, o = {}) {

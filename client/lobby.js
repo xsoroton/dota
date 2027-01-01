@@ -1,11 +1,13 @@
 // The waiting room: seats, hero selection, bots, chat.
 import { SPEEDS, TEAM_NAMES, TEAM_SIZE, VERSION } from '/shared/constants.js';
 import { ABILITIES, HEROES, HERO_IDS } from '/shared/heroes.js';
+import { MAPS } from '/shared/map.js';
 import { abilityPic } from './abilitypic.js';
 import { $, cls, copy, el, esc, text } from './dom.js';
 import { iconSvg } from './draw.js';
 import { keyFor } from './keys.js';
 import { tr } from './lang.js';
+import { mapPic } from './mappic.js';
 import { heroPortrait } from './sprites.js';
 import { ATTR, describe } from './tooltip.js';
 
@@ -13,6 +15,8 @@ const DIFFS = [
   ['easy', tr`Easy`, tr`Slow reactions, poor aim`], ['normal', tr`Normal`, tr`Makes mistakes`], ['hard', tr`Hard`, tr`Quick and accurate`],
   ['brutal', tr`Brutal`, tr`As hard, and earns 30% more gold and experience`],
 ];
+/** What is special about a map. */
+const ABOUT = { three: tr`Three ways to the enemy, monsters in the woods`, mid: tr`All ten heroes in one lane, stronger towers` };
 const MOTTO = [tr`Hold the river, take the castle`, tr`The night belongs to us`];
 
 export class Lobby {
@@ -45,7 +49,10 @@ export class Lobby {
       if (this.isHost && this.data.seats.flat().some((s) => s?.bot)) for (const [t, team] of this.data.seats.entries()) team.forEach((s, i) => { if (s?.bot) net.send({ t: 'bot', team: t, slot: i, diff: v }); });
       this.render();
     });
-    this.speed = this.choice(Object.entries(SPEEDS).map(([v, s]) => [v, tr(s.label), s.length.replace('min', tr`min`), tr`Gold ×${s.goldMul}, experience ×${s.xpMul}, buildings crumble from minute ${s.siegeAt / 60}`]), () => this.data?.speed, (v) => net.send({ t: 'speed', v }));
+    this.map = this.choice(Object.entries(MAPS).map(([v, m]) => [v, el('b', {}, tr(m.name)), ABOUT[v], `${tr(m.name)}: ${ABOUT[v]}`]), () => this.data?.map, (v) => net.send({ t: 'map', v }));
+    this.map.classList.add('maps');
+    Object.keys(MAPS).forEach((id, i) => this.map.children[i].insertAdjacentHTML('afterbegin', mapPic(id)));
+    this.speed = this.choice(Object.entries(SPEEDS).map(([v, s]) => [v, tr(s.label), ' ']), () => this.data?.speed, (v) => net.send({ t: 'speed', v }));
     this.teams = [0, 1].map((t) => el(`section.team.t${t}`));
     this.startBtn = el('button.main', { onclick: () => net.send({ t: 'start' }) }, tr`Start match`);
     this.fillBtn = el('button', { onclick: () => net.send({ t: 'fill', diff: this.diff }), html: `${iconSvg('vintage-robot')}<span>${tr`Fill with bots`}</span>` });
@@ -95,6 +102,7 @@ export class Lobby {
         el('main', {},
           el('div.left', {},
             el('div.versus', {}, this.teams[0], this.teams[1]),
+            this.map,
             el('div.controls', {}, this.speed, this.fillBtn, this.clearBtn, this.startBtn),
             this.hint),
           el('div.right', {}, el('div.pickhead', {}, el('h2', {}, tr`Choose your hero`), el('div', {}, this.demo, this.random)), this.heroes, this.card,
@@ -236,7 +244,13 @@ export class Lobby {
     text(this.demo, tr`Demo ${HEROES[this.demoHero].name}`);
     this.demo.hidden = !host;
     this.level.refresh(host);
+    this.map.refresh(host);
     this.speed.refresh(host);
+    Object.values(SPEEDS).forEach((s, i) => { // what they mean depends on the map
+      const button = this.speed.children[i];
+      text($('small', button), s.length[data.map].replace('min', tr`min`));
+      button.title = tr`Gold ×${s.goldMul}, experience ×${s.xpMul}, buildings crumble from minute ${s.siegeAt[data.map] / 60}`;
+    });
     const humans = data.seats.flat().filter((s) => s && !s.bot).length;
     const people = data.online.length;
     this.quick.disabled = !host;

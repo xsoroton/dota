@@ -15,7 +15,7 @@ node --test test/rules.test.js                                           # one f
 node --test --test-name-pattern="Aegis revives" test/rules.test.js       # one test
 
 node tools/simulate.js 1 --seed=1 --difficulty=hard --speed=quick        # one bot match in the terminal (about 20 s)
-tools/batch.sh 192 hard                                                  # many matches on all cores, win rates per hero
+tools/batch.sh 192 hard [quick mid]                                      # many matches on all cores, win rates per hero; speed and map if not the default
 
 node tools/build-models.js [name ...]                                    # after a change in tools/sculpt/: rewrites client/models.bin
 node tools/build-items.js [name ...]                                     # after a change in tools/sculpt/items.js: rewrites these pictures in client/items/
@@ -41,6 +41,10 @@ go run ./tools/package [windows-x64 ...]                                 # packs
 3. `server/view.js` compares what each team can see with what it was sent last and sends only changed fields. What is hidden by the fog of war must never leave the server; commands that name a unit are checked against vision too.
 4. `client/state.js` rebuilds the match from these deltas and interpolates slightly in the past. The values from `unitState()` in `server/view.js` are matched by position with `UNIT_FIELDS` in `shared/constants.js`, so change both together.
 
+**There are several maps** (`MAPS` in `shared/map.js`), and they differ in size, lanes, towers and waves. So nothing may assume a fixed size or three lanes:
+the simulation asks `world.map`, the page `game.map`. What makes a map special belongs into its entry there, not into the rules.
+[More about maps](ARCHITECTURE.md#maps).
+
 `shared/` is pure data and rules used by both sides. The client imports it as `/shared/...` (a URL), the server with relative paths. `server/static.js` serves only `client/` and `shared/`.
 
 **The same JavaScript also runs without Node.** The Go program in `cmd/lancients/` replaces `index.js`, `static.js` and `ws.js`, and runs everything from `lobby.js` on unchanged in a JavaScript engine. So nothing that `server/embedded.js` imports, directly or not, may use anything only Node has (a test checks it). After changes to the server also run `go test ./...`.
@@ -49,7 +53,7 @@ go run ./tools/package [windows-x64 ...]                                 # packs
 
 **Bots** (`server/sim/bots.js`) issue the same orders as players. A `TeamMind` chooses the goal of the team, a `BotBrain` plays one hero. When to use each ability or item is in `server/sim/botskills.js`, what players can tell them in `server/sim/commands.js`.
 
-**Two complete renderers** show the same state and events: 3D (`view3d.js`, `magic.js`, on the WebGL2 layer in `client/gl/`) and the flat map (`renderer.js`, `fx.js`, `sprites.js`). Anything new that the server shows (`w.fx('name')`, a missile `sprite`, a zone `type`) needs a picture in both. The rules know three levels of ground (`levelAt` in `shared/map.js`): river, land and base. Other hills and scenery in 3D are only decoration.
+**Two complete renderers** show the same state and events: 3D (`view3d.js`, `magic.js`, on the WebGL2 layer in `client/gl/`) and the flat map (`renderer.js`, `fx.js`, `sprites.js`). Anything new that the server shows (`w.fx('name')`, a missile `sprite`, a zone `type`) needs a picture in both. The rules know three levels of ground (`map.levelAt`): river, land and base. Other hills and scenery in 3D are only decoration.
 
 **Sound** comes as finished recordings in `client/sound/**/*.bank` (many MP3s in one file: one for the effects, one for the surroundings, one per piece of music and per voice). `client/sound/bank.js` loads them, `client/audio.js` decides what to play. They are made in `tools/sound/`:
 

@@ -4,10 +4,10 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { register } from 'node:module';
 import { RUNES } from '../shared/buffs.js';
-import { F, K, TEAM_NAMES, TILES, WORLD } from '../shared/constants.js';
+import { F, K, TEAM_NAMES } from '../shared/constants.js';
 import { ABILITIES, HEROES, HERO_IDS } from '../shared/heroes.js';
 import { ITEMS, ITEM_CATEGORIES, upgradesFrom } from '../shared/items.js';
-import { FOUNTAINS } from '../shared/map.js';
+import { MAPS, mapOf } from '../shared/map.js';
 import { Carpet } from '../client/gl/carpet.js';
 import { coarse } from '../client/gl/coarse.js';
 import { Figure, stepOf } from '../client/gl/figure.js';
@@ -374,12 +374,13 @@ test('the minimap shows creeps as circles, green or red, moves them with the bat
   const { CREEP_COLOR, Minimap } = await import('../client/minimap.js');
   const unit = (kind, team, px, py, o = {}) => ({ kind, team, px, py, type: 'melee', isHero: kind === K.HERO, has: () => false, pid: -1, ...o });
   // everybody stands at the same place
-  const mid = [WORLD / 2, WORLD / 2];
+  const { size, fountains } = mapOf();
+  const mid = [size / 2, size / 2];
   const mine = unit(K.CREEP, 0, ...mid);
-  const list = [unit(K.HERO, 0, ...mid, { type: 'ryuken', pid: 0 }), unit(K.TOWER, 1, ...mid), ...FOUNTAINS.map((f, i) => unit(K.FOUNTAIN, i, f.x, f.y)), mine, unit(K.CREEP, 1, ...mid), unit(K.HERO, 1, ...mid, { type: 'elsyn', pid: 5 })];
+  const list = [unit(K.HERO, 0, ...mid, { type: 'ryuken', pid: 0 }), unit(K.TOWER, 1, ...mid), ...fountains.map((f, i) => unit(K.FOUNTAIN, i, f.x, f.y)), mine, unit(K.CREEP, 1, ...mid), unit(K.HERO, 1, ...mid, { type: 'elsyn', pid: 5 })];
   const g = {
-    markers: [], input: {}, renderer: { terrain: {}, view: { x0: 0, x1: 1, y0: 0, y1: 1 } },
-    state: { you: 0, ents: new Map(list.map((e, i) => [i, e])), fogVersion: 0, fogTarget: new Uint8Array(TILES * TILES), relation: (e) => (e.pid === 0 ? 'self' : e.team === 0 ? 'ally' : 'enemy') },
+    markers: [], input: {}, map: mapOf(), renderer: { terrain: {}, view: { x0: 0, x1: 1, y0: 0, y1: 1 } },
+    state: { you: 0, ents: new Map(list.map((e, i) => [i, e])), fogVersion: 0, fogTarget: new Uint8Array(mapOf().side ** 2), relation: (e) => (e.pid === 0 ? 'self' : e.team === 0 ? 'ally' : 'enemy') },
   };
   const map = new Minimap(g, canvas(log));
   const at = () => {
@@ -394,7 +395,7 @@ test('the minimap shows creeps as circles, green or red, moves them with the bat
   assert.ok(ally.r >= 3 && ally.r <= 6, 'small, but not too small to see');
   const g1 = parseInt(CREEP_COLOR.ally.slice(3, 5), 16);
   assert.ok(g1 > parseInt(CREEP_COLOR.ally.slice(1, 3), 16) * 1.5 && g1 > parseInt(CREEP_COLOR.ally.slice(5, 7), 16) * 1.5, 'green');
-  for (const [x, y] of FOUNTAINS.map((f) => [(f.x / WORLD) * 480, (f.y / WORLD) * 480])) assert.ok(log.some(([k, a]) => k === 'arc' && Math.abs(a[0] - x) < 1 && Math.abs(a[1] - y) < 1 && a[2] >= 5), 'both fountains are dots in the corners');
+  for (const [x, y] of fountains.map((f) => [(f.x / size) * 480, (f.y / size) * 480])) assert.ok(log.some(([k, a]) => k === 'arc' && Math.abs(a[0] - x) < 1 && Math.abs(a[1] - y) < 1 && a[2] >= 5), 'both fountains are dots in the corners');
   const last = Math.max(ally.i, enemy.i);
   assert.ok(before.first('fillRect') > last, 'towers come later');
   const pictures = log.flatMap(([k], i) => (k === 'drawImage' ? [i] : []));
@@ -403,27 +404,28 @@ test('the minimap shows creeps as circles, green or red, moves them with the bat
   assert.ok(at().creep('ally').x > ally.x + 40, 'the next picture shows where it is now');
 });
 
-test('the 3D land shows the three levels of ground that the rules know, with a ramp wherever a lane changes its level', async () => {
-  const [{ Land, BASE_HEIGHT }, { WATER }, { ramps }, { buildMap, LANE_GEO }] = await Promise.all([import('../client/gl/land.js'), import('../client/gl/frame.js'), import('../client/ramps.js'), import('../shared/map.js')]);
-  const land = new Land(null, null);
+for (const id of Object.keys(MAPS)) test(`${MAPS[id].name}: the 3D land shows the three levels of ground that the rules know, with a ramp wherever a lane changes its level`, async () => {
+  const [{ Land, BASE_HEIGHT }, { WATER }, { ramps }] = await Promise.all([import('../client/gl/land.js'), import('../client/gl/frame.js'), import('../client/ramps.js')]);
+  const map = mapOf(id);
+  const land = new Land(null, null, map);
   land.fields();
   land.heights();
-  const { level } = buildMap();
+  const { level, side } = map;
   const heights = [[], [], []];
-  for (let ty = 3; ty < TILES - 3; ty++) {
-    for (let tx = 3; tx < TILES - 3; tx++) {
-      const l = level[ty * TILES + tx];
+  for (let ty = 3; ty < side - 3; ty++) {
+    for (let tx = 3; tx < side - 3; tx++) {
+      const l = level[ty * side + tx];
       // only where the ground is the same all around: the slopes lie in between
-      if ([-1, 0, 1].every((a) => [-1, 0, 1].every((b) => level[(ty + a) * TILES + tx + b] === l))) heights[l].push(land.at(tx * 100 + 50, ty * 100 + 50));
+      if ([-1, 0, 1].every((a) => [-1, 0, 1].every((b) => level[(ty + a) * side + tx + b] === l))) heights[l].push(land.at(tx * 100 + 50, ty * 100 + 50));
     }
   }
   const [river, ground, base] = heights.map((h) => h.sort((a, b) => a - b));
   const part = (h, k) => h[Math.floor((h.length - 1) * k)];
   assert.ok(part(river, 0.98) < WATER + 25 && part(ground, 0.02) > WATER + 35, `river up to ${part(river, 0.98)}, land from ${part(ground, 0.02)}`);
   assert.ok(part(base, 0.02) > BASE_HEIGHT - 5 && part(ground, 0.9) < BASE_HEIGHT - 60, `land up to ${part(ground, 0.9)}, bases from ${part(base, 0.02)}`);
-  assert.equal(ramps().filter((r) => r.base).length, 6, 'three lanes, two bases');
-  for (const r of ramps()) assert.ok(land.at(r.x + r.ux * 90, r.y + r.uy * 90) > land.at(r.x - r.ux * 90, r.y - r.uy * 90) + 25, `the ramp at ${r.x.toFixed(0)}, ${r.y.toFixed(0)} leads up`);
-  for (const g of Object.values(LANE_GEO)) {
+  assert.equal(ramps(map).filter((r) => r.base).length, 6, 'three gates for each of the two bases');
+  for (const r of ramps(map)) assert.ok(land.at(r.x + r.ux * 90, r.y + r.uy * 90) > land.at(r.x - r.ux * 90, r.y - r.uy * 90) + 25, `the ramp at ${r.x.toFixed(0)}, ${r.y.toFixed(0)} leads up`);
+  for (const g of Object.values(map.geo)) {
     for (let d = 40; d < g.length; d += 20) {
       const [a, b] = [g.at(d - 20), g.at(d)];
       assert.ok(Math.abs(land.at(...a) - land.at(...b)) < 17, `no cliff in the middle of a lane, at ${b.map(Math.round)}`);

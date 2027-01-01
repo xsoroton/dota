@@ -4,7 +4,7 @@ import { createServer } from 'node:http';
 import { readFileSync } from 'node:fs';
 import { networkInterfaces } from 'node:os';
 import { DEFAULT_PORT } from '../shared/constants.js';
-import { buildMap } from '../shared/map.js';
+import { mapOf } from '../shared/map.js';
 import { Lobby } from './lobby.js';
 import { serveStatic } from './static.js';
 import { attachWebSocket } from './ws.js';
@@ -32,7 +32,7 @@ function lanAddresses() {
 }
 
 const lan = host === '0.0.0.0' && !isWsl() ? lanAddresses() : [];
-buildMap();
+mapOf(); // takes a moment, so better now than when the first match starts
 const lobby = new Lobby({
   log: (s) => console.log(`[${new Date().toLocaleTimeString('en-GB')}] ${s}`),
   urls: lan.map((a) => `http://${a.address}:${port}`),
