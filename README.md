@@ -5,7 +5,7 @@
 <h1 align="center">Free-to-play MOBA in the style of Dota</h1>
 
 <p align="center">
-  24 heroes, three lanes, one goal: destroy the enemy Ancient.<br>
+  24 heroes, two maps, one goal: destroy the enemy Ancient.<br>
   Play in your browser, alone against bots or with friends on your network.<br>
   On a computer, and now <a href="#on-a-phone">on phones and tablets</a> too.<br>
   <b>No account, no ads, nothing to buy.</b>
@@ -33,7 +33,8 @@ player as well as for ten.
 
 - **24 heroes** with four abilities each, up to level 25
 - **99 items** from Dota, 49 of them built from others, with a suggested plan for every hero
-- **One large map** with three lanes, towers and barracks, 16 jungle camps, runes and Roshan
+- **Two [maps](#maps):** one with three lanes and a jungle on both sides of the river, and *Mid only*, where all ten heroes meet in a single lane. Both have
+  towers and barracks, neutral camps, runes and Roshan
 - **3D in the browser:** two forests that look and sound different, sun and moon with shadows, and spells that light up their surroundings
 - **High ground:** from the river nobody sees up onto the land, and from the land nobody sees into a base. Ranged attacks uphill miss 25% of the time
 - **Fog of war,** wards, invisibility and detection. The server never sends you what your team cannot see
@@ -97,12 +98,12 @@ The whole game is one ready-to-run program. There is nothing to install, and onc
 
 | Your computer | Download (46 MB) | How to start it |
 |---|---|---|
-| Windows 10 or 11 | [LanMOBA-v0.6.0-windows-x64.zip](https://github.com/xsoroton/dota/releases/download/v0.6.0/LanMOBA-v0.6.0-windows-x64.zip) | Double-click `LanMOBA.exe` |
-| Windows on ARM | [LanMOBA-v0.6.0-windows-arm64.zip](https://github.com/xsoroton/dota/releases/download/v0.6.0/LanMOBA-v0.6.0-windows-arm64.zip) | Double-click `LanMOBA.exe` |
-| Mac with an M chip | [LanMOBA-v0.6.0-macos-apple-silicon.zip](https://github.com/xsoroton/dota/releases/download/v0.6.0/LanMOBA-v0.6.0-macos-apple-silicon.zip) | Double-click `LanMOBA` |
-| Mac with an Intel chip | [LanMOBA-v0.6.0-macos-intel.zip](https://github.com/xsoroton/dota/releases/download/v0.6.0/LanMOBA-v0.6.0-macos-intel.zip) | Double-click `LanMOBA` |
-| Linux, any distribution | [LanMOBA-v0.6.0-linux-x64.zip](https://github.com/xsoroton/dota/releases/download/v0.6.0/LanMOBA-v0.6.0-linux-x64.zip) | Run `./lanmoba` in a terminal |
-| Linux on ARM, such as a Raspberry Pi 5 | [LanMOBA-v0.6.0-linux-arm64.zip](https://github.com/xsoroton/dota/releases/download/v0.6.0/LanMOBA-v0.6.0-linux-arm64.zip) | Run `./lanmoba` in a terminal |
+| Windows 10 or 11 | [LanMOBA-v0.7.0-windows-x64.zip](https://github.com/xsoroton/dota/releases/download/v0.7.0/LanMOBA-v0.7.0-windows-x64.zip) | Double-click `LanMOBA.exe` |
+| Windows on ARM | [LanMOBA-v0.7.0-windows-arm64.zip](https://github.com/xsoroton/dota/releases/download/v0.7.0/LanMOBA-v0.7.0-windows-arm64.zip) | Double-click `LanMOBA.exe` |
+| Mac with an M chip | [LanMOBA-v0.7.0-macos-apple-silicon.zip](https://github.com/xsoroton/dota/releases/download/v0.7.0/LanMOBA-v0.7.0-macos-apple-silicon.zip) | Double-click `LanMOBA` |
+| Mac with an Intel chip | [LanMOBA-v0.7.0-macos-intel.zip](https://github.com/xsoroton/dota/releases/download/v0.7.0/LanMOBA-v0.7.0-macos-intel.zip) | Double-click `LanMOBA` |
+| Linux, any distribution | [LanMOBA-v0.7.0-linux-x64.zip](https://github.com/xsoroton/dota/releases/download/v0.7.0/LanMOBA-v0.7.0-linux-x64.zip) | Run `./lanmoba` in a terminal |
+| Linux on ARM, such as a Raspberry Pi 5 | [LanMOBA-v0.7.0-linux-arm64.zip](https://github.com/xsoroton/dota/releases/download/v0.7.0/LanMOBA-v0.7.0-linux-arm64.zip) | Run `./lanmoba` in a terminal |
 
 1. Download the file for your computer, unpack it and start the program.
 2. The first time, Windows and macOS ask whether you trust it, because the program is not signed. On Windows, click *More info* and then
@@ -143,7 +144,7 @@ The game has no passwords and no encryption. Use it in networks you trust, and d
 
 Each team has a base with an Ancient in it. Destroy the Ancient of the other team, and you win.
 
-- **Creeps** march down the three lanes every 30 seconds. Let yours go first, because towers shoot whoever comes close.
+- **Creeps** march down the lanes every 30 seconds. Let yours go first, because towers shoot whoever comes close.
 - **Gold** trickles in by itself. More comes from the last hit on a creep, from kills and from fallen towers. Spend it in the shop.
 - **Experience** comes from being near when an enemy dies. Every level lets you learn or improve an ability.
 - **Badly hurt?** Press <kbd>T</kbd> twice to teleport home, where the fountain heals you.
@@ -241,18 +242,31 @@ controls and layout. They give the same orders as mouse and keys, so everybody c
 - iPhones do not let a page hide the browser. *Share > Add to Home Screen* does.
 - On Android, *Desktop site* in the menu of the browser brings the version for computers, for example for a tablet with mouse and keyboard.
 
+### Maps
+
+The host chooses the map in the lobby.
+
+![Both maps from above: three lanes on the left, mid only on the right](docs/maps.jpg)
+
+*Squares are towers, green dots neutral camps, small dots runes, and the orange rings the two homes of Roshan.*
+
+- **Three lanes:** every team holds three lanes and has a jungle with eight camps on its side of the river.
+- **Mid only:** all ten heroes meet in one lane, so the first fight starts with the first creeps. Towers hold more and hit harder than on the other map, and
+  more creeps come with every wave. Trails through the woods lead to runes and camps, and to the lane behind the outer towers, so you can attack from
+  behind. Matches are shorter.
+
 ### How long a match takes
 
 The host chooses the speed in the lobby. *Quick* is the default.
 
-| Speed | Gold | Experience | Usual length | Buildings crumble from |
+| Speed | Gold | Experience | Three lanes | Mid only |
 |---|---|---|---|---|
-| Classic | ×1 | ×1 | 42-49 minutes | minute 40 |
-| Quick | ×1.35 | ×1.45 | 38-50 minutes | minute 40 |
-| Turbo | ×2 | ×2.2 | 26-33 minutes | minute 15 |
+| Classic | ×1 | ×1 | 42-49 minutes | 31-38 minutes |
+| Quick | ×1.35 | ×1.45 | 38-50 minutes | 28-36 minutes |
+| Turbo | ×2 | ×2.2 | 26-33 minutes | 20-25 minutes |
 
-Half of all test matches between normal bots ended within these times. Once buildings crumble, they take more damage every minute, so no match goes on
-forever.
+Half of all test matches between normal bots ended within these times. After minute 40 buildings crumble: they take more damage every minute, so no match
+goes on forever. On *Mid only* this begins at minute 30, and with *Turbo* at minute 15 or 12.
 
 ## Picture and sound
 

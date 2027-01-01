@@ -8,6 +8,7 @@ import { Lobby } from '../server/lobby.js';
 import { serveStatic } from '../server/static.js';
 import { attachWebSocket } from '../server/ws.js';
 import { K, UNIT_FIELDS } from '../shared/constants.js';
+import { mapOf } from '../shared/map.js';
 
 async function startServer() {
   const lobby = new Lobby();
@@ -212,6 +213,40 @@ test('lobby to match: two players, bots, orders, fog of war, reconnect', async (
     a2.close();
   } finally {
     a.close();
+    s.close();
+  }
+});
+
+test('the host chooses the map, everybody hears of it, and the match is played on it, up to its edge', async () => {
+  const s = await startServer();
+  const [ann, ben] = ['Ann', 'Ben'].map((name) => new TestClient(s.port, name));
+  try {
+    await ann.until(() => ann.lobby?.online.length === 2 && ben.lobby, 'lobby');
+    const [host, guest] = ann.lobby.online[0].name === 'Ann' ? [ann, ben] : [ben, ann];
+    assert.equal(host.lobby.map, 'three');
+    guest.send({ t: 'map', v: 'mid' });
+    for (const v of ['nonsense', 'constructor', null, 7]) host.send({ t: 'map', v });
+    host.send({ t: 'speed', v: 'turbo' });
+    await guest.until(() => guest.lobby.speed === 'turbo', 'speed');
+    assert.equal(guest.lobby.map, 'three', 'not for guests, and only maps that there are');
+    host.send({ t: 'map', v: 'mid' });
+    await guest.until(() => guest.lobby.map === 'mid', 'map');
+    host.send({ t: 'sit', team: 1, slot: 0 });
+    host.send({ t: 'fill', diff: 'easy' });
+    host.send({ t: 'start' });
+    await host.until(() => host.start && host.hero(), 'match');
+    await guest.until(() => guest.start, 'match for the guest');
+    assert.deepEqual([host.start.map, guest.start.map], ['mid', 'mid']);
+    const map = mapOf('mid');
+    assert.equal(atob(host.start.v).length, Math.ceil(map.side ** 2 / 8), 'one bit for every tile of this map');
+    // the base of the Dire lies where the smaller map has already ended
+    const [x0] = host.hero().vals;
+    assert.ok(x0 > 10000);
+    host.send({ t: 'o', k: 'move', x: 10500, y: 900 });
+    await host.until(() => host.hero().vals[0] > 10400, 'a walk beyond the edge of the smaller map');
+  } finally {
+    ann.close();
+    ben.close();
     s.close();
   }
 });

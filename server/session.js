@@ -1,5 +1,5 @@
 // One running match: steps the world 30 times per second and streams it to the connected clients.
-import { COMMANDS, SPEEDS, TICK_RATE, WORLD, speedRules } from '../shared/constants.js';
+import { COMMANDS, SPEEDS, TICK_RATE, speedRules } from '../shared/constants.js';
 import { HEROES } from '../shared/heroes.js';
 import { ITEMS } from '../shared/items.js';
 import { clamp } from '../shared/util.js';
@@ -22,12 +22,13 @@ const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 export class Session {
   /**
    * @param seats list of { team, hero, name, diff?, client?, idle? }; nobody plays an idle hero
+   * @param map a key of MAPS in shared/map.js
    * @param demo what is switched on while somebody tries out a hero, see sim/demo.js
    */
-  constructor({ seats, speed, seed, onEnd, demo = null }) {
+  constructor({ seats, map, speed, seed, onEnd, demo = null }) {
     this.world = new World({
-      seed,
-      settings: speedRules(SPEEDS[speed] ?? SPEEDS.quick),
+      seed, map,
+      settings: speedRules(SPEEDS[speed] ?? SPEEDS.quick, map),
       players: seats.map((q, i) => ({ id: i, name: q.name, team: q.team, hero: q.hero })),
     });
     this.speed = speed;
@@ -152,7 +153,7 @@ export class Session {
   sendFull(c) {
     const view = (this.views[c.team] ??= new View(this.world, c.team));
     if (!view.known.size) view.delta([]);
-    const head = JSON.stringify({ t: 'start', you: c.pid, team: c.team, players: this.playerList(), speed: this.speed, paused: this.paused, demo: this.demo?.state });
+    const head = JSON.stringify({ t: 'start', you: c.pid, team: c.team, players: this.playerList(), map: this.world.map.id, speed: this.speed, paused: this.paused, demo: this.demo?.state });
     let msg = `${head.slice(0, -1)},${view.full()}`;
     if (c.pid >= 0) {
       this.slots[c.pid].private.reset();
@@ -243,8 +244,9 @@ export class Session {
     const w = this.world;
     const h = p.hero;
     const tell = (text) => { if (text) w.evTo(p, ['err', text]); };
-    const x = num(m.x) === null ? null : clamp(m.x, 0, WORLD - 1);
-    const y = num(m.y) === null ? null : clamp(m.y, 0, WORLD - 1);
+    const edge = w.map.size - 1;
+    const x = num(m.x) === null ? null : clamp(m.x, 0, edge);
+    const y = num(m.y) === null ? null : clamp(m.y, 0, edge);
     const queue = !!m.q;
     /** A unit the player is allowed to know about. */
     const unit = (id) => {

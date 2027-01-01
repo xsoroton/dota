@@ -2,7 +2,7 @@
 //
 // Each tick a View compares every visible entity with what it sent last and emits only the changed
 // fields. Units hidden by the fog of war are never sent, so there is nothing for a map hack to find.
-import { F, K, LONG_AGO, TILES } from '../shared/constants.js';
+import { F, K, LONG_AGO } from '../shared/constants.js';
 import { publicItem } from './sim/ability.js';
 import { netWorth } from './sim/economy.js';
 
@@ -156,7 +156,7 @@ export class View {
   packVision() {
     if (this.team === SPECTATOR) return '*';
     const grid = this.w.vision.grid[this.team];
-    const bytes = new Uint8Array((TILES * TILES) / 8);
+    const bytes = new Uint8Array(Math.ceil(grid.length / 8));
     for (let k = 0, i = 0; k < bytes.length; k++, i += 8) {
       bytes[k] = grid[i] | (grid[i + 1] << 1) | (grid[i + 2] << 2) | (grid[i + 3] << 3) | (grid[i + 4] << 4) | (grid[i + 5] << 5) | (grid[i + 6] << 6) | (grid[i + 7] << 7);
     }

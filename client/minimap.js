@@ -1,5 +1,5 @@
 // The minimap: terrain, fog, units, pings and the camera frame. Clicks give orders or move the camera.
-import { F, K, TILES, WORLD } from '/shared/constants.js';
+import { F, K } from '/shared/constants.js';
 import { RUNES } from '/shared/buffs.js';
 import { TAU, alpha, makeCanvas } from './draw.js';
 import { REL_COLOR } from './renderer.js';
@@ -13,8 +13,7 @@ export class Minimap {
     this.g = g;
     this.cv = canvas;
     this.c = canvas.getContext('2d');
-    this.fog = makeCanvas(TILES);
-    this.fogImg = this.fog.getContext('2d').createImageData(TILES, TILES);
+    this.fog = null; // one dot for every tile
     this.fogVersion = -1;
     this.under = makeCanvas(canvas.width); // land and fog
     this.faces = new Map();
@@ -32,7 +31,8 @@ export class Minimap {
 
   world(e) {
     const r = this.cv.getBoundingClientRect();
-    const f = (v, a, s) => Math.max(0, Math.min(WORLD - 1, ((v - a) / s) * WORLD));
+    const { size } = this.g.map;
+    const f = (v, a, s) => Math.max(0, Math.min(size - 1, ((v - a) / s) * size));
     return { x: f(e.clientX, r.left, r.width), y: f(e.clientY, r.top, r.height) };
   }
 
@@ -91,7 +91,12 @@ export class Minimap {
     const { c, g } = this;
     const { state, renderer } = g;
     const S = this.cv.width;
-    const k = S / WORLD;
+    const { side, size } = g.map;
+    const k = S / size;
+    if (this.fog?.width !== side) {
+      this.fog = makeCanvas(side);
+      this.fogImg = this.fog.getContext('2d').createImageData(side, side);
+    }
     const land = renderer.terrain.minimap;
     if (state.fogVersion !== this.fogVersion || this.land !== land) {
       this.fogVersion = state.fogVersion;

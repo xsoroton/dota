@@ -1,16 +1,18 @@
-// Navigation: a walkability grid (see CELL in shared/constants.js) with A* and line-of-walk path smoothing.
-import { WORLD, CELL, CELLS } from '../../shared/constants.js';
-import { buildMap } from '../../shared/map.js';
+// Navigation: a grid of what can be walked on, with A* and line-of-walk path smoothing.
+import { CELL } from '../../shared/constants.js';
 
-const N = CELLS * CELLS;
 const SQ2 = Math.SQRT2;
 const DX = [1, -1, 0, 0, 1, 1, -1, -1];
 const DY = [0, 0, 1, -1, 1, -1, 1, -1];
 const HEURISTIC_WEIGHT = 1.25; // slightly greedy: far fewer expansions, paths get smoothed anyway
 
 export class Nav {
-  constructor() {
-    this.base = buildMap().nav;
+  /** @param map from mapOf() in shared/map.js */
+  constructor(map) {
+    this.base = map.nav;
+    this.size = map.size;
+    this.cells = map.cells;
+    const N = this.base.length;
     this.dyn = new Uint8Array(N); // reference-counted blockers: buildings, fissures
     this.version = 0; // bumped whenever walkability changes, so units know to re-plan
     this.g = new Float32Array(N);
@@ -34,14 +36,15 @@ export class Nav {
   }
 
   cellAt(x, y) {
+    const { cells } = this;
     const cx = Math.floor(x / CELL);
     const cy = Math.floor(y / CELL);
-    return cx < 0 || cy < 0 || cx >= CELLS || cy >= CELLS ? -1 : cy * CELLS + cx;
+    return cx < 0 || cy < 0 || cx >= cells || cy >= cells ? -1 : cy * cells + cx;
   }
 
   blockedAt(x, y) {
-    if (x < 0 || y < 0 || x >= WORLD || y >= WORLD) return true;
-    const c = ((y / CELL) | 0) * CELLS + ((x / CELL) | 0);
+    if (x < 0 || y < 0 || x >= this.size || y >= this.size) return true;
+    const c = ((y / CELL) | 0) * this.cells + ((x / CELL) | 0);
     return this.base[c] !== 0 || this.dyn[c] !== 0;
   }
 
@@ -68,8 +71,8 @@ export class Nav {
 
   /** Closest walkable point to (x, y); returns the input when it is already free. */
   nearestFree(x, y, maxCells = 60) {
-    x = Math.min(WORLD - 1, Math.max(0, x));
-    y = Math.min(WORLD - 1, Math.max(0, y));
+    x = Math.min(this.size - 1, Math.max(0, x));
+    y = Math.min(this.size - 1, Math.max(0, y));
     if (!this.blockedAt(x, y)) return [x, y];
     const cx = (x / CELL) | 0;
     const cy = (y / CELL) | 0;
@@ -99,20 +102,21 @@ export class Nav {
   /** @returns {number[][]} list of waypoints from start (exclusive) to goal (inclusive), possibly partial */
   findPath(x0, y0, x1, y1) {
     this.stats.paths++;
+    const side = this.cells;
     const [gx, gy] = this.nearestFree(x1, y1);
     const [ax, ay] = this.nearestFree(x0, y0);
     if (this.lineClear(ax, ay, gx, gy)) return [[gx, gy]];
     const start = this.cellAt(ax, ay);
     const goal = this.cellAt(gx, gy);
-    const gcx = goal % CELLS;
-    const gcy = (goal / CELLS) | 0;
+    const gcx = goal % side;
+    const gcy = (goal / side) | 0;
     const { g, from, seen, done, heap, prio, base, dyn } = this;
     const id = ++this.search;
     let size = 0;
 
     const h = (c) => {
-      const ddx = Math.abs((c % CELLS) - gcx);
-      const ddy = Math.abs(((c / CELLS) | 0) - gcy);
+      const ddx = Math.abs((c % side) - gcx);
+      const ddy = Math.abs(((c / side) | 0) - gcy);
       return ddx > ddy ? ddx + (SQ2 - 1) * ddy : ddy + (SQ2 - 1) * ddx;
     };
     const push = (c) => {
@@ -160,18 +164,18 @@ export class Nav {
         found = c;
         break;
       }
-      const cx = c % CELLS;
-      const cy = (c / CELLS) | 0;
+      const cx = c % side;
+      const cy = (c / side) | 0;
       for (let k = 0; k < 8; k++) {
         const nx = cx + DX[k];
         const ny = cy + DY[k];
-        if (nx < 0 || ny < 0 || nx >= CELLS || ny >= CELLS) continue;
-        const n = ny * CELLS + nx;
+        if (nx < 0 || ny < 0 || nx >= side || ny >= side) continue;
+        const n = ny * side + nx;
         if (done[n] === id || base[n] || dyn[n]) continue;
         if (k >= 4) {
           // no corner cutting
-          const a = cy * CELLS + nx;
-          const b = ny * CELLS + cx;
+          const a = cy * side + nx;
+          const b = ny * side + cx;
           if (base[a] || dyn[a] || base[b] || dyn[b]) continue;
         }
         const ng = g[c] + (k >= 4 ? SQ2 : 1);
@@ -193,7 +197,7 @@ export class Nav {
     for (let c = end; c !== -1; c = from[c]) cells.push(c);
     cells.reverse();
 
-    const pt = (c) => [((c % CELLS) + 0.5) * CELL, (((c / CELLS) | 0) + 0.5) * CELL];
+    const pt = (c) => [((c % side) + 0.5) * CELL, (((c / side) | 0) + 0.5) * CELL];
     const out = [];
     let px = ax;
     let py = ay;

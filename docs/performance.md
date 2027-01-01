@@ -28,12 +28,21 @@ on average instead of 84. Measured in turns on the laptop:
 | Loading: the land in 3D | 0.8 s | 1.1 s |
 | Loading: the flat map | 1.5 s, 164 MB | 2.3 s, 236 MB |
 
+*Mid only* still has closed woods, with 106 trees in a picture on average. Measured in turns on the laptop, with the same ten heroes fighting:
+
+| Pictures per second | Three lanes | Mid only |
+|---|---|---|
+| Fight at the river, *medium* | 59 | 58 |
+| Lane, and woods, *medium* | 59 to 60, mostly with 80 to 97 % of the width | the same |
+| Fight at the river, and lane, *all details* | 30 | 30 |
+| Woods, *all details* | 28 | 24 |
+
 So a larger map only costs time and memory while loading, most of all for the flat map, which is painted in squares for the whole map.
 
 ## First question: the graphics chip or the processor?
 
 1. Open `http://localhost:8080/client/speed.html` on the slow computer. If the name of the graphics card is *SwiftShader*, *llvmpipe* or *Basic Render
-   Driver*, the browser is not using the chip at all, and nothing in the game helps.
+   Driver*, the browser is not using the chip at all, and nothing in the game helps. With `?map=mid` it draws the other map.
 2. Compare *as it is* with *80 % of the width and height*. Clearly faster: the **pixels** cost the time (shaders, water, glow, smoothing).
 3. Compare with *tiny*. Still slow: it is the **corners** of the models, or the processor. *Tiny, nothing is drawn* is the processor alone.
 4. The profiler of the browser shows which functions take the time of the processor. Firefox pays much more for every command to the chip than

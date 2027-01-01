@@ -1,8 +1,7 @@
 // Draws the battlefield in three dimensions. Rules and network know nothing of it: it shows the same flat positions
 // as the 2D renderer, on land with hills. Bars, names and numbers come on top (gl/ink.js), always with all dots of the
 // screen, even if the scene below has fewer.
-import { F, K, TILES, WORLD } from '/shared/constants.js';
-import { ANCIENTS, BARRACKS, FOUNTAINS, LANE_POINTS, RIVER, TOWERS } from '/shared/map.js';
+import { F, K } from '/shared/constants.js';
 import { RUNES } from '/shared/buffs.js';
 import { clamp, lerp } from '/shared/util.js';
 import { hop } from './fx.js';
@@ -68,9 +67,9 @@ function modelPrograms(glx, { soft }) {
 export class Renderer3D extends Renderer {
   /**
    * Loads models and grows the land. Returns null if this computer cannot show it.
-   * hand: for the small, dense screen of a phone, what is different there in every one of the LEVELS
+   * map: from mapOf() in shared/map.js; hand: for the small, dense screen of a phone, what is different there in every one of the LEVELS
    */
-  static async create(stage, overlay, { level = 'auto', hand = null, progress = () => {} } = {}) {
+  static async create(stage, overlay, { map, level = 'auto', hand = null, progress = () => {} }) {
     const glx = GL.create(stage, { failIfMajorPerformanceCaveat: level === 'auto' });
     if (!glx || (level === 'auto' && SOFTWARE.test(glx.card))) return null;
     const r = new Renderer3D(stage, overlay, glx);
@@ -82,18 +81,33 @@ export class Renderer3D extends Renderer {
     progress(0.05);
     r.models = await Models.load(glx);
     progress(0.4);
-    r.land = new Land(glx, r.models);
-    await r.land.build((k) => progress(0.4 + k * 0.45), r.o);
     r.setup();
-    progress(0.95);
-    r.terrain = { minimap: r.paintMinimap(480) };
-    r.resize();
-    progress(1);
+    await r.setMap(map, (k) => progress(0.4 + k * 0.6));
     return r;
   }
 
+  /** Grow the land of a map. Until it is finished, the one before stays in the picture. */
+  async setMap(map, progress = () => {}) {
+    if (this.map === map) return;
+    const { glx, o, land: old } = this;
+    const land = new Land(glx, this.models, map);
+    await land.build((k) => progress(k * 0.9), o, old?.soil);
+    if (this.o !== o) land.use(groundPrograms(glx, this.o)); // the level was changed meanwhile
+    this.land = this.sparks.land = land;
+    old?.free();
+    this.fit(map);
+    // where buildings stand: their models, and how large a ruin they leave
+    this.sites = [
+      ...map.towers.map((t) => ({ ...t, model: `tower${t.tier}`, ruin: 1 })), ...map.barracks.map((t) => ({ ...t, model: `barracks_${t.type}`, ruin: 1.15 })),
+      ...map.ancients.map((t, team) => ({ ...t, team, model: 'ancient', s: ANCIENT_SIZE, ruin: 1.9 })), ...map.fountains.map((t, team) => ({ ...t, team, model: 'fountain' })),
+    ];
+    this.terrain = { minimap: this.paintMinimap(480) };
+    this.resize();
+    progress(1);
+  }
+
   constructor(stage, overlay, glx) {
-    super(overlay, null);
+    super(overlay);
     this.stage = stage;
     this.glx = glx;
     this.slant = sin(PITCH);
@@ -141,22 +155,27 @@ export class Renderer3D extends Renderer {
     });
   }
 
+  fit(map) {
+    super.fit(map);
+    this.glx.free(this.fogTex);
+    this.fogTex = this.glx.texture(map.side, map.side, { format: 'R8' });
+    this.fogBytes = new Uint8Array(map.side ** 2);
+    this.fogDone = null;
+  }
+
   setup() {
     const { glx } = this;
     this.frame = new Frame(glx);
     this.post = new Post(glx);
     this.crowd = new Crowd(glx, this.models);
-    this.sparks = new Sparks(glx, this.models, this.land);
+    this.sparks = new Sparks(glx, this.models);
     this.ink = new Ink(glx);
-    this.fogTex = glx.texture(TILES, TILES, { format: 'R8' });
-    this.fogBytes = new Uint8Array(TILES * TILES);
     this.black = glx.texture(1, 1, { data: new Uint8Array([0, 0, 0, 255]) });
     this.targets();
     this.progs = { ...modelPrograms(glx, this.o), ...livePrograms(glx, this.o) };
     this.see = new Float32Array(48);
     this.seeN = 0;
     this.dust = Array.from({ length: 90 }, () => ({ x: Math.random(), y: Math.random(), z: Math.random(), s: Math.random(), a: Math.random() * 6.28 }));
-    this.ruins = [...TOWERS.map((t) => ({ ...t, kind: K.TOWER, s: 1 })), ...BARRACKS.map((t) => ({ ...t, kind: K.BARRACKS, s: 1.15 })), ...ANCIENTS.map((t, i) => ({ ...t, team: i, kind: K.ANCIENT, s: 1.9 }))];
   }
 
   targets() {
@@ -273,8 +292,9 @@ export class Renderer3D extends Renderer {
   limits() {
     const hw = this.w / 2 / this.scale;
     const hh = this.h / 2 / this.scale;
-    const half = WORLD / 2;
-    return { x0: min(hw * 0.7, half), x1: max(WORLD - hw * 0.7, half), y0: min(hh * 0.95, half), y1: max(WORLD - hh * 0.4, half) };
+    const { size } = this.map;
+    const half = size / 2;
+    return { x0: min(hw * 0.7, half), x1: max(size - hw * 0.7, half), y0: min(hh * 0.95, half), y1: max(size - hh * 0.4, half) };
   }
 
   effects(link) { return new Magic(link, this); }
@@ -379,7 +399,7 @@ export class Renderer3D extends Renderer {
 
   /** The camera follows the height of the land slowly. */
   settle(dt) {
-    const want = this.land.at(clamp(this.cam.x, 0, WORLD), clamp(this.cam.y, 0, WORLD));
+    const want = this.land.at(clamp(this.cam.x, 0, this.map.size), clamp(this.cam.y, 0, this.map.size));
     this.level3 += (max(want, WATER + 12) - this.level3) * (Math.abs(want - this.level3) > 200 ? 1 : 1 - Math.exp(-dt * 5));
   }
 
@@ -415,12 +435,10 @@ export class Renderer3D extends Renderer {
     this.sparks.begin();
     this.sparks.eye = this.eye;
     this.now = now;
-    for (const [list, name] of [[TOWERS, (b) => `tower${b.tier}`], [BARRACKS, (b) => `barracks_${b.type}`], [ANCIENTS.map((a, team) => ({ ...a, team, s: ANCIENT_SIZE })), () => 'ancient'], [FOUNTAINS.map((a, team) => ({ ...a, team })), () => 'fountain']]) {
-      list.forEach((b, i) => {
-        if (b.x < this.view.x0 - 400 || b.x > this.view.x1 + 400 || b.y < this.view.y0 - 400 || b.y > this.view.y1 + 500) return;
-        this.stand(`${b.team ? 'dusk' : 'dawn'}_${name(b)}`, `m${name(b)}${b.team}${i}`, b.x, b.y, b.team, now, { glow: 0.55 + this.night * 0.6, s: b.s });
-      });
-    }
+    this.sites.forEach((b, i) => {
+      if (b.x < this.view.x0 - 400 || b.x > this.view.x1 + 400 || b.y < this.view.y0 - 400 || b.y > this.view.y1 + 500) return;
+      this.stand(`${b.team ? 'dusk' : 'dawn'}_${b.model}`, `m${i}`, b.x, b.y, b.team, now, { glow: 0.55 + this.night * 0.6, s: b.s });
+    });
     add();
     this.seeN = 0;
     this.air(now, 0.016);
@@ -492,9 +510,9 @@ export class Renderer3D extends Renderer {
     }
     const at = new Set(buildings.map((b) => `${b.x},${b.y}`));
     if (!buildings.length) return;
-    this.ruins.forEach((b, i) => {
-      if (at.has(`${b.x},${b.y}`) || b.x < this.view.x0 - 200 || b.x > this.view.x1 + 200 || b.y < this.view.y0 - 200 || b.y > this.view.y1 + 300) return;
-      this.stand(b.team ? 'dusk_ruin' : 'dawn_ruin', `r${i}`, b.x, b.y, b.team, 0, { s: b.s, yaw: i * 1.7 });
+    this.sites.forEach((b, i) => {
+      if (!b.ruin || at.has(`${b.x},${b.y}`) || b.x < this.view.x0 - 200 || b.x > this.view.x1 + 200 || b.y < this.view.y0 - 200 || b.y > this.view.y1 + 300) return;
+      this.stand(b.team ? 'dusk_ruin' : 'dawn_ruin', `r${i}`, b.x, b.y, b.team, 0, { s: b.ruin, yaw: i * 1.7 });
       if (Math.random() < this.dt * 1.6) this.g.fx.puff(b.x + (Math.random() - 0.5) * 70, b.y + (Math.random() - 0.5) * 70, this.land.at(b.x, b.y) + 40, { c: '#4a4543', r: 24, vh: 46, life: 2.4, a: 0.32 });
     });
   }
@@ -717,7 +735,7 @@ export class Renderer3D extends Renderer {
       // positions repeat with the view, so that they stay put while the camera moves
       const x = view.x0 + mod(q.x * w + now * (14 + q.s * 16) + sin(q.a) * 24 - view.x0, w);
       const z = view.y0 + mod(q.z * d + now * 9 + cos(q.a * 0.8) * 24 - view.y0, d);
-      const dawn = this.land.isDawn(clamp(x, 0, WORLD), clamp(z, 0, WORLD));
+      const dawn = this.land.isDawn(x, z);
       const y = this.land.at(x, z) + 30 + q.y * 210 + sin(q.a * 1.3) * 16;
       if (!dawn) this.sparks.dot(x, y, z, 2.6 + q.s * 2.6, q.s > 0.55 ? [1.7, 0.42, 0.1] : [0.2, 0.17, 0.2], q.s > 0.55 ? 0.5 + 0.5 * sin(q.a * 3) : 0.55, P.flake, { add: q.s > 0.55 ? 1 : 0 });
       else if (night > 0.4) this.sparks.dot(x, y * 0.5 + 20, z, 9, [0.75, 1.3, 0.25], max(0, sin(q.a * 2.1)) * night, P.glow);
@@ -762,7 +780,7 @@ export class Renderer3D extends Renderer {
     const sun = Frame.sun(n, o.look);
     this.frame.set({
       vp: this.vp, eye: this.eye, time: now, night: n, shadow: Frame.shadow(sun, mid, r, this.o.shadow, 5200), texel: 1 / this.o.shadow, fog, lightRect: rect, detail: 1,
-      scale: this.scale, look: o.look,
+      scale: this.scale, size: this.map.size, look: o.look,
     });
     if (!o.bare) land.scatter.look(area, this.planes, sun, { eye: this.eye, at: this.see, n: this.seeN });
     if (!o.bare) this.findHidden();
@@ -851,18 +869,18 @@ export class Renderer3D extends Renderer {
 
   paintMinimap(final) {
     const size = 1024;
-    const { glx } = this;
+    const { glx, map: { size: W, river, geo } } = this;
     const { gl } = glx;
     this.post.resize(size, size, { samples: 4, bloom: false });
     this.crowd.begin();
     this.sparks.begin();
-    this.sparks.eye = [WORLD / 2, 6000, WORLD / 2];
-    this.eye = [WORLD / 2, 6000, WORLD / 2 + 1];
-    this.vp = mul(ortho(-WORLD / 2, WORLD / 2, -WORLD / 2, WORLD / 2, 10, 9000), lookAt([WORLD / 2, 6000, WORLD / 2], [WORLD / 2, 0, WORLD / 2], [0, 0, -1]));
+    this.sparks.eye = [W / 2, 6000, W / 2];
+    this.eye = [W / 2, 6000, W / 2 + 1];
+    this.vp = mul(ortho(-W / 2, W / 2, -W / 2, W / 2, 10, 9000), lookAt([W / 2, 6000, W / 2], [W / 2, 0, W / 2], [0, 0, -1]));
     this.planes = sides(this.vp);
-    this.corners = [[0, 0], [WORLD, 0], [WORLD, WORLD], [0, WORLD]];
-    this.view = { x0: 0, x1: WORLD, y0: 0, y1: WORLD };
-    this.reach = { x0: 0, x1: WORLD, z0: 0, z1: WORLD, size: [size, size], fine: size / WORLD };
+    this.corners = [[0, 0], [W, 0], [W, W], [0, W]];
+    this.view = { x0: 0, x1: W, y0: 0, y1: W };
+    this.reach = { x0: 0, x1: W, z0: 0, z1: W, size: [size, size], fine: size / W };
     this.seeN = 0;
     this.scale = 0.05;
     const out = glx.target(glx.texture(size, size));
@@ -879,7 +897,7 @@ export class Renderer3D extends Renderer {
     };
     for (const n of [512, 256, 160, final]) cv = scaled(cv, n);
     const c = cv.getContext('2d');
-    c.scale(final / WORLD, final / WORLD);
+    c.scale(final / W, final / W);
     c.lineCap = c.lineJoin = 'round';
     const line = (points, width, style) => {
       c.beginPath();
@@ -888,8 +906,8 @@ export class Renderer3D extends Renderer {
       c.strokeStyle = style;
       c.stroke();
     };
-    for (const [w, a] of [[560, 0.16], [440, 0.2]]) line(RIVER, w, `rgba(70, 160, 215, ${a})`);
-    for (const p of Object.values(LANE_POINTS)) {
+    for (const [w, a] of [[560, 0.16], [440, 0.2]]) line(river, w, `rgba(70, 160, 215, ${a})`);
+    for (const { pts: p } of Object.values(geo)) {
       line(p, 330, 'rgba(20, 14, 8, 0.22)');
       line(p, 210, 'rgba(255, 232, 186, 0.34)');
     }

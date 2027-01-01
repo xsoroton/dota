@@ -7,7 +7,8 @@ import { HEROES, HERO_IDS } from '../../../shared/heroes.js';
 
 export function play(round, steps) {
   const heroes = Array.from({ length: 10 }, (_, i) => HERO_IDS[(round * 10 + i) % HERO_IDS.length]); // the next ten in every round
-  const w = new World({ seed: round, players: heroes.map((hero, i) => ({ id: i, name: HEROES[hero].name, team: i % 2, hero })) });
+  const map = round < 3 ? 'three' : 'mid';
+  const w = new World({ seed: round, map, players: heroes.map((hero, i) => ({ id: i, name: HEROES[hero].name, team: i % 2, hero })) });
   for (const p of w.players) {
     addBot(w, p, 'hard');
     // strong and rich from the start, so that they fight with everything there is

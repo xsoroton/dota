@@ -2,7 +2,6 @@
 import { COMMANDS, F, K } from '/shared/constants.js';
 import { ABILITIES, abilityMaxLevel, requiredHeroLevel } from '/shared/heroes.js';
 import { ITEMS } from '/shared/items.js';
-import { FOUNTAINS } from '/shared/map.js';
 import { atLevel, clamp } from '/shared/util.js';
 import { PAN, keyFor, keysOf } from './keys.js';
 import { tr } from './lang.js';
@@ -212,7 +211,7 @@ export class Input {
     const again = this.targeting?.slot && this.targeting.slot.k === slot.k && this.targeting.slot.s === slot.s;
     if (again || ev.altKey) {
       // pressing the key twice: cast on yourself, or teleport home
-      if (slot.k === 'tp') this.sendCast(slot, FOUNTAINS[state.team], ev.shiftKey);
+      if (slot.k === 'tp') this.sendCast(slot, state.map.fountains[state.team], ev.shiftKey);
       else if (info.target === 'unit' && this.valid(info, hero)) this.sendCast(slot, { id: hero.id }, ev.shiftKey);
       this.targeting = null;
       return;

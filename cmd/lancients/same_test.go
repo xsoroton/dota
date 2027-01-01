@@ -13,7 +13,7 @@ import (
 )
 
 // TestSameMatchAsNode plays whole fights in Node and in this program. Every message to every player has to be the same: that
-// shows that the JavaScript engine in here understands the rules of the game just as Node does. Three rounds need all heroes.
+// shows that the JavaScript engine in here understands the rules of the game just as Node does. Three rounds need all heroes, the fourth is on the map with one lane.
 func TestSameMatchAsNode(t *testing.T) {
 	node, err := exec.LookPath("node")
 	if err != nil {
@@ -24,7 +24,7 @@ func TestSameMatchAsNode(t *testing.T) {
 		t.Fatal(err)
 	}
 	const steps = 3000
-	for round := range 3 {
+	for round := range 4 {
 		t.Run(fmt.Sprint("round ", round), func(t *testing.T) {
 			t.Parallel()
 			script := fmt.Sprintf("import { play } from './cmd/lancients/testdata/samematch.js'; process.stdout.write(play(%d, %d));", round, steps)

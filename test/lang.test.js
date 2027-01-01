@@ -8,6 +8,7 @@ import { EXTRA_BUFFS, RUNES } from '../shared/buffs.js';
 import { SPEEDS } from '../shared/constants.js';
 import { ABILITIES, HEROES } from '../shared/heroes.js';
 import { ITEMS, ITEM_CATEGORIES, PROP_LABELS } from '../shared/items.js';
+import { MAPS } from '../shared/map.js';
 
 const read = (file) => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
 const all = (text, pattern) => [...text.matchAll(pattern)].map((m) => m[1]);
@@ -44,7 +45,7 @@ function needed() {
     ...marked, ...called, ...said, ...FORMS,
     ...[...lanes, 'base '].map((l) => `${l}tower`), ...lanes.flatMap((l) => ['', 'melee ', 'ranged '].map((k) => `${l}${k}barracks`)), 'Ancient', 'Fountain', 'Neutral',
     'Melee Barracks', 'Ranged Barracks', 'Siege Creep', ...['', 'Super ', 'Mega '].flatMap((s) => [`${s}Melee Creep`, `${s}Ranged Creep`]),
-    ...ACTIONS.flatMap((a) => [a.group, a.name]), ...Object.values(SPEEDS).map((s) => s.label), 'easy', 'normal', 'hard', 'brutal',
+    ...ACTIONS.flatMap((a) => [a.group, a.name]), ...Object.values(MAPS).map((m) => m.name), ...Object.values(SPEEDS).map((s) => s.label), 'easy', 'normal', 'hard', 'brutal',
     ...ITEM_CATEGORIES.map((c) => c[1]), ...Object.values(PROP_LABELS).map((p) => p[0]),
     ...[...Object.values(ABILITIES), ...Object.values(ITEMS), ...Object.values(EXTRA_BUFFS)].map((d) => d.desc).filter(Boolean),
     ...[...Object.values(EXTRA_BUFFS), ...Object.values(RUNES)].map((b) => b.name), ...heroes.flatMap((h) => [h.blurb, ...h.roles]), ...heroes.map((h) => h.title).filter((t) => /^the | of | and /.test(t)),

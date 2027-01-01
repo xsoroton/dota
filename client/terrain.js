@@ -1,16 +1,15 @@
 // Paints the static world: ground, river, cliffs, bases and forests. Everything is derived from
 // shared/map.js, so what you see is exactly what blocks movement and sight on the server.
-import { TILE, TILES, WORLD } from '/shared/constants.js';
-import { ANCIENTS, BASE_CENTER, BASE_RADIUS, BOSS_PITS, CAMPS, FOUNTAINS, PATHS, RIVER, RUNE_SPOTS, T, bankDist, buildMap, laneDist } from '/shared/map.js';
+import { TILE } from '/shared/constants.js';
+import { BASE_RADIUS, T } from '/shared/map.js';
 import { clamp, hash2, mulberry32, noise2, segDist } from '/shared/util.js';
 import { TAU, circle, ellipse, glow, makeCanvas, poly, rgb } from './draw.js';
 import { STAIRS } from './gl/frame.js';
 import { EDGES, ramps, walled } from './ramps.js';
 
 const CHUNK = 1000;
-const N = WORLD / CHUNK;
 const RES = 0.64; // chunk pixels per world unit
-const BASE_PX = WORLD / 10; // resolution of the colour map
+const DOT = 10; // one dot of the colour map is so large
 
 const smooth = (a, b, v) => {
   const t = clamp((v - a) / (b - a), 0, 1);
@@ -22,52 +21,58 @@ const sideOf = (x, y) => smooth(-420, 420, (y - x) * 0.7071 + (noise2(x / 300, y
 
 export class Terrain {
   constructor() {
-    this.map = buildMap();
+    this.map = null;
+    this.n = 0; // chunks along a side
     this.chunks = [];
     this.trees = { dawn: [], dusk: [] };
-    this.ready = false;
-    this.river = this.riverPath(330);
-    this.ripples = this.makeRipples();
-    this.treeGrid = Array.from({ length: N * N }, () => []);
-    for (const t of this.map.trees) {
-      const cx = Math.min(N - 1, Math.floor(t.x / CHUNK));
-      const cy = Math.min(N - 1, Math.floor(t.y / CHUNK));
-      this.treeGrid[cy * N + cx].push({ ...t, dawn: sideOf(t.x, t.y) > 0.5, r: 74 * t.s });
-    }
-  }
-
-  /** Paint everything in small slices so the page stays responsive. */
-  async prepare(onProgress) {
-    const pause = () => new Promise((r) => { setTimeout(r, 0); });
-    this.colors = this.paintColors();
-    onProgress(0.2);
-    await pause();
     for (let v = 0; v < 4; v++) {
       this.trees.dawn.push(makeTree(v, true));
       this.trees.dusk.push(makeTree(v, false));
     }
     this.grain = makeGrain();
+    this.ripples = this.makeRipples();
+  }
+
+  /**
+   * Paint a map (from mapOf() in shared/map.js) in small slices so the page stays responsive. It gets the canvases of the one
+   * before, because there is no room for two of them on a phone.
+   */
+  async prepare(map, onProgress) {
+    const pause = () => new Promise((r) => { setTimeout(r, 0); });
+    this.map = map;
+    const N = (this.n = map.size / CHUNK);
+    const old = this.chunks;
+    this.chunks = [];
+    this.river = this.riverPath(330);
+    this.treeGrid = Array.from({ length: N * N }, () => []);
+    for (const t of map.trees) {
+      const cx = Math.min(N - 1, Math.floor(t.x / CHUNK));
+      const cy = Math.min(N - 1, Math.floor(t.y / CHUNK));
+      this.treeGrid[cy * N + cx].push({ ...t, dawn: sideOf(t.x, t.y) > 0.5, r: 74 * t.s });
+    }
+    this.colors = this.paintColors();
+    onProgress(0.2);
+    await pause();
     for (let i = 0; i < N * N; i++) {
-      this.chunks[i] = this.paintChunk(i % N, Math.floor(i / N));
+      this.chunks[i] = this.paintChunk(i % N, Math.floor(i / N), old.pop());
       if (i % 6 === 5) {
         onProgress(0.25 + (0.7 * i) / (N * N));
         await pause();
       }
     }
     this.minimap = this.paintMinimap(256);
-    this.ready = true;
     onProgress(1);
   }
 
   // --- colour map ----------------------------------------------------------------------------------
 
   paintColors() {
-    const G = TILES + 1;
+    const { size, side: across, tiles, camps, pits, paths, bases: [[ax, ay], [bx, by]], laneDist, bankDist } = this.map;
+    const G = across + 1;
     const lane = new Float32Array(G * G);
     const river = new Float32Array(G * G);
     const forest = new Float32Array(G * G);
-    const { tiles } = this.map;
-    const solid = (tx, ty) => (tx < 0 || ty < 0 || tx >= TILES || ty >= TILES ? 1 : tiles[ty * TILES + tx] === T.TREE ? 1 : 0);
+    const solid = (tx, ty) => (tx < 0 || ty < 0 || tx >= across || ty >= across ? 1 : tiles[ty * across + tx] === T.TREE ? 1 : 0);
     for (let j = 0; j < G; j++) {
       for (let i = 0; i < G; i++) {
         lane[j * G + i] = laneDist(i * TILE, j * TILE);
@@ -76,16 +81,16 @@ export class Terrain {
       }
     }
     // paths are narrow and need a finer grid, but only near them
-    const H = TILES * 2 + 1;
+    const H = across * 2 + 1;
     const path = new Float32Array(H * H).fill(1e4);
-    for (const p of PATHS) for (let n = 1; n < p.length; n++) {
+    for (const p of paths) for (let n = 1; n < p.length; n++) {
       const [[ax, ay], [bx, by]] = [p[n - 1], p[n]];
       const [i0, i1, j0, j1] = [Math.min(ax, bx) - 250, Math.max(ax, bx) + 250, Math.min(ay, by) - 250, Math.max(ay, by) + 250].map((v) => Math.round(v / (TILE / 2)));
       for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) path[j * H + i] = Math.min(path[j * H + i], segDist((i * TILE) / 2, (j * TILE) / 2, ax, ay, bx, by)[0]);
     }
     const sample = (f, x, y, W = G) => {
-      const gx = (x / WORLD) * (W - 1);
-      const gy = (y / WORLD) * (W - 1);
+      const gx = (x / size) * (W - 1);
+      const gy = (y / size) * (W - 1);
       const i = Math.min(W - 2, gx | 0);
       const j = Math.min(W - 2, gy | 0);
       const fx = gx - i;
@@ -93,11 +98,11 @@ export class Terrain {
       const k = j * W + i;
       return (f[k] * (1 - fx) + f[k + 1] * fx) * (1 - fy) + (f[k + W] * (1 - fx) + f[k + W + 1] * fx) * fy;
     };
-    const cv = makeCanvas(BASE_PX);
+    const dots = size / DOT;
+    const cv = makeCanvas(dots);
     const c = cv.getContext('2d');
-    const img = c.createImageData(BASE_PX, BASE_PX);
+    const img = c.createImageData(dots, dots);
     const d = img.data;
-    const S = WORLD / BASE_PX;
     const col = [0, 0, 0];
     const mix = (r, g, b, t) => {
       if (t <= 0) return;
@@ -105,10 +110,10 @@ export class Terrain {
       col[1] += (g - col[1]) * t;
       col[2] += (b - col[2]) * t;
     };
-    for (let py = 0; py < BASE_PX; py++) {
-      for (let px = 0; px < BASE_PX; px++) {
-        const x = (px + 0.5) * S;
-        const y = (py + 0.5) * S;
+    for (let py = 0; py < dots; py++) {
+      for (let px = 0; px < dots; px++) {
+        const x = (px + 0.5) * DOT;
+        const y = (py + 0.5) * DOT;
         const n1 = noise2(x / 280, y / 280, 1);
         const n2 = noise2(x / 75, y / 75, 2);
         const n3 = noise2(x / 24, y / 24, 3);
@@ -128,17 +133,17 @@ export class Terrain {
         const way = sample(path, x, y, H);
         mix(122 * side + 128 * (1 - side) + g, 106 * side + 106 * (1 - side) + g, 70 * side + 94 * (1 - side) + g, (1 - smooth(30, 104, way + (n2 - 0.5) * 70)) * 0.7);
 
-        for (const p of CAMPS) {
+        for (const p of camps) {
           const dx = x - p.x;
           const dy = y - p.y;
           if (Math.abs(dx) < 330 && Math.abs(dy) < 330) mix(104 + g, 88 + g, 62 + g, (1 - smooth(130, 290, Math.hypot(dx, dy) + (n2 - 0.5) * 90)) * 0.75);
         }
         const bank = sample(river, x, y);
         const rv = bank + (n2 - 0.5) * 36;
-        const inBase = Math.min(Math.hypot(x - BASE_CENTER[0][0], y - BASE_CENTER[0][1]), Math.hypot(x - BASE_CENTER[1][0], y - BASE_CENTER[1][1]));
+        const inBase = Math.min(Math.hypot(x - ax, y - ay), Math.hypot(x - bx, y - by));
         mix(142 * side + 116 * (1 - side) + g, 128 * side + 104 * (1 - side) + g, 92 + g, (1 - smooth(385, 420, rv)) * 0.9);
         // the land is higher ground than the river: a bank of earth with a light rim, and sand wherever a way leads down
-        if (bank > 300 && bank < 480 && !BOSS_PITS.some((p) => segDist(x, y, p.x, p.y, p.ex, p.ey)[0] < 210)) {
+        if (bank > 300 && bank < 480 && !pits.some((p) => segDist(x, y, p.x, p.y, p.ex, p.ey)[0] < 210)) {
           const steps = 1 - smooth(120, 170, Math.min(l - 40, way) + (n3 - 0.5) * 30);
           const wall = smooth(338, 348, rv) * (1 - smooth(396, 404, rv)) * (1 - steps);
           const v = (0.45 + 0.5 * smooth(340, 400, rv)) * (0.8 + 0.4 * noise2((x + y) / 150, rv / 9, 8));
@@ -150,7 +155,7 @@ export class Terrain {
         const deep = 1 - smooth(60, 330, rv);
         mix(46 - 14 * deep + g * 0.3, 112 - 30 * deep + g * 0.3, 122 - 22 * deep + g * 0.4, water * 0.96);
 
-        for (const p of BOSS_PITS) {
+        for (const p of pits) {
           const dp = Math.hypot(x - p.x, y - p.y);
           if (dp < 720) mix(72 + g, 62 + g, 58 + g, (1 - smooth(300, 350, Math.min(dp, segDist(x, y, p.x, p.y, p.ex, p.ey)[0] + 130))) * smooth(300, 380, rv));
         }
@@ -163,9 +168,9 @@ export class Terrain {
           mix(26, 24, 24, smooth(BASE_RADIUS + 120, BASE_RADIUS + 200, inBase) * (1 - smooth(BASE_RADIUS + 200, BASE_RADIUS + 255, inBase)) * smooth(230, 300, l) * 0.6);
           if (l < 300) mix(130 * side + 104 * (1 - side) + g, 110 * side + 84 * (1 - side) + g, 78 * side + 72 * (1 - side) + g, (1 - floor) * edge * (1 - smooth(230, 300, l)));
         }
-        const border = Math.min(x, y, WORLD - x, WORLD - y);
+        const border = Math.min(x, y, size - x, size - y);
         mix(24, 26, 24, 1 - smooth(120, 260, border + (n2 - 0.5) * 60));
-        const k = (py * BASE_PX + px) * 4;
+        const k = (py * dots + px) * 4;
         d[k] = col[0];
         d[k + 1] = col[1];
         d[k + 2] = col[2];
@@ -179,29 +184,32 @@ export class Terrain {
   // --- detailed ground --------------------------------------------------------------------------------
 
   tile(x, y) {
+    const { side, tiles } = this.map;
     const tx = Math.floor(x / TILE);
     const ty = Math.floor(y / TILE);
-    return tx < 0 || ty < 0 || tx >= TILES || ty >= TILES ? T.CLIFF : this.map.tiles[ty * TILES + tx];
+    return tx < 0 || ty < 0 || tx >= side || ty >= side ? T.CLIFF : tiles[ty * side + tx];
   }
 
-  paintChunk(cx, cy) {
+  /** cv: the canvas of a chunk that is painted over */
+  paintChunk(cx, cy, cv) {
     const px = Math.round(CHUNK * RES);
-    const cv = makeCanvas(px);
+    cv ??= makeCanvas(px);
+    cv.width = px; // as if it was new
     const c = cv.getContext('2d');
     c.imageSmoothingQuality = 'high';
-    const s = BASE_PX / N;
+    const s = CHUNK / DOT;
     c.drawImage(this.colors, cx * s, cy * s, s, s, 0, 0, px, px);
     c.scale(RES, RES);
     c.translate(-cx * CHUNK, -cy * CHUNK);
     const x0 = cx * CHUNK;
     const y0 = cy * CHUNK;
-    const { tiles } = this.map;
+    const { side, tiles } = this.map;
 
     // tiles with structure: paving, ramps, rocks, tree shadows. One extra tile on each side for overlap.
     for (let ty = cy * 10 - 1; ty <= cy * 10 + 10; ty++) {
       for (let tx = cx * 10 - 1; tx <= cx * 10 + 10; tx++) {
-        if (tx < 0 || ty < 0 || tx >= TILES || ty >= TILES) continue;
-        const t = tiles[ty * TILES + tx];
+        if (tx < 0 || ty < 0 || tx >= side || ty >= side) continue;
+        const t = tiles[ty * side + tx];
         const x = tx * TILE;
         const y = ty * TILE;
         const h = hash2(tx, ty, 11);
@@ -220,7 +228,7 @@ export class Terrain {
             c.stroke();
           }
         } else if (t === T.CLIFF) {
-          if (!walled(x + 50, y + 50)) rock(c, x + 50, y + 50, h, tx, ty);
+          if (!walled(this.map, x + 50, y + 50)) rock(c, x + 50, y + 50, h, tx, ty);
         }
         if (t === T.TREE) {
           c.fillStyle = 'rgba(10,14,8,0.34)';
@@ -229,7 +237,7 @@ export class Terrain {
         }
       }
     }
-    for (const [k, w] of ramps().entries()) {
+    for (const [k, w] of ramps(this.map).entries()) {
       const reach = w.base ? 850 : w.half + 120;
       if (w.x > x0 - reach && w.x < x0 + CHUNK + reach && w.y > y0 - reach && w.y < y0 + CHUNK + reach) wayUp(c, w, k);
     }
@@ -285,7 +293,8 @@ export class Terrain {
 
   landmarks(c, x0, y0) {
     const near = (x, y, r) => x > x0 - r && x < x0 + CHUNK + r && y > y0 - r && y < y0 + CHUNK + r;
-    for (const [x, y] of [...RUNE_SPOTS.power, ...RUNE_SPOTS.bounty]) {
+    const { runes, camps, pits, ancients, fountains } = this.map;
+    for (const [x, y] of [...runes.power, ...runes.bounty]) {
       if (!near(x, y, 90)) continue;
       c.fillStyle = 'rgba(40,42,44,0.55)';
       circle(c, x, y, 58);
@@ -297,7 +306,7 @@ export class Terrain {
         c.fill();
       }
     }
-    for (const p of CAMPS) {
+    for (const p of camps) {
       if (!near(p.x, p.y, 120)) continue;
       const a = p.x * 0.37;
       c.strokeStyle = 'rgba(226,216,190,0.7)';
@@ -312,7 +321,7 @@ export class Terrain {
         c.stroke();
       }
     }
-    for (const p of BOSS_PITS) {
+    for (const p of pits) {
       if (!near(p.x, p.y, 340)) continue;
       c.strokeStyle = 'rgba(210,90,50,0.35)';
       c.lineWidth = 7;
@@ -330,7 +339,7 @@ export class Terrain {
     }
     for (let t = 0; t < 2; t++) {
       const col = t === 0 ? '255,214,120' : '255,92,72';
-      const a = ANCIENTS[t];
+      const a = ancients[t];
       if (near(a.x, a.y, 330)) {
         c.strokeStyle = `rgba(${col},0.4)`;
         c.lineWidth = 6;
@@ -346,7 +355,7 @@ export class Terrain {
           c.stroke();
         }
       }
-      const f = FOUNTAINS[t];
+      const f = fountains[t];
       if (near(f.x, f.y, 400)) {
         c.strokeStyle = `rgba(${col},0.3)`;
         c.lineWidth = 5;
@@ -362,17 +371,18 @@ export class Terrain {
   // --- water ----------------------------------------------------------------------------------------------
 
   riverPath(half) {
+    const { river } = this.map;
     const p = new Path2D();
     const L = [];
     const R = [];
-    for (let i = 0; i < RIVER.length; i++) {
-      const a = RIVER[Math.max(0, i - 1)];
-      const b = RIVER[Math.min(RIVER.length - 1, i + 1)];
+    for (let i = 0; i < river.length; i++) {
+      const a = river[Math.max(0, i - 1)];
+      const b = river[Math.min(river.length - 1, i + 1)];
       const d = Math.hypot(b[0] - a[0], b[1] - a[1]);
       const nx = (-(b[1] - a[1]) / d) * half;
       const ny = ((b[0] - a[0]) / d) * half;
-      L.push([RIVER[i][0] + nx, RIVER[i][1] + ny]);
-      R.push([RIVER[i][0] - nx, RIVER[i][1] - ny]);
+      L.push([river[i][0] + nx, river[i][1] + ny]);
+      R.push([river[i][0] - nx, river[i][1] - ny]);
     }
     L.concat(R.reverse()).forEach(([x, y], i) => (i ? p.lineTo(x, y) : p.moveTo(x, y)));
     p.closePath();
@@ -406,6 +416,7 @@ export class Terrain {
 
   /** ctx is already transformed to world coordinates; view = { x0, y0, x1, y1 } visible rectangle. */
   drawGround(c, view, time) {
+    const { n: N } = this;
     const i0 = clamp(Math.floor(view.x0 / CHUNK), 0, N - 1);
     const i1 = clamp(Math.floor(view.x1 / CHUNK), 0, N - 1);
     const j0 = clamp(Math.floor(view.y0 / CHUNK), 0, N - 1);
@@ -432,6 +443,7 @@ export class Terrain {
 
   /** @param see units that must stay visible: tree tops above them are drawn translucent */
   drawTrees(c, view, see = []) {
+    const { n: N } = this;
     const pad = 110;
     const i0 = clamp(Math.floor((view.x0 - pad) / CHUNK), 0, N - 1);
     const i1 = clamp(Math.floor((view.x1 + pad) / CHUNK), 0, N - 1);
@@ -456,10 +468,11 @@ export class Terrain {
     const c = cv.getContext('2d');
     c.imageSmoothingQuality = 'high';
     c.drawImage(this.colors, 0, 0, size, size);
-    const k = size / TILES;
-    this.map.tiles.forEach((t, i) => {
-      const x = i % TILES;
-      const y = Math.floor(i / TILES);
+    const { side, tiles } = this.map;
+    const k = size / side;
+    tiles.forEach((t, i) => {
+      const x = i % side;
+      const y = Math.floor(i / side);
       if (t === T.TREE) {
         c.fillStyle = y > x ? 'rgba(26,52,26,0.8)' : 'rgba(62,28,32,0.8)';
         c.fillRect(x * k, y * k, k + 0.4, k + 0.4);

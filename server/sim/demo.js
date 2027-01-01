@@ -1,9 +1,10 @@
 // Trying out a hero: one player, one enemy that only stands there, no creeps unless wanted, and commands to skip the waiting.
-import { LONG_AGO, MAX_LEVEL, WORLD, XP_TABLE } from '../../shared/constants.js';
+import { LONG_AGO, MAX_LEVEL, XP_TABLE } from '../../shared/constants.js';
 import { blinkTo } from './combat.js';
 import { levelAbility, respawn } from './economy.js';
 
-const HOMES = [[WORLD / 2 - 310, WORLD / 2 + 310], [WORLD / 2 + 310, WORLD / 2 - 310]]; // in the middle of the map, out of reach of all towers and too far apart to start a fight
+/** In the middle of the map, out of reach of all towers and too far apart to start a fight. */
+const places = ({ size }) => [[size / 2 - 310, size / 2 + 310], [size / 2 + 310, size / 2 - 310]];
 const BACK_AFTER = 3; // seconds until a dead hero stands there again
 const RECOVER = 2.5; // seconds without a hit until the enemy is unhurt again
 const GOLD = 50000;
@@ -16,6 +17,7 @@ export class Demo {
     [this.me, this.foe] = world.players;
     this.free = free; // no cooldowns, no mana costs
     this.creeps = creeps;
+    this.places = places(world.map);
     this.back = new Map(); // dead hero -> when it returns
     world.time = 1; // no countdown
     world.settings.siegeAt = Infinity;
@@ -24,7 +26,7 @@ export class Demo {
     this.foe.hero.autoAttack = false;
     for (const [i, p] of world.players.entries()) {
       const h = p.hero;
-      [h.x, h.y] = world.nav.nearestFree(...HOMES[i]);
+      [h.x, h.y] = world.nav.nearestFree(...this.places[i]);
       h.facing = i ? (Math.PI * 3) / 4 : -Math.PI / 4;
     }
     world.vision.update(world);
@@ -90,7 +92,7 @@ export class Demo {
         if (!this.back.has(h)) {
           this.back.set(h, w.time + BACK_AFTER);
           h.respawnAt = w.time + BACK_AFTER + 1; // for the countdown; this class is quicker
-        } else if (w.time >= this.back.get(h)) respawn(w, h, ...w.nav.nearestFree(...HOMES[i]));
+        } else if (w.time >= this.back.get(h)) respawn(w, h, ...w.nav.nearestFree(...this.places[i]));
       } else this.back.delete(h);
     }
     const f = this.foe.hero;

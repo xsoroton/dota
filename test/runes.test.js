@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { K } from '../shared/constants.js';
-import { levelAt } from '../shared/map.js';
+import { MAPS, mapOf } from '../shared/map.js';
 import { dealDamage } from '../server/sim/combat.js';
 import { validTarget } from '../server/sim/orders.js';
-import { WARD_SPOTS, addBot } from '../server/sim/bots.js';
+import { addBot } from '../server/sim/bots.js';
 import { firstInLine } from '../server/sim/botskills.js';
 import { View } from '../server/view.js';
 import { HOME, MID, arena, cast, events, giveItem, giveOrder, run } from './helpers.js';
@@ -189,7 +189,7 @@ test('bots know that an illusion stops a hook', () => {
 });
 
 test('bots put their wards on the banks, not into the river', () => {
-  for (const [x, y] of WARD_SPOTS) assert.equal(levelAt(x, y), 1, `${x}, ${y}`);
+  for (const map of Object.keys(MAPS).map(mapOf)) for (const [x, y] of map.wards) assert.equal(map.levelAt(x, y), 1, `${map.name}: ${x}, ${y}`);
 });
 
 test('the river has water at 2:00 and 4:00 and power runes from 6:00', () => {

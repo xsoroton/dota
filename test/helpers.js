@@ -1,13 +1,12 @@
-import { WORLD } from '../shared/constants.js';
-import { HERO_SPAWNS } from '../shared/map.js';
+import { mapOf } from '../shared/map.js';
 import { World } from '../server/sim/world.js';
 import { giveOrder } from '../server/sim/orders.js';
 import { Item } from '../server/sim/ability.js';
 
-/** The middle of the map: open ground where the middle lane crosses the river. */
-export const MID = WORLD / 2;
+/** The middle of the map with three lanes: open ground where the middle lane crosses the river. */
+export const MID = mapOf().size / 2;
 /** Where the heroes of Dawn appear. */
-export const HOME = HERO_SPAWNS[0];
+export const HOME = mapOf().spawns[0];
 
 /** A quiet world: no creeps, neutrals or runes, heroes placed around a clearing on the mid lane. */
 export function arena(heroesDawn, heroesDusk = [], { level = 25, seed = 1 } = {}) {

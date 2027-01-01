@@ -237,6 +237,8 @@ export class GL {
       if (o.t) gl.deleteTexture(o.t);
       if (o.f) gl.deleteFramebuffer(o.f);
       if (o.rb) gl.deleteRenderbuffer(o.rb);
+      if (o.v) gl.deleteVertexArray(o.v);
+      if (o.b) gl.deleteBuffer(o.b);
       for (const r of o.rbs ?? []) gl.deleteRenderbuffer(r);
     }
   }

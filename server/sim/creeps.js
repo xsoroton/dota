@@ -1,6 +1,5 @@
 // Everything on the map that is not controlled by a player: lane creeps, towers, neutral camps, the boss.
-import { DAWN, DUSK, F, K, LANES, NEUTRAL } from '../../shared/constants.js';
-import { ANCIENTS, BARRACKS, BOSS_PITS, CAMPS, FOUNTAINS, LANE_GEO, TOWERS, footprint } from '../../shared/map.js';
+import { DAWN, DUSK, F, K, NEUTRAL } from '../../shared/constants.js';
 import { addBuff } from './buffs.js';
 import { canAttack, dealDamage, giveMana, heal, performAttack } from './combat.js';
 import { fillBottles } from './economy.js';
@@ -39,13 +38,6 @@ const AGGRO_LEASH = 850;
 const TOWER_THINK = 0.18; // seconds between target checks
 const FOUNTAIN_REGEN = 0.09; // of max health and mana per second
 
-const TOWER_STATS = {
-  1: { hp: 1500, dmg: [92, 98], armor: 10 },
-  2: { hp: 1900, dmg: [118, 126], armor: 13 },
-  3: { hp: 2100, dmg: [140, 150], armor: 15 },
-  4: { hp: 2200, dmg: [150, 160], armor: 17 },
-};
-
 const pick = (w, [a, b]) => a + Math.floor(w.rng() * (b - a + 1));
 
 // --- spawning ----------------------------------------------------------------------------------------------
@@ -53,7 +45,7 @@ const pick = (w, [a, b]) => a + Math.floor(w.rng() * (b - a + 1));
 export function spawnBuildings(w) {
   const add = (o, size) => {
     const b = new Unit(w, o);
-    b.cells = footprint(b.x, b.y, size);
+    b.cells = w.map.footprint(b.x, b.y, size);
     b.locked = false;
     b.backdoor = false;
     b.lastCreepNear = -99;
@@ -61,8 +53,8 @@ export function spawnBuildings(w) {
     w.addUnit(b);
     return b;
   };
-  for (const t of TOWERS) {
-    const s = TOWER_STATS[t.tier];
+  for (const t of w.map.towers) {
+    const s = w.map.rules.towers[t.tier];
     const b = add({
       kind: K.TOWER, type: `tower${t.tier}`, name: `Tier ${t.tier} Tower`, team: t.team, x: t.x, y: t.y, radius: 70, trueSight: 700,
       base: { ...s, range: 650, bat: 1, atkPoint: 0.1, proj: 'tower', projSpeed: 850, turn: 1000 },
@@ -70,7 +62,7 @@ export function spawnBuildings(w) {
     b.lane = t.lane;
     b.tier = t.tier;
   }
-  for (const r of BARRACKS) {
+  for (const r of w.map.barracks) {
     const b = add({
       kind: K.BARRACKS, type: r.type, name: r.type === 'melee' ? 'Melee Barracks' : 'Ranged Barracks', team: r.team, x: r.x, y: r.y, radius: 85,
       base: { hp: r.type === 'melee' ? 1700 : 1200, armor: r.type === 'melee' ? 14 : 9, hpRegen: 2 },
@@ -79,11 +71,11 @@ export function spawnBuildings(w) {
   }
   for (const team of [DAWN, DUSK]) {
     w.ancients[team] = add({
-      kind: K.ANCIENT, type: 'ancient', name: 'Ancient', team, x: ANCIENTS[team].x, y: ANCIENTS[team].y, radius: 130,
+      kind: K.ANCIENT, type: 'ancient', name: 'Ancient', team, ...w.map.ancients[team], radius: 130,
       base: { hp: 3800, armor: 13, hpRegen: 6 },
     }, 135);
     const f = add({
-      kind: K.FOUNTAIN, type: 'fountain', name: 'Fountain', team, x: FOUNTAINS[team].x, y: FOUNTAINS[team].y, radius: 90, trueSight: 1200,
+      kind: K.FOUNTAIN, type: 'fountain', name: 'Fountain', team, ...w.map.fountains[team], radius: 90, trueSight: 1200,
       base: { hp: 9999, dmg: [240, 260], range: 1150, bat: 0.4, atkPoint: 0.05, proj: 'fountain', projSpeed: 1600, turn: 1000 },
     }, 90);
     f.untargetable = true;
@@ -97,7 +89,7 @@ export function updateLocks(w) {
   for (const team of [DAWN, DUSK]) {
     const mine = w.buildings.filter((b) => b.team === team);
     const tower = (lane, tier) => mine.some((b) => !b.dead && b.kind === K.TOWER && b.lane === lane && b.tier === tier);
-    const openLane = LANES.some((l) => !tower(l, 3));
+    const openLane = w.map.lanes.some((l) => !tower(l, 3));
     const t4 = mine.some((b) => !b.dead && b.kind === K.TOWER && b.tier === 4);
     for (const b of mine) {
       if (b.kind === K.TOWER) b.locked = b.tier === 4 ? !openLane : b.tier > 1 && tower(b.lane, b.tier - 1);
@@ -107,7 +99,7 @@ export function updateLocks(w) {
     }
     const enemy = 1 - team;
     let all = true;
-    for (const lane of LANES) {
+    for (const lane of w.map.lanes) {
       for (const type of ['melee', 'ranged']) {
         const alive = mine.some((b) => !b.dead && b.kind === K.BARRACKS && b.lane === lane && b.type === type);
         w.superCreeps[enemy][lane][type] = !alive;
@@ -121,14 +113,15 @@ export function updateLocks(w) {
 export function spawnWave(w) {
   w.wave++;
   const upgrades = Math.floor(w.time / 300 + w.siege);
+  const { wave } = w.map.rules;
   for (const team of [DAWN, DUSK]) {
-    for (const lane of LANES) {
-      const geo = LANE_GEO[lane];
+    for (const lane of w.map.lanes) {
+      const geo = w.map.geo[lane];
       const dir = team === DAWN ? 1 : -1;
       const s0 = team === DAWN ? 0 : geo.length;
-      const list = ['melee', 'melee', 'melee', 'ranged'];
+      const list = [...Array(wave.melee).fill('melee'), ...Array(wave.ranged).fill('ranged')];
       if (w.time > 900) list.push('melee');
-      if (w.wave % 8 === 0) list.push('siege');
+      if (w.wave % wave.siegeEvery === 0) list.push('siege');
       list.forEach((type, i) => {
         const d = LANE_CREEPS[type];
         const isSuper = type !== 'siege' && w.superCreeps[team][lane][type];
@@ -157,7 +150,7 @@ export function spawnWave(w) {
 }
 
 export function initCamps(w) {
-  w.camps = CAMPS.map((c, i) => ({ ...c, id: i, units: [], foes: new Set(), variant: 0 }));
+  w.camps = w.map.camps.map((c, i) => ({ ...c, id: i, units: [], foes: new Set(), variant: 0 }));
 }
 
 export function spawnNeutrals(w) {
@@ -191,7 +184,7 @@ export function spawnNeutrals(w) {
 }
 
 export function spawnBoss(w) {
-  const pit = BOSS_PITS[(w.bossKills + w.bossSide) % 2]; // alternates between the two pits
+  const pit = w.map.pits[(w.bossKills + w.bossSide) % 2]; // alternates between the two pits
   const m = Math.max(0, w.time / 60);
   const u = new Unit(w, {
     kind: K.BOSS, type: 'behemoth', name: 'Roshan', team: NEUTRAL, x: pit.x, y: pit.y, radius: 62, facing: Math.atan2(pit.ey - pit.y, pit.ex - pit.x),
@@ -211,7 +204,7 @@ export function spawnBoss(w) {
 
 export function updateCreep(w, u, dt) {
   if (handleDisabled(w, u, dt)) return;
-  const geo = LANE_GEO[u.lane];
+  const geo = w.map.geo[u.lane];
   if (w.time >= u.think) {
     u.think = w.time + 0.22 + w.rng() * 0.08;
     const pr = geo.project(u.x, u.y);
@@ -233,7 +226,7 @@ export function updateCreep(w, u, dt) {
       const ahead = u.s + u.dir * 420;
       const end = u.dir > 0 ? geo.length : 0;
       if (Math.abs(end - u.s) < 260) {
-        const a = ANCIENTS[1 - u.team];
+        const a = w.map.ancients[1 - u.team];
         u.goal = [a.x, a.y];
       } else u.goal = geo.at(ahead);
     }

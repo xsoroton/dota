@@ -1,6 +1,5 @@
 // The ways from low to high ground: stairs into the bases, sandy ramps down to the river. Pictures only, for both renderers:
 // the rules know nothing about them but the three levels of ground (levelOf in shared/map.js).
-import { BASE_CENTER, LANE_POINTS, PATHS, bankDist } from '/shared/map.js';
 import { STAIRS } from './gl/frame.js';
 
 /** How far from the middle of a base its wall stands. */
@@ -9,17 +8,18 @@ const EDGE = 2072; // the middle of the stairs
 /** How far the wall reaches on both sides of the stairs. */
 const WALLED = STAIRS.half + 470;
 
-export const home = (x, y) => Math.min(...BASE_CENTER.map(([a, b]) => Math.hypot(x - a, y - b)));
+const toBase = (map) => (x, y) => Math.min(...map.bases.map(([a, b]) => Math.hypot(x - a, y - b)));
 
-let list = null;
+const known = new WeakMap(); // map -> its ramps
 
 /**
- * [{ x, y, ux, uy, half, run, base }]: the middle of the way, the direction that leads up, half its width, how long the slope is,
- * and whether it leads into a base.
+ * All of a map (see mapOf in shared/map.js) as [{ x, y, ux, uy, half, run, base }]: the middle of the way, the direction that leads up,
+ * half its width, how long the slope is, and whether it leads into a base.
  */
-export function ramps() {
-  if (list) return list;
-  list = [];
+export function ramps(map) {
+  if (known.has(map)) return known.get(map);
+  const list = [];
+  known.set(map, list);
   const find = (line, level, field, half, run, base) => {
     let was = null;
     for (let i = 1; i < line.length; i++) {
@@ -37,14 +37,15 @@ export function ramps() {
       }
     }
   };
-  for (const line of Object.values(LANE_POINTS)) find(line, EDGE, home, STAIRS.half, STAIRS.run, true);
-  for (const line of Object.values(LANE_POINTS)) find(line, 366, bankDist, 200, 136, false);
-  for (const line of PATHS) find(line, 366, bankDist, 104, 136, false);
+  const wide = [...Object.values(map.geo).map((g) => g.pts), ...map.roads];
+  for (const line of wide) find(line, EDGE, toBase(map), STAIRS.half, STAIRS.run, true);
+  for (const line of wide) find(line, 366, map.bankDist, 200, 136, false);
+  for (const line of map.paths) find(line, 366, map.bankDist, 104, 136, false);
   return list;
 }
 
 /** Is there a wall instead of rocks around this base? */
-export const walled = (x, y) => home(x, y) < 2300 && ramps().some((w) => w.base && Math.hypot(w.x - x, w.y - y) < WALLED);
+export const walled = (map, x, y) => toBase(map)(x, y) < 2300 && ramps(map).some((w) => w.base && Math.hypot(w.x - x, w.y - y) < WALLED);
 
 /**
  * What stands along the edge of the high ground beside stairs: [kind, across, up, turn] from the middle of the stairs, seen from above.

@@ -6,7 +6,7 @@ How LAN MOBA is built, for everybody who wants to change it. [README.md](README.
 - [From the lobby to the end of a match](#from-the-lobby-to-the-end-of-a-match) · [Messages](#messages)
 - [One step of the match](#one-step-of-the-match) · [The simulation](#the-simulation) · [Fog of war](#fog-of-war) · [Bots](#bots)
 - [The browser](#the-browser) · [Models, sounds and icons](#models-sounds-and-icons)
-- [Adding heroes and items](#adding-heroes-and-items) · [Names in the code](#names-in-the-code) · [Tests and tools](#tests-and-tools)
+- [Maps](#maps) · [Adding heroes and items](#adding-heroes-and-items) · [Names in the code](#names-in-the-code) · [Tests and tools](#tests-and-tools)
 
 ## The big picture
 
@@ -145,7 +145,7 @@ sequenceDiagram
   B->>S: hello (name, token, page)
   S->>B: welcome (id, token, name)
   S->>B: lobby (seats, who is online, addresses)
-  B->>S: sit, hero, fill, speed
+  B->>S: sit, hero, fill, map, speed
   S->>B: lobby, to everybody after every change
   B->>S: start (host only)
   S->>B: start (the whole match, as this player sees it)
@@ -174,6 +174,7 @@ sequenceDiagram
 | `o` | `k` and more | An order for the own hero, see below |
 | `bot` | `team`, `slot`, `diff` | Host only: a bot for this seat. `diff: null` removes it |
 | `fill`, `clear` | `diff` for `fill` | Host only: bots for all free seats, or no bots |
+| `map` | `v` | Host only: one of `MAPS` in `shared/map.js`, `three` or `mid` |
 | `speed` | `v` | Host only: `classic`, `quick` or `turbo` |
 | `start`, `abort` | | Host only: begin or end the match |
 | `demo` | `hero`, `foe` | Host only: try out a hero on an enemy that stands still. Again during a demo: with these heroes from the start |
@@ -199,14 +200,14 @@ sequenceDiagram
 | `t` | Fields | Meaning |
 |---|---|---|
 | `welcome` | `id`, `token`, `name` | Answer to `hello` |
-| `lobby` | `seats`, `online`, `host`, `speed`, `playing`, `urls` | The waiting room, and the addresses for other computers |
+| `lobby` | `seats`, `online`, `host`, `map`, `speed`, `playing`, `urls` | The waiting room, and the addresses for other computers |
 | `players` | `players` | Who plays which hero now |
 | `chat` | `from`, `text` and more | Somebody said something. `sys: 1` comes from the server |
 | `pause` | `on`, `by` | The match stands still, or goes on |
 | `demo` | `free`, `creeps` | What is switched on in the demo now |
 | `rtt` | `n`, `load` | Answer to `rtt`, with the milliseconds a step takes |
 | `aborted` | `text` | The match has ended without a winner |
-| `start` | `you`, `team`, `players`, `speed`, `paused`, `demo` if it is one, and all fields of `s` | The complete match, also after a reconnect |
+| `start` | `you`, `team`, `players`, `map`, `speed`, `paused`, `demo` if it is one, and all fields of `s` | The complete match, also after a reconnect |
 | `s` | see below | One step |
 | `end` | `winner`, `time`, `score`, `players` | Statistics for the last screen |
 
@@ -304,14 +305,17 @@ flowchart TB
   combat --> buffs
 ```
 
-**Map.** The map has 12,000 x 12,000 units, 120 x 120 tiles for terrain and sight, and 240 x 240 cells for walking. Server and browser build it from
-`shared/map.js`, so it is never sent. One half is the other one turned around, which makes it fair. The ground
-has three levels: the river and the boss pits (0), lanes, jungle and base ramps (1), and the bases (2). Smaller hills in the 3D view are decoration.
+**Maps.** `MAPS` in `shared/map.js` describes them: `three` is the map with three lanes, `mid` the one with a single lane. Server and browser build a map
+from there (`mapOf(id)`), so only its name is sent. A `World` has its map in `world.map`, the page in `game.map`. There is no fixed size: `map.size` is the
+length of a side in units, `map.side` in tiles for terrain and sight (100 units), and `map.cells` in cells for walking (50 units). One half is the other one
+turned around, which makes every map fair. The ground has three levels: the river and the boss pits (0), lanes, jungle and base ramps (1), and the
+bases (2). Smaller hills in the 3D view are decoration. [More about maps](#maps)
 
-About 2,170 trees stand on it, in groups with open ground between them (`wooded` in `shared/map.js`; `GLADES` sets how many, `WOODS` which ones). Nobody can
-cut them down, so every open place has to be reachable: `fillPockets` closes the others, and a test checks it. To change the size again, change `WORLD` and
-move the lanes, camps, paths and buildings in `shared/map.js`, `WARD_SPOTS` in `bots.js` and the places in `client/speed.js`. Everything else follows from them.
-The bases keep their size, because the pictures of their walls and stairs are made for it (`BASE_RADIUS`).
+On `three` about 2,170 trees stand in groups with open ground between them (`wooded` in `shared/map.js`; in `woods`, `much` sets how many and `seed` which
+ones). Without `woods`, as on `mid`, everything beside the paths is closed woods. Nobody can cut trees down, so every open place has to be reachable:
+`fillPockets` closes the others, and a test checks it on every map. To change the size of a map, change its `size` and move its lanes, camps, paths, buildings
+and `wards` in the same entry, and its places in `client/speed.js`. Everything else follows from them. The bases keep their size, because the pictures of
+their walls and stairs are made for it (`BASE_RADIUS`).
 
 **Demo.** `demo.js` sets up a world for trying out a hero: two heroes in the middle, the enemy without a player or bot, no creeps at first. `Session` calls its
 `tick()` after every step. Only this class may skip rules such as levels and cooldowns, a normal match never has it.
@@ -378,7 +382,7 @@ flowchart TB
 
 Trees and cliffs block sight, and nobody looks up: not from the river onto the land, and not from the land into a base. Ranged attacks at a target on
 higher ground miss with a chance of `UPHILL_MISS`; attacks that never miss, towers and melee units are not affected. Bots count this when they judge a
-fight, and climb between two shots. `vision.js` remembers what can be seen from a tile, because the map never changes. An
+fight, and climb between two shots. `vision.js` remembers what can be seen from a tile, because a map never changes. An
 event belongs to a place and only reaches teams that see it. `ev` in `world.js` does that; `evAll`, `evTeam` and `evTo` are for news that everybody,
 one team or one player gets.
 
@@ -419,6 +423,9 @@ with what they were doing. `test/bots.test.js` counts how often bots change thei
 **Weighing a fight.** `power()` puts health, damage and level of a hero into one number. A bot compares both sides around it. Enemies that have just
 disappeared still count, and so does a tower. Before it goes to the front of a lane, it looks how many enemies are there and waits further back for its
 team if they are too many (`careful()`).
+
+**A single lane.** On a map with one lane both teams are there together all the time (`single()` in `bots.js`). So bots stand further apart, turn a fight that
+was won into an attack at once instead of finishing their plan first, and one of them at a time fetches the runes, which lie far off the lane.
 
 ### Commands of players
 
@@ -496,9 +503,13 @@ checks this.
 | Figures | `gl/figure.js`, `gl/stances.js`, `models.bin` | `sprites.js`, `originals2d.js` |
 | Ground | `gl/land.js`, `gl/soil.js`, `gl/furnish.js`, `ramps.js` | `terrain.js`, `ramps.js` |
 
+**Another map.** As soon as the lobby names a map, the page grows its land in the background (`chooseMap` in `main.js`, `setMap` of both renderers), and it
+becomes the picture behind the lobby. Should the match start before that is finished, the loading screen comes back until then. Only one land is kept at a
+time. The page remembers the last map, so that it is ready after loading the page again.
+
 **High and low ground.** Both renderers have to show the three levels that the rules know. In 3D `heights()` in `gl/land.js` puts the river at `WATER`
-(`gl/frame.js`), lanes and jungle at about 0 and the bases at `BASE_HEIGHT`; a test checks that every tile lies as high as its level. `bankDist()` in
-`shared/map.js` is the uneven bank of the river. `ramps.js` finds where a lane or path changes its level and says where walls stand: the 3D view builds
+(`gl/frame.js`), lanes and jungle at about 0 and the bases at `BASE_HEIGHT`; a test checks for every map that every tile lies as high as its level. `bankDist()` of a
+map is the uneven bank of its river. `ramps.js` finds where a lane or path changes its level and says where walls stand: the 3D view builds
 stairs, pillars, walls and stones there (`gl/furnish.js`, models in `tools/sculpt/nature.js`), the flat map paints the same (`wayUp` in `terrain.js`).
 The model of the stairs fits the measures in `STAIRS` (`gl/frame.js`), so rebuild it when they change. The ground below it is drawn a little lower
 (`low` in `gl/land.js`), but `land.at()` stays at the height on which figures walk.
@@ -608,13 +619,43 @@ flowchart LR
 
 While the server runs, <http://localhost:8080/client/viewer.html> shows every model with its movements,
 <http://localhost:8080/client/sounds.html> plays every sound, voice and piece of music, and <http://localhost:8080/client/speed.html> measures how fast
-this computer draws in 3D.
+this computer draws in 3D, with `?map=mid` on the other map.
 
 The pictures of the other items are paintings that have no source here. A painting can also replace a picture made by the tool: put it into
 `client/items/` under the same name and remove the shape from `tools/sculpt/items.js`.
 
 Sounds are layers of real recordings, and voices only get a little echo. Computed sounds and changed voices made the game sound like a robot, so do
 not go back to them.
+
+## Maps
+
+A map is an entry in `MAPS` in `shared/map.js`. The comment above it explains every field. Only the half of the Radiant is written down, the other one
+follows from it. What all maps share: two bases with the same shape in two corners, and a river from corner to corner between them. Everything else follows
+from the entry: walking and sight, both pictures, the minimap, the small picture in the lobby, and what bots know.
+
+| What | Where |
+|---|---|
+| Shape, buildings, camps, runes, and how towers and waves differ from the other maps | `MAPS` in `shared/map.js`. `size` has to be a multiple of 1000, because the flat map is painted in squares of this size |
+| What is special about it, for the lobby | `ABOUT` in `client/lobby.js` |
+| Texts in the other languages | `client/lang/` |
+| Where `speed.html` measures | `PLACES` in `client/speed.js` |
+| From when buildings crumble, and how long a match takes | `SPEEDS` in `shared/constants.js`, measured with `tools/batch.sh 192 normal quick <map>` |
+
+Lanes are called `top`, `mid` and `bot` everywhere, also in the recorded announcements, so a map can only have some of these. `test/map.test.js` checks for
+every map that it is the same for both sides, that heroes get to everything, that creeps have room in the lanes, and that nothing from this table is missing.
+
+`mid` is made for ten heroes in one lane. It has a wide field at the river and is narrow at the towers. Trails through the woods lead from the side gates of
+the bases to the river, with ways to the lane behind both outer towers, so that one can attack from behind. Beyond the homes of Roshan rocks close
+the river (`wade`), and behind them nobody can walk (`T.DEEP`).
+
+What came out of many bot matches on `mid`, for the next change of its numbers:
+
+- Towers have to hold more and hit harder, because five heroes attack them together. But the last two stand side by side next to the fountain: with the
+  same bonus as the others, every fourth match got stuck there. So theirs is smaller, and buildings crumble from minute 30 instead of 40.
+- Between the towers of a side there has to be ground that none of them reaches, or nobody can attack from the trails.
+- Creeps need not be worth more, although ten heroes share one lane: there are twice as many kills, and levels and gold keep up with the other map.
+- Whoever is richer after ten minutes wins about two of three matches, on `three` a little more than every second. That is normal with one lane, because
+  there is no other one to recover in.
 
 ## Adding heroes and items
 
@@ -696,11 +737,13 @@ node --test --test-name-pattern="Aegis revives" test/rules.test.js    # one test
 go test ./...                                                         # the ready-to-run program
 node tools/simulate.js 1 --seed=1 --difficulty=hard --speed=quick     # one bot match in the terminal
 tools/batch.sh 192 hard                                               # many on all cores, how often each hero wins
+tools/batch.sh 192 hard quick mid                                     # the same on the map with a single lane
 ```
 
 | Tests | What they check |
 |---|---|
 | `rules` | Walking, orders, gold, buildings, fog, runes, bots, same seed gives the same match |
+| `map` | Every map is fair and everything on it can be reached; what is special about the one with a single lane |
 | `abilities`, `originals`, `items` | Every ability and item, all hero builds |
 | `network` | Files, WebSocket, lobby, a match over the network, reconnecting, dropping out |
 | `client` | Models, movements, sounds; a picture and a sound for everything the server shows |

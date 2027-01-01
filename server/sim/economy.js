@@ -1,6 +1,5 @@
 // Gold, experience, kills, respawns, the shop and couriers.
 import { F, INVENTORY_SLOTS, K, LONG_AGO, MAX_LEVEL, SELL_RATIO, FULL_REFUND_TIME, SHOP_RADIUS, STASH_SLOTS, XP_TABLE, BUYBACK_COOLDOWN } from '../../shared/constants.js';
-import { FOUNTAINS, HERO_SPAWNS } from '../../shared/map.js';
 import { BUILDS_INTO, ITEMS, missingFor } from '../../shared/items.js';
 import { clamp } from '../../shared/util.js';
 import { MAX_ATTR_LEVEL } from '../../shared/heroes.js';
@@ -210,7 +209,7 @@ function bossKilled(w, t, by, src) {
 // --- respawning ------------------------------------------------------------------------------------------------
 
 export function respawn(w, h, x, y, hpPct = 1) {
-  const [sx, sy] = HERO_SPAWNS[h.team];
+  const [sx, sy] = w.map.spawns[h.team];
   h.dead = false;
   h.x = x ?? sx + (w.rng() - 0.5) * 160;
   h.y = y ?? sy + (w.rng() - 0.5) * 160;
@@ -261,7 +260,7 @@ export function levelAbility(w, h, slot) {
 
 export function nearShop(p) {
   const h = p.hero;
-  const f = FOUNTAINS[p.team];
+  const f = h.w.map.fountains[p.team];
   return h.dead || p.shopAnywhere || Math.hypot(h.x - f.x, h.y - f.y) < SHOP_RADIUS;
 }
 
@@ -410,7 +409,7 @@ export function sendCourier(w, p) {
     deliver(w, p);
     return true;
   }
-  const f = FOUNTAINS[p.team];
+  const f = w.map.fountains[p.team];
   const c = new Unit(w, {
     kind: K.COURIER, type: 'courier', name: `${p.name}'s courier`, team: p.team, x: f.x, y: f.y, radius: 20, flying: true,
     base: { hp: 120, ms: Math.min(COURIER_SPEED, 550), turn: 20 },
@@ -424,7 +423,7 @@ export function sendCourier(w, p) {
 
 export function updateCourier(w, c, dt) {
   const p = c.player;
-  const f = FOUNTAINS[c.team];
+  const f = w.map.fountains[c.team];
   const h = p.hero;
   if (!c.delivered && (h.dead || p.stash.length === 0)) c.delivered = true;
   if (!c.delivered) {

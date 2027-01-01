@@ -1,10 +1,11 @@
 // Runs bot-only matches without rendering or networking, as fast as possible.
-//   node tools/simulate.js [matches=1] [--difficulty=hard] [--speed=quick] [--seed=1] [--verbose] [--quiet] [--minutes=90]
+//   node tools/simulate.js [matches=1] [--map=three] [--difficulty=hard] [--speed=quick] [--seed=1] [--verbose] [--quiet] [--minutes=90]
 import { SPEEDS, TEAM_NAMES, speedRules } from '../shared/constants.js';
 import { World } from '../server/sim/world.js';
 import { addBot } from '../server/sim/bots.js';
 import { netWorth } from '../server/sim/economy.js';
 import { HEROES, HERO_IDS } from '../shared/heroes.js';
+import { MAPS } from '../shared/map.js';
 import { fmtTime, mulberry32 } from '../shared/util.js';
 
 const args = Object.fromEntries(process.argv.slice(2).filter((a) => a.startsWith('--')).map((a) => a.slice(2).split('=')));
@@ -14,12 +15,14 @@ const seed0 = Number(args.seed ?? 1);
 const maxTime = Number(args.minutes ?? 90) * 60;
 const speed = SPEEDS[args.speed ?? 'quick'];
 if (!speed) throw new Error(`unknown speed, choose one of: ${Object.keys(SPEEDS).join(', ')}`);
+const map = args.map ?? 'three';
+if (!MAPS[map]) throw new Error(`unknown map, choose one of: ${Object.keys(MAPS).join(', ')}`);
 
 export function playMatch(seed, difficulty = 'hard', { log, heroes } = {}) {
   const rng = mulberry32(seed * 7919);
   const pool = heroes ?? HERO_IDS.slice().sort(() => rng() - 0.5);
   const players = pool.slice(0, 10).map((hero, i) => ({ id: i, name: HEROES[hero].name, team: i < 5 ? 0 : 1, hero }));
-  const w = new World({ seed, players, settings: speedRules(speed) });
+  const w = new World({ seed, players, map, settings: speedRules(speed, map) });
   const diffs = Array.isArray(difficulty) ? difficulty : [difficulty, difficulty];
   for (const p of w.players) addBot(w, p, diffs[p.team]);
   let worst = 0;

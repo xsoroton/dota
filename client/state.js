@@ -3,7 +3,8 @@
 // Rendering runs a little behind the server and interpolates between snapshots, so movement is smooth
 // regardless of frame rate. How far behind adapts to the network: as little as the connection allows.
 // Visual events wait until the rendered time has caught up with them.
-import { F, K, TILES, UNIT_FIELDS } from '/shared/constants.js';
+import { F, K, UNIT_FIELDS } from '/shared/constants.js';
+import { mapOf } from '/shared/map.js';
 import { angleDiff, clamp } from '/shared/util.js';
 
 const MIN_DELAY = 45; // milliseconds; snapshots arrive every 33
@@ -104,6 +105,7 @@ export class GameState {
     this.you = start.you;
     this.team = start.team; // 2 = spectator
     this.players = start.players;
+    this.map = mapOf(start.map);
     this.ents = new Map();
     this.me = {};
     this.queue = []; // [time, events]
@@ -115,7 +117,7 @@ export class GameState {
     this.offset = start.T - performance.now();
     this.delay = 70;
     this.rt = start.T - this.delay;
-    this.fogTarget = new Uint8Array(TILES * TILES).fill(1);
+    this.fogTarget = new Uint8Array(this.map.side ** 2).fill(1);
     this.fogVersion = 0;
     this.apply(start);
   }

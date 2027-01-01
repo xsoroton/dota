@@ -6,7 +6,7 @@ import {
 } from '../../shared/constants.js';
 import { RUNES } from '../../shared/buffs.js';
 import { HEROES, HERO_BASE } from '../../shared/heroes.js';
-import { HERO_SPAWNS, RUNE_SPOTS } from '../../shared/map.js';
+import { mapOf } from '../../shared/map.js';
 import { mulberry32 } from '../../shared/util.js';
 import { Ability, Portal } from './ability.js';
 import { elbowRoom, isSolid } from './avoid.js';
@@ -24,10 +24,7 @@ import { SKILLS } from './skills.js';
 import { Unit } from './unit.js';
 import { Vision } from './vision.js';
 
-export const DEFAULT_SETTINGS = {
-  ...speedRules(SPEEDS.quick),
-  passiveGold: 1.7, // per second, before goldMul
-};
+const PASSIVE_GOLD = 1.7; // per second, before goldMul
 
 export const POWER_RUNES = ['haste', 'dd', 'regen', 'invis', 'arcane', 'illusion', 'shield'];
 const WATER_UNTIL = 300; // the first runes in the river, at 2:00 and 4:00, are water
@@ -95,11 +92,12 @@ const TOWN_PORTAL = {
 
 export class World {
   /**
-   * @param {{seed?: number, settings?: object, players: {id:number,name:string,team:number,hero:string}[]}} o
+   * @param {{seed?: number, map?: string, settings?: object, players: {id:number,name:string,team:number,hero:string}[]}} o
    */
   constructor(o) {
     this.rng = mulberry32(o.seed ?? Math.floor(Math.random() * 2 ** 31));
-    this.settings = { ...DEFAULT_SETTINGS, ...(o.settings ?? {}) };
+    this.map = mapOf(o.map);
+    this.settings = { ...speedRules(SPEEDS.quick, this.map.id), passiveGold: PASSIVE_GOLD, ...o.settings };
     this.nextId = 1;
     this.tick = 0;
     this.time = -PREGAME_TIME;
@@ -120,11 +118,11 @@ export class World {
     this.runes = [];
     this.events = [];
 
-    this.nav = new Nav();
-    this.vision = new Vision();
+    this.nav = new Nav(this.map);
+    this.vision = new Vision(this.map);
     this.ancients = [null, null];
     this.fountains = [null, null];
-    const lanes = () => ({ top: { melee: false, ranged: false }, mid: { melee: false, ranged: false }, bot: { melee: false, ranged: false } });
+    const lanes = () => Object.fromEntries(this.map.lanes.map((lane) => [lane, { melee: false, ranged: false }]));
     this.superCreeps = [lanes(), lanes()];
     this.megaCreeps = [false, false];
     this.glyphAt = [LONG_AGO, LONG_AGO];
@@ -156,7 +154,7 @@ export class World {
       stats: emptyStats(),
     };
     const d = HEROES[p.hero];
-    const [sx, sy] = HERO_SPAWNS[p.team];
+    const [sx, sy] = this.map.spawns[p.team];
     const n = this.heroes.filter((h) => h.team === p.team).length;
     const a = (n / 5) * Math.PI * 2;
     const [x, y] = this.nav.nearestFree(sx + Math.cos(a) * 130, sy + Math.sin(a) * 130);
@@ -389,18 +387,19 @@ export class World {
   // --- runes --------------------------------------------------------------------------------------------------
 
   spawnRunes() {
+    const { power } = this.map.runes;
     if (this.time >= this.nextPower) {
       this.nextPower += POWER_RUNE_INTERVAL;
       if (this.time > 60) {
         this.runes = this.runes.filter((r) => r.type === 'bounty');
         if (this.time < WATER_UNTIL) {
-          for (const pos of RUNE_SPOTS.power) this.addRune('water', pos);
+          for (const pos of power) this.addRune('water', pos);
           this.spawnBounty();
           return;
         }
         const i = this.rng() < 0.5 ? 0 : 1;
-        this.addRune(POWER_RUNES[Math.floor(this.rng() * POWER_RUNES.length)], RUNE_SPOTS.power[i]);
-        if (this.time > 600) this.addRune(POWER_RUNES[Math.floor(this.rng() * POWER_RUNES.length)], RUNE_SPOTS.power[1 - i]);
+        this.addRune(POWER_RUNES[Math.floor(this.rng() * POWER_RUNES.length)], power[i]);
+        if (this.time > 600) this.addRune(POWER_RUNES[Math.floor(this.rng() * POWER_RUNES.length)], power[1 - i]);
       }
     }
     this.spawnBounty();
@@ -410,7 +409,7 @@ export class World {
     if (this.time >= this.nextBounty) {
       this.nextBounty += BOUNTY_RUNE_INTERVAL;
       this.runes = this.runes.filter((r) => r.type !== 'bounty');
-      for (const pos of RUNE_SPOTS.bounty) this.addRune('bounty', pos);
+      for (const pos of this.map.runes.bounty) this.addRune('bounty', pos);
     }
   }
 

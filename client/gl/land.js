@@ -1,8 +1,7 @@
 // The land in three dimensions. The rules of the game only know three levels of ground (river, land, base; see levelOf in
 // shared/map.js), and the river bed and the bases made here match them. Small hills and everything that stands around are
 // decoration, the same for every player, and change nothing about where one can walk.
-import { TILES, WORLD } from '/shared/constants.js';
-import { ANCIENTS, BASE_CENTER, BOSS_PITS, CAMPS, FOUNTAINS, PATHS, T, bankDist, buildMap, laneDist } from '/shared/map.js';
+import { T } from '/shared/map.js';
 import { noise2, polyDist, segDist } from '/shared/util.js';
 import { Carpet } from './carpet.js';
 import { ramps } from '../ramps.js';
@@ -13,7 +12,6 @@ import { furnish } from './furnish.js';
 
 const PAD = 2000; // land beyond the edge of the map, so that the view never ends
 const STEP = 50;
-const N = (WORLD + 2 * PAD) / STEP + 1;
 const CHUNK = 20; // squares along one side of a piece of ground
 export const BASE_HEIGHT = STAIRS.rise;
 
@@ -24,15 +22,17 @@ export const smoothstep = (a, b, v) => {
 };
 
 export class Land {
-  constructor(glx, models) {
+  /** @param map from mapOf() in shared/map.js */
+  constructor(glx, models, map) {
     this.glx = glx;
     this.models = models;
-    this.map = buildMap();
+    this.map = map;
+    this.n = (map.size + 2 * PAD) / STEP + 1; // corners of the ground along a side
     this.lights = []; // [x, z, height, radius, [r, g, b], flicker]
   }
 
-  /** Make everything, in slices so that the page stays alive. */
-  async build(progress, { detail = 1, soft = true, lean = false } = {}) {
+  /** Make everything, in slices so that the page stays alive. soil: from the land of another map, because it is the same everywhere */
+  async build(progress, { detail = 1, soft = true, lean = false } = {}, soil = null) {
     const rest = () => new Promise((r) => { setTimeout(r, 0); });
     this.fields();
     progress(0.35);
@@ -43,15 +43,22 @@ export class Land {
     await rest();
     const p = soilPrograms(this.glx, { soft, lean });
     await this.glx.ready((k) => progress(0.55 + k * 0.2));
-    this.soil = paintSoil(this.glx, p);
+    this.soil = soil ?? paintSoil(this.glx, p);
     this.use(p);
     this.water = p.water;
     progress(0.8);
     await rest();
-    this.scatter = new Scatter(this.glx, this.models);
+    this.scatter = new Scatter(this.glx, this.models, this.map.size);
     furnish(this, this.scatter, detail);
     this.scatter.seal();
     progress(1);
+  }
+
+  /** This land is not needed any more. Another one may go on with its soil. */
+  free() {
+    this.glx.free(this.field1, this.field2, this.heightTex, ...this.buffers);
+    this.carpet?.free();
+    this.scatter.free();
   }
 
   /** Which programs to draw the ground with, see groundPrograms() in soil.js. */
@@ -71,13 +78,14 @@ export class Land {
 
   /** Distances on a coarse grid; the graphics card fills in between. */
   fields() {
+    const { n: N } = this;
     const F1 = new Float32Array(N * N * 4);
     const F2 = new Float32Array(N * N * 4);
-    const { tiles } = this.map;
+    const { size, side, tiles, bases, paths, camps, pits, laneDist, bankDist, isDawn } = this.map;
     const kind = (x, y, t) => {
       const [tx, ty] = [Math.floor(x / 100), Math.floor(y / 100)];
-      if (tx < 0 || ty < 0 || tx >= TILES || ty >= TILES) return t === T.TREE ? 1 : 0;
-      return tiles[ty * TILES + tx] === t ? 1 : 0;
+      if (tx < 0 || ty < 0 || tx >= side || ty >= side) return t === T.TREE ? 1 : 0;
+      return tiles[ty * side + tx] === t ? 1 : 0;
     };
     const soft = (x, y, t) => {
       let s = 0;
@@ -89,18 +97,18 @@ export class Land {
         const x = i * STEP - PAD;
         const y = j * STEP - PAD;
         const o = (j * N + i) * 4;
-        const cx = Math.min(WORLD, Math.max(0, x));
-        const cy = Math.min(WORLD, Math.max(0, y));
+        const cx = Math.min(size, Math.max(0, x));
+        const cy = Math.min(size, Math.max(0, y));
         const out = Math.hypot(x - cx, y - cy);
         F1[o] = laneDist(cx, cy) + out;
-        F1[o + 1] = Math.max(0, bankDist(x, y)) * (this.isDawn(cx, cy) ? 1 : -1);
+        F1[o + 1] = Math.max(0, bankDist(x, y)) * (isDawn(cx, cy) ? 1 : -1);
         let p = 1e4;
-        if (!out) for (const q of PATHS) p = Math.min(p, polyDist(x, y, q));
+        if (!out) for (const q of paths) p = Math.min(p, polyDist(x, y, q));
         F1[o + 2] = p + out;
         F1[o + 3] = soft(x, y, T.TREE);
-        F2[o] = Math.min(...BASE_CENTER.map(([a, b]) => Math.hypot(x - a, y - b)));
-        F2[o + 1] = Math.min(...CAMPS.map((c) => Math.hypot(x - c.x, y - c.y)));
-        F2[o + 2] = Math.min(...BOSS_PITS.map((c) => Math.min(Math.hypot(x - c.x, y - c.y), segDist(x, y, c.x, c.y, c.ex * 1.4 - c.x * 0.4, c.ey * 1.4 - c.y * 0.4)[0] + 120))); // the way in is low, too
+        F2[o] = Math.min(...bases.map(([a, b]) => Math.hypot(x - a, y - b)));
+        F2[o + 1] = Math.min(1e4, ...camps.map((c) => Math.hypot(x - c.x, y - c.y)));
+        F2[o + 2] = Math.min(...pits.map((c) => Math.min(Math.hypot(x - c.x, y - c.y), segDist(x, y, c.x, c.y, c.ex * 1.4 - c.x * 0.4, c.ey * 1.4 - c.y * 0.4)[0] + 120))); // the way in is low, too
         F2[o + 3] = soft(x, y, T.CLIFF);
       }
     }
@@ -108,19 +116,18 @@ export class Land {
     this.F2 = F2;
   }
 
-  /** On which side of the river a place lies. The river runs from corner to corner and swings around the diagonal. */
+  /** On which side of the river a place lies, also beyond the edge of the map. */
   isDawn(x, y) {
-    const s = (x + y) / WORLD - 1; // -1 .. 1 along the river
-    const f = Math.abs(s) < 0.905 ? 250 * Math.sin((Math.PI * s) / 0.905) : 0;
-    return y - x > -2 * f * Math.SQRT1_2;
+    const inside = (v) => Math.min(this.map.size, Math.max(0, v));
+    return this.map.isDawn(inside(x), inside(y));
   }
 
   /** The river lies at WATER, lanes and jungle at about 0, a base at BASE_HEIGHT; the steep parts in between are where levelOf() in shared/map.js changes. */
   heights() {
-    const { F1, F2 } = this;
+    const { F1, F2, n: N, map: { size } } = this;
     const H = (this.H = new Float32Array(N * N));
     this.low = new Float32Array(N * N); // how much lower the ground is drawn, because stairs lie on it
-    const stairs = ramps().filter((r) => r.base);
+    const stairs = ramps(this.map).filter((r) => r.base);
     for (let j = 0; j < N; j++) {
       for (let i = 0; i < N; i++) {
         const k = j * N + i;
@@ -154,7 +161,7 @@ export class Land {
         }
         h = lerp(h, BASE_HEIGHT, high);
         h += cliff * 34 * (base < 2300 ? smoothstep(700, 900, lane) : 1); // boulders, but no hill behind a wall
-        const out = Math.max(-x, x - WORLD, -y, y - WORLD);
+        const out = Math.max(-x, x - size, -y, y - size);
         if (out > -260) h = lerp(h, 128 + noise2(x / 600, y / 600, 8) * 150, smoothstep(-200, 520, out));
         H[k] = h;
       }
@@ -163,13 +170,13 @@ export class Land {
 
   /** Height of the ground at a place on the map. */
   at(x, y) {
+    const { H, n: N } = this;
     const gx = Math.min(N - 1.001, Math.max(0, (x + PAD) / STEP));
     const gy = Math.min(N - 1.001, Math.max(0, (y + PAD) / STEP));
     const i = gx | 0;
     const j = gy | 0;
     const u = gx - i;
     const v = gy - j;
-    const { H } = this;
     const k = j * N + i;
     return (H[k] * (1 - u) + H[k + 1] * u) * (1 - v) + (H[k + N] * (1 - u) + H[k + N + 1] * u) * v;
   }
@@ -177,6 +184,7 @@ export class Land {
   /** One of the fields at a place: field(1, 0, x, y) = distance to a lane. */
   field(n, c, x, y) {
     const F = n === 1 ? this.F1 : this.F2;
+    const N = this.n;
     const i = Math.min(N - 1, Math.max(0, Math.round((x + PAD) / STEP)));
     const j = Math.min(N - 1, Math.max(0, Math.round((y + PAD) / STEP)));
     return F[(j * N + i) * 4 + c];
@@ -184,7 +192,7 @@ export class Land {
 
   /** How much every place lies above its surroundings: more than 0 on the edge of high ground, less at its foot. */
   rise() {
-    const { H } = this;
+    const { H, n: N } = this;
     const R = 3;
     const pass = (from, step) => {
       const to = new Float32Array(from.length);
@@ -199,7 +207,7 @@ export class Land {
   }
 
   mesh() {
-    const { glx, H } = this;
+    const { glx, H, n: N, map: { ancients, fountains } } = this;
     const rise = this.rise();
     const v = new Float32Array(N * N * 4);
     const nrm = new Int8Array(N * N * 4);
@@ -234,7 +242,9 @@ export class Land {
         this.chunks.push({ x: ci * CHUNK * STEP - PAD, z: cj * CHUNK * STEP - PAD, from, n: idx.length - from });
       }
     }
-    this.vao = glx.vao([{ buffer: glx.buffer(v), stride: 16, attrs: [[0, 4, 'FLOAT', 0]] }, { buffer: glx.buffer(nrm), stride: 4, attrs: [[1, 3, 'BYTE', 0, 'norm']] }], glx.buffer(new Uint32Array(idx), 'STATIC_DRAW', 'ELEMENT_ARRAY_BUFFER'));
+    const [places, normals, corners] = [glx.buffer(v), glx.buffer(nrm), glx.buffer(new Uint32Array(idx), 'STATIC_DRAW', 'ELEMENT_ARRAY_BUFFER')];
+    this.vao = glx.vao([{ buffer: places, stride: 16, attrs: [[0, 4, 'FLOAT', 0]] }, { buffer: normals, stride: 4, attrs: [[1, 3, 'BYTE', 0, 'norm']] }], corners);
+    this.buffers = [{ v: this.vao }, ...[places, normals, corners].map((b) => ({ b }))];
     this.field1 = glx.texture(N, N, { data: this.F1, format: 'FIELD' });
     this.field2 = glx.texture(N, N, { data: this.F2, format: 'FIELD' });
     this.heightTex = glx.texture(N, N, { data: tex, format: 'FIELD' });
@@ -242,7 +252,7 @@ export class Land {
     this.fieldAt = [-PAD - STEP / 2, -PAD - STEP / 2, 1 / (N * STEP)];
     this.uniforms = {
       uField1: 5, uField2: 6, uHeight: 7, uFieldAt: this.fieldAt, uSoil: 8, uSlope: 9, uShadow: 0, uSlant: 1, uLight: 2, uCarpet1: 12, uCarpet2: 13,
-      uHeart: [0, 1].flatMap((i) => [ANCIENTS[i].x, ANCIENTS[i].y, FOUNTAINS[i].x, FOUNTAINS[i].y]),
+      uHeart: [0, 1].flatMap((i) => [ancients[i].x, ancients[i].y, fountains[i].x, fountains[i].y]),
     };
   }
 
@@ -275,7 +285,8 @@ export class Land {
 
   drawWater(view) {
     const { gl } = this.glx;
-    this.glx.use(this.water, { ...this.uniforms, uArea: [Math.max(-PAD, view.x0), Math.max(-PAD, view.z0), Math.min(WORLD + PAD, view.x1), Math.min(WORLD + PAD, view.z1)] });
+    const end = this.map.size + PAD;
+    this.glx.use(this.water, { ...this.uniforms, uArea: [Math.max(-PAD, view.x0), Math.max(-PAD, view.z0), Math.min(end, view.x1), Math.min(end, view.z1)] });
     gl.bindVertexArray(this.glx.empty);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   }

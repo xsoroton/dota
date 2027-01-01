@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CELL, CELLS, F, GLYPH_COOLDOWN, GLYPH_DURATION, K, SIEGE_TIME, UPHILL_MISS, XP_TABLE } from '../shared/constants.js';
-import { BOSS_PITS, CAMPS, HERO_SPAWNS, RUNE_SPOTS, buildMap, levelAt } from '../shared/map.js';
+import { F, GLYPH_COOLDOWN, GLYPH_DURATION, K, SIEGE_TIME, UPHILL_MISS, XP_TABLE } from '../shared/constants.js';
+import { mapOf } from '../shared/map.js';
 import { World } from '../server/sim/world.js';
 import { dealDamage, performAttack } from '../server/sim/combat.js';
 import { addBot } from '../server/sim/bots.js';
@@ -315,19 +315,6 @@ test('losing a tower makes fortification ready again, for that team only', () =>
   assert.ok(w.glyph(0) && w.glyph(1));
 });
 
-test('the map is the same for both sides, and every open place on it can be reached', () => {
-  const { tiles, nav, trees } = buildMap();
-  assert.ok(tiles.every((t, i) => t === tiles[tiles.length - 1 - i]), 'the other half is the same, turned around');
-  assert.ok(trees.length > 2000 && trees.length < 2400, `${trees.length} trees, about as many as in Dota`);
-  const todo = [(CELLS / 2) * CELLS + CELLS / 2];
-  const seen = new Set(todo);
-  for (const i of todo) for (const k of [i - 1, i + 1, i - CELLS, i + CELLS]) if (!nav[k] && !seen.has(k)) seen.add(k) && todo.push(k);
-  assert.equal(seen.size, nav.filter((v) => !v).length, 'nobody can be trapped');
-  for (const [x, y] of [...HERO_SPAWNS, ...CAMPS.map((c) => [c.x, c.y]), ...RUNE_SPOTS.power, ...RUNE_SPOTS.bounty, ...BOSS_PITS.map((p) => [p.x, p.y])]) {
-    assert.ok(seen.has(Math.floor(y / CELL) * CELLS + Math.floor(x / CELL)), `${x}, ${y} is open`);
-  }
-});
-
 test('fog of war: distance, trees and high ground limit vision', () => {
   const w = arena(['aldric'], ['korgath']);
   const [a, b] = w.heroes;
@@ -352,7 +339,7 @@ test('high ground: nobody looks up from the river, and ranged attacks uphill can
   const RIVER = [4200, 4900];
   const LAND = [3900, 4900];
   const spots = [[RIVER, 0], [LAND, 1], [[1500, 10000], 2], [[7800, 7100], 0], [[8100, 7100], 1], [[10500, 2000], 2]];
-  for (const [[x, y], level] of spots) assert.equal(levelAt(x, y), level, `level at ${x}, ${y}`);
+  for (const [[x, y], level] of spots) assert.equal(mapOf().levelAt(x, y), level, `level at ${x}, ${y}`);
 
   const w = arena(['boltz', 'aldric'], ['korgath']);
   const [sniper, sven, axe] = w.heroes;

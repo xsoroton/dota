@@ -25,7 +25,7 @@ export class Frame {
 
   /**
    * @param {{ vp: Float32Array, eye: number[], time: number, night: number, shadow?: Float32Array, texel?: number, fog?: boolean,
-   *   lightRect?: number[], scale?: number, look?: object }} o
+   *   lightRect?: number[], scale?: number, size?: number, look?: object }} o   size: length of a side of the map
    */
   set(o) {
     const d = this.data;
@@ -41,7 +41,7 @@ export class Frame {
     d.set([...mix('sky'), o.fog ? 1 : 0], 44);
     d.set([...mix('earth'), o.texel ?? 1 / 2048], 48);
     d.set(o.lightRect ?? [0, 0, 0.0001, 0.0001], 52);
-    d.set([0, WATER, o.detail ?? 1, o.scale ?? 1], 56);
+    d.set([1 / (o.size ?? 10000), WATER, o.detail ?? 1, o.scale ?? 1], 56);
     const { gl } = this.glx;
     gl.bindBuffer(gl.UNIFORM_BUFFER, this.buffer);
     gl.bufferSubData(gl.UNIFORM_BUFFER, 0, d);

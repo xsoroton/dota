@@ -1,11 +1,18 @@
 // How fast is this computer at 3D? http://localhost:8080/client/speed.html draws the same places with ten heroes in every
 // setting as fast as it can. No server or match is involved, so two computers or two versions of the game can be compared.
+// speed.html?map=mid does the same on another map.
 import { HERO_IDS } from '/shared/heroes.js';
+import { mapOf } from '/shared/map.js';
 import { Copy } from './gl/copy.js';
 import { Figure } from './gl/figure.js';
 import { LEVELS as PICTURES, Renderer3D } from './view3d.js';
 
-const PLACES = { 'Radiant woods': [3880, 6750], 'Dire woods': [8880, 5000], River: [6190, 6130], Lane: [3000, 8880], Base: [1500, 10500] };
+const PLACES = {
+  three: { 'Radiant woods': [3880, 6750], 'Dire woods': [8880, 5000], River: [6190, 6130], Lane: [3000, 8880], Base: [1500, 10500] },
+  mid: { 'Radiant woods': [2200, 5900], 'Dire woods': [8800, 5100], River: [5690, 5630], Lane: [3000, 7900], Base: [1500, 9500] },
+};
+const map = mapOf(new URLSearchParams(location.search).get('map') ?? 'three');
+const places = PLACES[map.id];
 const LEVELS = { medium: '3D, medium', high: '3D, all details', low: '3D, fast' };
 const TIME = 800; // milliseconds for every place in every setting
 const MOST = 200; // pictures
@@ -18,7 +25,7 @@ const line = (tag, ...cells) => {
 };
 const rest = () => new Promise((r) => { setTimeout(r, 30); });
 
-const r = await Renderer3D.create(document.querySelector('#stage'), document.querySelector('#view'), { level: 'medium' });
+const r = await Renderer3D.create(document.querySelector('#stage'), document.querySelector('#view'), { map, level: 'medium' });
 if (!r) box.textContent = 'This browser cannot show the 3D picture (no WebGL2).';
 else await measure();
 
@@ -66,12 +73,12 @@ async function measure() {
   const card = document.createElement('p');
   card.textContent = `${r.glx.card} · ${/Firefox\/\d+|Edg\/\d+|Chrome\/\d+|Version\/\d+/.exec(navigator.userAgent)?.[0] ?? ''} · ${devicePixelRatio}`;
   box.replaceChildren(card, table);
-  table.append(line('th', 'Milliseconds per picture', ...Object.keys(PLACES), 'Average', 'Pictures per second'));
+  table.append(line('th', 'Milliseconds per picture', ...Object.keys(places), 'Average', 'Pictures per second'));
   for (const [level, name] of Object.entries(LEVELS)) {
     r.setLevel(level);
     await r.swapped;
     const times = [];
-    for (const place of Object.values(PLACES)) times.push(await time(place));
+    for (const place of Object.values(places)) times.push(await time(place));
     table.append(line('td', `${name}, ${r.pw} x ${r.ph}`, ...[...times, mean(times)].map((t) => t.toFixed(1)), (1000 / mean(times)).toFixed(0)));
   }
 
@@ -125,7 +132,7 @@ async function measure() {
   for (const [name, change] of Object.entries(changes)) {
     await use({});
     const undo = await change();
-    const ms = mean([await time(PLACES['Radiant woods'], 700), await time(PLACES.Lane, 700)]);
+    const ms = mean([await time(places['Radiant woods'], 700), await time(places.Lane, 700)]);
     undo?.();
     first ??= ms;
     parts.append(line('td', name, ms.toFixed(1), (ms - first).toFixed(1)));
@@ -139,7 +146,7 @@ async function measure() {
   const from = performance.now();
   while (performance.now() - from < 4000) {
     await new Promise(requestAnimationFrame);
-    draw(PLACES.Lane);
+    draw(places.Lane);
     r.onTop(() => {
       for (let i = 0; i < 30; i++) {
         r.slab(200 + i * 40, 400 + (i % 7) * 40, 60, 6, '#ffffff');

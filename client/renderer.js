@@ -1,12 +1,13 @@
 // Draws the battlefield. Layers from bottom to top: ground, ground effects, buildings, units,
 // projectiles and spell effects, tree tops, fog of war, health bars, targeting indicators.
-import { F, K, TILES, WORLD } from '/shared/constants.js';
+import { F, K } from '/shared/constants.js';
 import { clamp, hash2, lerp } from '/shared/util.js';
 import { TAU, alpha, circle, drawIcon, ellipse, glow, makeCanvas, poly, shade } from './draw.js';
 import { Effects, hop } from './fx.js';
 import { tr } from './lang.js';
 import { ORIGINAL_OVER, ORIGINAL_UNDER, ORIGINAL_ZONES } from './originals2d.js';
 import { TEAM_COLOR, drawBuilding, drawRune, drawToad, drawUnit } from './sprites.js';
+import { Terrain } from './terrain.js';
 
 export const VIEW_W = 2500; // world units visible at zoom 1 (whichever is reached first)
 export const VIEW_H = 1400;
@@ -25,17 +26,13 @@ const STATUS = [
 
 
 export class Renderer {
-  constructor(canvas, terrain) {
+  constructor(canvas) {
     this.cv = canvas;
     this.c = canvas.getContext('2d');
-    this.terrain = terrain;
-    this.cam = { x: WORLD / 2, y: WORLD / 2, zoom: 1 };
+    this.map = this.terrain = null; // see setMap()
+    this.cam = { x: 0, y: 0, zoom: 1 };
     this.shakeAmount = 0;
     this.dim = 1;
-    this.fogCv = makeCanvas(TILES);
-    this.fogCtx = this.fogCv.getContext('2d');
-    this.fogImg = this.fogCtx.createImageData(TILES, TILES);
-    this.fogNow = new Float32Array(TILES * TILES).fill(1);
     this.night = 0;
     this.quality = 1;
     this.finest = 1.5; // at most this many dots per CSS pixel,
@@ -44,6 +41,24 @@ export class Renderer {
     this.slant = 1; // how much shorter ways up and down look, seen from the camera
     this.resize();
     addEventListener('resize', () => this.resize());
+  }
+
+  /** Paint the ground of a map, from mapOf() in shared/map.js. */
+  async setMap(map, progress = () => {}) {
+    if (this.map === map) return;
+    this.terrain ??= new Terrain();
+    await this.terrain.prepare(map, progress);
+    this.fit(map);
+  }
+
+  /** From now on this map is drawn. */
+  fit(map) {
+    this.map = map;
+    const { side } = map;
+    this.fogCv = makeCanvas(side); // one dot for every tile
+    this.fogCtx = this.fogCv.getContext('2d');
+    this.fogImg = this.fogCtx.createImageData(side, side);
+    this.fogNow = new Float32Array(side * side).fill(1);
   }
 
   resize() {
@@ -80,8 +95,9 @@ export class Renderer {
   limits() {
     const hw = this.w / 2 / this.scale;
     const hh = this.h / 2 / this.scale;
-    const half = WORLD / 2;
-    return { x0: Math.min(hw, half), x1: Math.max(WORLD - hw, half), y0: Math.min(hh, half), y1: Math.max(WORLD - hh + 170 / this.scale, half) };
+    const { size } = this.map;
+    const half = size / 2;
+    return { x0: Math.min(hw, half), x1: Math.max(size - hw, half), y0: Math.min(hh, half), y1: Math.max(size - hh + 170 / this.scale, half) };
   }
 
   /** The unit at a point of the screen. */
@@ -811,7 +827,7 @@ export class Renderer {
       c.globalCompositeOperation = 'source-over';
     }
     c.imageSmoothingQuality = 'high';
-    c.drawImage(this.fogCv, 0, 0, WORLD, WORLD);
+    c.drawImage(this.fogCv, 0, 0, this.map.size, this.map.size);
     c.imageSmoothingQuality = 'low';
   }
 

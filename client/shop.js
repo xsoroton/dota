@@ -1,5 +1,4 @@
 // The item shop. Hover an item for details, click to keep it selected, right-click or double-click to buy.
-import { FOUNTAINS } from '/shared/map.js';
 import { HEROES } from '/shared/heroes.js';
 import { SHOP_RADIUS } from '/shared/constants.js';
 import { BUILDS_INTO, ITEMS, ITEM_CATEGORIES, missingFor, upgradesFrom } from '/shared/items.js';
@@ -206,7 +205,7 @@ export class Shop {
     const gold = state.me.gold ?? 0;
     text(this.gold, gold);
     const h = state.hero;
-    const f = FOUNTAINS[state.team];
+    const f = state.map.fountains[state.team];
     const near = !h || !!this.g.state.demo || Math.hypot(h.px - f.x, h.py - f.y) < SHOP_RADIUS;
     text(this.where, near ? tr`Items go straight to you` : tr`Items go to your stash, send the courier` + inBrackets(this.g.settings, 'courier'));
     cls(this.where, 'far', !near);

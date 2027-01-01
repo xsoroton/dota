@@ -8,10 +8,9 @@
 //
 // Both stick to what they decided: it takes less to go on with something than to begin it, and enemies
 // who vanished in the fog a moment ago still count. Otherwise bots would change their mind all the time.
-import { F, K, LANES, LONG_AGO, UPHILL_MISS } from '../../shared/constants.js';
+import { F, K, LONG_AGO, UPHILL_MISS } from '../../shared/constants.js';
 import { HEROES } from '../../shared/heroes.js';
 import { ITEMS, missingFor } from '../../shared/items.js';
-import { BOSS_PITS, FOUNTAINS, LANE_GEO } from '../../shared/map.js';
 import { clamp, segDist } from '../../shared/util.js';
 import { CAST_ORDER, ITEM_AI, SKILL_AI, firstInLine, trapSpot } from './botskills.js';
 import { armorMul, canAttack, uphill } from './combat.js';
@@ -35,11 +34,11 @@ const MID_HEROES = [
 const SUPPORTS = new Set(['elsyn', 'thalia', 'maleth', 'terrok', 'morg', 'hulda', 'kettle', 'mycel', 'witch_doctor', 'jakiro']);
 const LANING_TIME = 480;
 const TOWER_REACH = 650 + 70 + 26;
-/** All on the banks: from the river a ward does not see the land. */
-export const WARD_SPOTS = [[1350, 2250], [2300, 1900], [10650, 9750], [9700, 10100], [5550, 6150], [6450, 5850], [3950, 4900], [8050, 7100]];
 const JUNK = ['tango', 'clarity', 'mango', 'salve', 'branch', 'gauntlets', 'slippers', 'mantle', 'ring_regen', 'ring_prot', 'sages_mask', 'ring_basilius', 'wizard_hat', 'wind_lace', 'circlet', 'quelling', 'dust', 'magic_stick', 'bottle', 'bracer', 'wraith_band', 'null_talisman', 'wand', 'ward', 'sentry'];
 
 const D = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+/** With only one lane both teams are always there together. */
+const single = (w) => w.map.lanes.length === 1;
 
 /** How far a point is from the middle of an area; from its line, if the area ends at x2, y2. */
 const offCentre = (z, x, y) => (z.x2 ? segDist(x, y, z.x, z.y, z.x2, z.y2)[0] : Math.hypot(x - z.x, y - z.y));
@@ -133,25 +132,27 @@ export class TeamMind {
     this.w = w;
     this.team = team;
     this.brains = [];
-    this.lanes = { top: {}, mid: {}, bot: {} };
+    this.lanes = Object.fromEntries(w.map.lanes.map((lane) => [lane, {}]));
     this.task = { type: 'lane', until: LANING_TIME };
     this.alarm = null; // { type: 'defend', b, x, y, until }: a building of ours under attack
     this.guards = new Set(); // who defends it, while the others go on with the task
     this.command = null; // what a player told the bots, see commands.js
     this.next = LONG_AGO;
     this.assignAt = -999;
+    this.runner = null; // who fetches a rune from far away, and until when the others leave that to him
+    this.runnerUntil = LONG_AGO;
     this.seen = new Map(); // enemy heroes and illusions, where and when they were seen last
   }
 
   /** Lane coordinate as seen from our own base. */
-  q(lane, s) { return this.team === 0 ? s : LANE_GEO[lane].length - s; }
-  at(lane, q) { return LANE_GEO[lane].at(this.q(lane, q)); }
+  q(lane, s) { return this.team === 0 ? s : this.w.map.geo[lane].length - s; }
+  at(lane, q) { return this.w.map.geo[lane].at(this.q(lane, q)); }
 
   update() {
     const { w } = this;
     if (w.time < this.next) return;
     this.next = w.time + 0.4;
-    for (const lane of LANES) this.scanLane(lane);
+    for (const lane of w.map.lanes) this.scanLane(lane);
     for (const e of w.units) if (e.heroic && e.team !== this.team && !e.dead && w.vision.canSee(this.team, e)) this.seen.set(e, { x: e.x, y: e.y, t: w.time });
     for (const e of this.seen.keys()) if (e.illusion && e.dead) this.seen.delete(e);
     if (w.time < LANING_TIME && w.time > this.assignAt + 8) this.assignLanes();
@@ -179,7 +180,7 @@ export class TeamMind {
 
   scanLane(lane) {
     const { w, team } = this;
-    const geo = LANE_GEO[lane];
+    const geo = w.map.geo[lane];
     const info = { ally: -1, enemy: geo.length + 1, allies: 0, enemies: 0, ownQ: 0, next: null, nextQ: geo.length };
     const mine = [];
     const theirs = [];
@@ -205,7 +206,7 @@ export class TeamMind {
     if (!info.next) {
       // lane is open: tier 4 towers, then the ancient
       const end = this.at(lane, geo.length);
-      const open = w.buildings.filter((b) => !b.dead && !b.locked && b.team !== team && b.kind !== K.FOUNTAIN && !LANES.includes(b.lane));
+      const open = w.buildings.filter((b) => !b.dead && !b.locked && b.team !== team && b.kind !== K.FOUNTAIN && !w.map.lanes.includes(b.lane));
       open.sort((a, b) => Math.hypot(a.x - end[0], a.y - end[1]) - Math.hypot(b.x - end[0], b.y - end[1]));
       info.next = open[0] ?? null;
       info.nextQ = geo.length + 400;
@@ -215,14 +216,19 @@ export class TeamMind {
 
   assignLanes() {
     this.assignAt = this.w.time;
+    const { map } = this.w;
+    if (single(this.w)) {
+      for (const b of this.brains) [b.lane] = map.lanes;
+      return;
+    }
     const want = { top: 2, mid: 1, bot: 2 };
     for (const h of this.w.heroes) {
       if (h.team !== this.team || h.player.brain) continue;
       // humans go wherever they like; bots fill in around them
       let best = null;
       let bd = 1500;
-      for (const lane of LANES) {
-        const pr = LANE_GEO[lane].project(h.x, h.y);
+      for (const lane of map.lanes) {
+        const pr = map.geo[lane].project(h.x, h.y);
         if (pr.d < bd && this.q(lane, pr.s) > 1500) {
           bd = pr.d;
           best = lane;
@@ -292,7 +298,9 @@ export class TeamMind {
     const foes = w.heroes.filter((h) => h.team !== team && !h.dead);
     const towersDown = w.buildings.filter((b) => b.dead && b.kind === K.TOWER).length;
     if (w.time < LANING_TIME && towersDown < 4 && this.task.type === 'lane') return;
-    if (w.time < this.task.until && !(this.task.type === 'boss' && !w.boss)) {
+    // where everybody is in the same lane, a fight that was won is used at once
+    const chance = single(w) && alive.length >= foes.length + 2;
+    if (w.time < this.task.until && !(this.task.type === 'boss' && !w.boss) && !(chance && this.task.type === 'lane')) {
       // give up a push when the fight was lost
       if (this.task.type === 'push' && alive.length <= foes.length - 2) this.task = { type: 'lane', until: w.time + 15 };
       return;
@@ -303,7 +311,7 @@ export class TeamMind {
     const was = this.task.type;
     if (was !== 'boss' && w.boss && w.time > 660 && healthy >= 4 && mine > theirs * 1.25 && w.rng() < 0.35) {
       this.task = { type: 'boss', until: w.time + 50 }; // no lane: everyone gathers at the pit
-    } else if (healthy >= Math.min(4, w.heroes.filter((h) => h.team === team).length) && mine > theirs * ((was === 'push' ? 1.15 : 0.95) - Math.min(0.25, w.siege * 0.03))) {
+    } else if ((chance || healthy >= Math.min(4, w.heroes.filter((h) => h.team === team).length)) && mine > theirs * ((was === 'push' ? 1.15 : 0.95) - Math.min(0.25, w.siege * 0.03))) {
       this.task = { type: 'push', lane: this.pickPushLane(), until: w.time + 70 };
     } else this.task = { type: 'lane', until: w.time + 25 + w.rng() * 15 };
   }
@@ -311,12 +319,13 @@ export class TeamMind {
   pickPushLane() {
     let best = 'mid';
     let bestScore = -Infinity;
-    for (const lane of LANES) {
+    const { map } = this.w;
+    for (const lane of map.lanes) {
       const i = this.lanes[lane];
       if (!i.next) continue;
       const tier = i.next.kind === K.TOWER ? i.next.tier : i.next.kind === K.BARRACKS ? 3 : 4;
       const front = Math.max(i.ally, i.ownQ);
-      const near = this.brains.filter((b) => !b.h.dead && LANE_GEO[lane].project(b.h.x, b.h.y).d < 1200).length;
+      const near = this.brains.filter((b) => !b.h.dead && map.geo[lane].project(b.h.x, b.h.y).d < 1200).length;
       const score = (front - i.nextQ) / 2500 + (tier >= 4 ? 2 : (3 - tier) * 0.35) + near * 0.25 + this.w.rng() * 0.6;
       if (score > bestScore) {
         bestScore = score;
@@ -353,6 +362,7 @@ export class BotBrain {
     this.w = w;
     this.p = player;
     this.h = player.hero;
+    [this.home, this.theirs] = [player.team, 1 - player.team].map((team) => w.map.fountains[team]);
     this.diff = DIFFICULTY[difficulty] ?? DIFFICULTY.normal;
     this.mind = w.minds[player.team] ??= new TeamMind(w, player.team);
     this.mind.brains.push(this);
@@ -543,7 +553,7 @@ export class BotBrain {
   }
 
   homeward(d) {
-    const f = FOUNTAINS[this.h.team];
+    const f = this.home;
     const a = Math.atan2(f.y - this.h.y, f.x - this.h.x);
     const k = Math.min(d, this.distTo(f));
     return { x: this.h.x + Math.cos(a) * k, y: this.h.y + Math.sin(a) * k };
@@ -551,7 +561,7 @@ export class BotBrain {
 
   /** A place `d` away in the direction of the enemy base, give or take. */
   ahead(d) {
-    const f = FOUNTAINS[1 - this.h.team];
+    const f = this.theirs;
     const a = Math.atan2(f.y - this.h.y, f.x - this.h.x) + (this.w.rng() - 0.5) * 1.4;
     return { x: this.h.x + Math.cos(a) * d, y: this.h.y + Math.sin(a) * d };
   }
@@ -559,7 +569,7 @@ export class BotBrain {
   /** A friendly unit to blink to when running away. */
   escapeTo(range) {
     const { w, h } = this;
-    const f = FOUNTAINS[h.team];
+    const f = this.home;
     const here = D(h, f);
     let best = null;
     let gain = 350;
@@ -579,7 +589,7 @@ export class BotBrain {
   decide() {
     const { w, h, foes, mates, diff, stance } = this;
     const tanky = h.maxHp > 1500 || h.attr.primary === 'str';
-    const farFromBase = D(h, FOUNTAINS[h.team]) > 2500;
+    const farFromBase = D(h, this.home) > 2500;
     if (this.recovering && ((this.hpPct > 0.9 && this.manaPct > 0.7) || (farFromBase && this.hpPct > 0.75 && this.manaPct > 0.35))) this.recovering = false;
 
     const running = stance === 'retreat';
@@ -626,7 +636,7 @@ export class BotBrain {
   }
 
   /** Defending the base: never run from there. */
-  nearHome() { return D(this.h, FOUNTAINS[this.h.team]) < 1900; }
+  nearHome() { return D(this.h, this.home) < 1900; }
 
   pickTarget() {
     const { h, task } = this;
@@ -672,7 +682,7 @@ export class BotBrain {
 
   mayDive(t) {
     const k = t === this.target && this.stance === 'fight' && this.underTower(this.h.x, this.h.y) ? 0.8 : 1; // in the middle of it already
-    if (this.distTo(t) > 800 / k || D(t, FOUNTAINS[1 - this.h.team]) < 1500 || this.fortified(t.x, t.y)) return false;
+    if (this.distTo(t) > 800 / k || D(t, this.theirs) < 1500 || this.fortified(t.x, t.y)) return false;
     if (this.mates.length >= 2 && this.hpPct > 0.55 * k && this.ratio > 1.3 * k) return true;
     return this.hpPct > 0.5 * k && t.hp < (this.burstOn(t, 1.6) * 0.8) / k && this.h.level >= 4;
   }
@@ -739,7 +749,7 @@ export class BotBrain {
   /** The nearest spot that is outside all of these areas, rather on the way home. */
   wayOut(areas) {
     const { w, h } = this;
-    const f = FOUNTAINS[h.team];
+    const f = this.home;
     const home = Math.atan2(f.y - h.y, f.x - h.x);
     // who is leaving anyway takes a longer way, so that it does not lead back through
     const pull = this.leaving() ? 300 : 80;
@@ -884,7 +894,7 @@ export class BotBrain {
     if (w.time < this.nextWard || this.foes.length) return false;
     const it = p.items.find((i) => i?.id === 'ward' || i?.id === 'sentry');
     if (!it || !it.ready(w, h)) return false;
-    const spot = WARD_SPOTS.find(([x, y]) => Math.hypot(x - h.x, y - h.y) < 1000
+    const spot = w.map.wards.find(([x, y]) => Math.hypot(x - h.x, y - h.y) < 1000
       && !w.units.some((u) => u.kind === K.WARD && u.team === h.team && !u.dead && Math.hypot(u.x - x, u.y - y) < 900));
     if (!spot) return false;
     this.nextWard = w.time + 20;
@@ -894,7 +904,7 @@ export class BotBrain {
 
   recover() {
     const { w, h } = this;
-    const f = FOUNTAINS[h.team];
+    const f = this.home;
     if (this.chaser && this.distTo(this.chaser) < 900 && this.useSkills()) return;
     const d = D(h, f);
     if (d < 700) {
@@ -912,7 +922,7 @@ export class BotBrain {
   /** The closest friendly tower on the way home, otherwise the fountain. Who is to `stay` there is not sent on to the next one. */
   shelter(stay = false) {
     if (stay && this.refuge && !this.refuge.dead && this.distTo(this.refuge) < 700) return this.refuge;
-    const f = FOUNTAINS[this.h.team];
+    const f = this.home;
     const home = D(this.h, f);
     let best = f;
     let bd = Infinity;
@@ -930,7 +940,7 @@ export class BotBrain {
 
   retreat() {
     if (this.useSkills()) return;
-    const f = FOUNTAINS[this.h.team];
+    const f = this.home;
     const goal = this.shelter();
     if (goal === f || this.distTo(goal) > 260) {
       const a = Math.atan2(f.y - goal.y, f.x - goal.x);
@@ -942,7 +952,7 @@ export class BotBrain {
     const { w, h } = this;
     const b = w.buildings.find((q) => !q.dead && q.target === h) ?? w.buildings.find((q) => !q.dead && q.team !== h.team && q.kind === K.TOWER && D(q, h) < TOWER_REACH + 100);
     if (!b) return;
-    const f = FOUNTAINS[h.team];
+    const f = this.home;
     const away = Math.atan2(h.y - b.y, h.x - b.x);
     const home = Math.atan2(f.y - h.y, f.x - h.x);
     const x = h.x + Math.cos(away) * 260 + Math.cos(home) * 260;
@@ -1017,7 +1027,7 @@ export class BotBrain {
   wait({ x, y }) {
     const { w, h } = this;
     // everybody at another side
-    const a = Math.atan2(FOUNTAINS[h.team].y - y, FOUNTAINS[h.team].x - x) + this.side * 0.7;
+    const a = Math.atan2(this.home.y - y, this.home.x - x) + this.side * 0.7;
     if (Math.hypot(x - h.x, y - h.y) > 380) this.travel(x + Math.cos(a) * 230, y + Math.sin(a) * 230);
     else if (!this.lastHit() && !this.harass() && h.order?.type === 'attack') giveOrder(w, h, { type: 'stop' });
   }
@@ -1050,7 +1060,7 @@ export class BotBrain {
     if (w.time > (this.rethinkLane ?? LONG_AGO)) {
       this.rethinkLane = w.time + 20 + w.rng() * 10;
       let bestScore = -Infinity;
-      for (const lane of LANES) {
+      for (const lane of w.map.lanes) {
         const i = mind.lanes[lane];
         const taken = mind.brains.filter((b) => b !== this && !b.h.dead && b.lane === lane).length;
         const [x, y] = mind.at(lane, Math.max(0, i.enemy - 200));
@@ -1065,12 +1075,15 @@ export class BotBrain {
   }
 
   grabRune() {
-    const { w, h } = this;
+    const { w, h, mind } = this;
     if (!w.runes.length || this.hpPct < 0.45) return false;
+    // with a single lane all runes lie off the way: one of the team at a time goes there while nothing else is to be done
+    const far = single(w) && this.task.type === 'lane' && this.calm(4) && !this.foes.length && (!mind.runner || mind.runner === this || w.time > mind.runnerUntil);
     for (const r of w.runes) {
       const d = this.distTo(r);
-      if (d > 1100 || w.heroes.some((m) => m !== h && m.team === h.team && !m.dead && D(m, r) < d)) continue;
+      if (d > (far ? 2300 : 1100) || w.heroes.some((m) => m !== h && m.team === h.team && !m.dead && D(m, r) < d)) continue;
       if (this.foes.some((e) => D(e, r) < d * 0.8)) continue;
+      if (d > 1100) Object.assign(mind, { runner: this, runnerUntil: w.time + 2 });
       this.go(r.x, r.y);
       return true;
     }
@@ -1096,7 +1109,7 @@ export class BotBrain {
   playLane(lane, goal) {
     const { w, h, mind } = this;
     const info = mind.lanes[lane];
-    const geo = LANE_GEO[lane];
+    const geo = w.map.geo[lane];
     const pr = geo.project(h.x, h.y);
     const myQ = mind.q(lane, pr.s);
     const contact = info.ally >= 0 && info.enemy - info.ally < 750;
@@ -1134,8 +1147,9 @@ export class BotBrain {
     const [cx, cy] = mind.at(lane, stand);
     const [ax, ay] = mind.at(lane, Math.min(geo.length, stand + 60));
     const a = Math.atan2(ay - cy, ax - cx);
-    const x = cx - Math.sin(a) * this.side * 75;
-    const y = cy + Math.cos(a) * this.side * 75;
+    const wide = single(w) ? 125 : 75; // five of them need more room than two
+    const x = cx - Math.sin(a) * this.side * wide;
+    const y = cy + Math.cos(a) * this.side * wide;
     const d = Math.hypot(x - h.x, y - h.y);
 
     if (d > 1500) {
@@ -1163,7 +1177,7 @@ export class BotBrain {
   /** Too many enemies at the front: wait further back until enough of us are there. */
   careful(lane, stand, info) {
     const { w, h, mind } = this;
-    const [x, y] = mind.at(lane, clamp(stand, 0, LANE_GEO[lane].length));
+    const [x, y] = mind.at(lane, clamp(stand, 0, w.map.geo[lane].length));
     const theirs = mind.power(mind.foesAt(x, y, 1500, 6));
     const ours = power(w, h) + mind.power(this.mates.filter((m) => m.hp > m.maxHp * 0.35));
     this.waiting = theirs > ours * this.diff.courage * (this.waiting ? 0.95 : 1.25);
@@ -1186,7 +1200,7 @@ export class BotBrain {
       return;
     }
     // on the side of our base, spread out a little
-    const f = FOUNTAINS[h.team];
+    const f = this.home;
     const a = Math.atan2(f.y - y, f.x - x) + this.side * 0.5;
     if (d > 330) this.go(x + Math.cos(a) * 220, y + Math.sin(a) * 220);
   }
@@ -1288,7 +1302,7 @@ export class BotBrain {
       const lane = mind.lanes[this.farmLane()];
       const [lx, ly] = mind.at(this.lane ?? 'mid', Math.max(0, Math.min(lane.enemy, lane.nextQ) - 200));
       if (lane.enemies > 0 && this.distTo({ x: lx, y: ly }) < 2200) return false;
-      let bd = 2750; // he goes no further for a camp
+      let bd = single(w) ? 2200 : 2750; // he goes no further for a camp
       for (const c of w.camps) {
         const need = { small: 3, medium: 6, large: 8, ancient: 13 }[c.type];
         if (c.side !== h.team || h.level < need || !alive(c) || mind.brains.some((b) => b !== this && b.camp === c)) continue;
@@ -1303,7 +1317,8 @@ export class BotBrain {
     }
     if (!camp) return false;
     const t = camp.units.filter((u) => !u.dead).sort((a, b) => a.hp - b.hp)[0];
-    if (this.distTo(camp) > 600) this.go(camp.x, camp.y);
+    const hidden = single(w) && !w.vision.canSee(h.team, t); // these camps lie behind trees, and nobody can attack what he does not see
+    if (this.distTo(camp) > 600 || hidden) this.go(camp.x, camp.y);
     else {
       this.mode = 'push';
       this.pushing = true;
@@ -1315,7 +1330,7 @@ export class BotBrain {
   goBoss() {
     const { w, h } = this;
     const { boss } = w;
-    const pit = BOSS_PITS.find((q) => Math.hypot(q.x - boss.home[0], q.y - boss.home[1]) < 50);
+    const pit = w.map.pits.find((q) => Math.hypot(q.x - boss.home[0], q.y - boss.home[1]) < 50);
     const ready = w.heroes.filter((m) => m.team === h.team && !m.dead && D(m, boss) < 1100).length;
     if (this.distTo(boss) < 1000 && (ready >= 3 || boss.hp < boss.maxHp * 0.5)) {
       if (this.useSkills()) return;
