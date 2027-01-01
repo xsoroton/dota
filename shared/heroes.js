@@ -162,7 +162,7 @@ export const ABILITIES = {
     desc: 'Increases attack range by {range}.',
   },
   assassinate: {
-    name: 'Assassinate', icon: 'crosshair', color: '#d9342f', target: 'unit', on: 'enemy', ult: true, castPoint: 1.8, dmg: 'magic',
+    name: 'Assassinate', icon: 'crosshair', color: '#d9342f', target: 'unit', on: 'enemy', ult: true, castPoint: 1.8, dmg: 'magic', keepsAim: true,
     cd: [20, 15, 10], mana: 175, range: 3000, speed: 2500,
     v: { damage: [300, 425, 550] },
     desc: 'After aiming for 1.8s, fires a devastating shot at long range for {damage} damage and a brief stun.',

@@ -233,8 +233,8 @@ export function canCastNow(w, u, ab) {
   return ab.ready(w, u);
 }
 
-/** Is `t` a legal target for the ability? */
-export function validTarget(w, u, ab, t) {
+/** Is `t` a legal target for the ability? `aiming`: a `keepsAim` ability that has started does not lose its target in the fog. */
+export function validTarget(w, u, ab, t, aiming = false) {
   if (!t || t.dead || t.isBuilding || t.untargetable || t.kind === K.WARD || t.summoned) return false;
   const on = ab.def.on ?? ab.def.active?.on;
   const ally = t.team === u.team;
@@ -247,10 +247,12 @@ export function validTarget(w, u, ab, t) {
     if ((t.states & F.IMMUNE) && !ab.def.pierce) return false;
     if (t.kind === K.COURIER) return false;
     if (t.kind === K.BOSS && ab.def.on === 'enemy' && (ab.id === 'devour' || ab.id === 'hex' || ab.id === 'hex_scythe')) return false;
-    if (!w.vision.canSee(u.team, t)) return false;
+    if (!w.vision.canSee(u.team, t) && !(aiming && !invisibleTo(w, u.team, t))) return false;
   }
   return true;
 }
+
+const invisibleTo = (w, team, t) => t.hidden && !t.revealedTo(team) && !w.vision.detected(team, t);
 
 function castRange(u, ab) {
   return ab.castRange + (ab.isItem ? 0 : u.castRangeBonus);
@@ -288,13 +290,14 @@ function updateCastOrder(w, u, o, dt) {
 function advanceCast(w, u, dt) {
   const c = u.cast;
   c.left -= dt;
-  if (c.o.t && c.o.t !== u) turn(u, Math.atan2(c.o.t.y - u.y, c.o.t.x - u.x), dt);
+  // The caster does not turn after a target his team cannot see: that would tell where it went.
+  if (c.o.t && c.o.t !== u && w.vision.canSee(u.team, c.o.t)) turn(u, Math.atan2(c.o.t.y - u.y, c.o.t.x - u.x), dt);
   if (c.left > 0) return;
   u.cast = null;
   const { ab, o } = c;
   let ok = canCastNow(w, u, ab);
   if (ok && ab.target === 'unit') {
-    ok = validTarget(w, u, ab, o.t)
+    ok = validTarget(w, u, ab, o.t, ab.def.keepsAim)
       && Math.hypot(o.t.x - u.x, o.t.y - u.y) <= castRange(u, ab) + o.t.radius + u.radius + 250;
   }
   if (u.order === o) orderDone(w, u);

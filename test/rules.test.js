@@ -8,7 +8,8 @@ import { addBot } from '../server/sim/bots.js';
 import { addGold, addXp, buyback, levelAbility, respawnTime } from '../server/sim/economy.js';
 import { spawnNeutrals, spawnWave } from '../server/sim/creeps.js';
 import { Unit } from '../server/sim/unit.js';
-import { HOME, MID, arena, cast, events, giveItem, giveOrder, run } from './helpers.js';
+import { HOME, MID, arena, cast, events, giveItem, giveOrder, hero, run } from './helpers.js';
+import { addBuff } from '../server/sim/buffs.js';
 
 test('heroes walk around obstacles and arrive', () => {
   const w = arena(['aldric']);
@@ -544,4 +545,24 @@ test("Linken's Sphere stops a spell once and can be handed to an ally", () => {
   assert.ok(aim(cm) > 0, 'without it herself');
   assert.ok(aim(ally) <= 0, 'the ally is protected');
   assert.ok(!ally.buff('linkens_sphere'));
+});
+
+test('Assassinate is still fired when the target slips into the fog, but not when it turns invisible', () => {
+  for (const [invisible, hit] of [[false, true], [true, false]]) {
+    const w = arena(['boltz'], ['korgath']);
+    const [sniper, axe] = [hero(w, 'boltz'), hero(w, 'korgath')];
+    axe.x = sniper.x + 700;
+    run(w, 0.5);
+    const ult = cast(w, sniper, 3, { t: axe });
+    run(w, 0.5);
+    assert.ok(sniper.cast, 'aiming');
+    if (invisible) addBuff(w, axe, { id: 'hiding', dur: 10, states: F.INVIS }, axe);
+    else axe.x = sniper.x + 2600; // beyond everything the Dawn can see
+    run(w, 0.5);
+    assert.equal(w.vision.canSee(sniper.team, axe), false, 'out of sight');
+    const hp = axe.hp;
+    run(w, 3);
+    assert.equal(axe.hp < hp, hit);
+    assert.equal(ult.cdEnd > w.time, hit);
+  }
 });
