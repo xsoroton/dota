@@ -519,29 +519,14 @@ ground, silhouettes of hidden figures, figures, water, marks and particles. Then
 numbers (`gl/ink.js`). Both renderers draw these with the same code in `renderer.js`: `slab` is a rectangle, `stamp` a small picture with a name that says
 everything it depends on. The 3D view keeps that picture and does not paint it again.
 
-What keeps it fast ([guide for changes](docs/performance.md), [measurements](docs/3d-speed.md)):
+What keeps it fast, in short. The rules for changes are in [Keeping it fast](docs/performance.md), the measurements in [3D: where the time goes](docs/3d-speed.md).
 
-- Trees (`canopy` in `tools/sculpt/nature.js`) are flat pads of leaves, one above the other: a dark core and pointed leaves that hang outwards, each dark
-  where it grows and light at its tip. Few large leaves cost as much as many small ones, because they overlap: measure after changing `n` or `size`.
-- `gl/scatter.js` draws only plants that are in the picture or throw a shadow into it, from near to far. Only trees in front of a hero use a shader with
-  `discard`, because that stops a graphics card from skipping what is hidden.
-- Trees and plants have a shader of their own that knows only the materials in `PLANT` (`gl/shaders.js`). A new material on a tree must be added there; a
-  test checks it.
-- With *medium* and *fast* (`lean` in `LEVELS`) the light on plants, figures and buildings is calculated for every corner instead of every pixel (`LEAN_FS`,
-  `UNIT_FS`), and the ground is a finished picture around the camera that is only added to where the camera newly looks (`gl/carpet.js`). Whoever
-  changes how the ground or a material looks has to look at *medium* and *all details*: `GROUND_FS` paints both, but `CARPET_FS` lights the first, and
-  `UNIT` in `MODEL_VS` repeats what `MODEL_FS` does.
-- What a shader costs shows in its number of instructions, not on a fast graphics card.
-- Commands and data cost the processor time, above all in Firefox: `glx.set()`, `glx.cull()` and the vertex arrays only send what has changed. Switch
-  the culling with `glx.cull()` only, otherwise it no longer knows what is set.
+- `gl/scatter.js` draws only the plants that are in the picture or throw a shadow into it, from near to far.
+- With *medium* and *fast* (`lean` in `LEVELS`) light is calculated for every corner of plants, figures and buildings instead of every pixel, and the
+  ground is a finished picture around the camera that is only added to where the camera newly looks (`gl/carpet.js`).
 - While the computer stays below 56 pictures per second, *medium* and *fast* draw the scene with up to a fifth fewer dots in width and height (`gl/pace.js`,
-  `steady` in `LEVELS`). What `gl/ink.js` draws keeps all of them. A program that compares pictures has to replace `renderer.governor`.
-- Corners of models are packed into two attributes (`LAYOUT` in `gl/models.js`), and what belongs to a whole plant, thing or figure is read from a
-  texture (`gl/places.js`, `gl/crowd.js`): Intel chips read about one attribute per clock.
-- Nothing may wait for the graphics card: the moving portrait is collected a picture or two later (`gl/copy.js`).
-- Shadows and silhouettes of figures use a coarse mesh that is made while loading (`gl/coarse.js`). Only heroes with something in front of them get a silhouette.
-- The minimap is painted 15 times per second. Its land and fog are only painted again when the fog changes.
-- Random numbers in shaders come from tables (`gl/grain.js`), not from a formula.
+  `steady` in `LEVELS`). What `gl/ink.js` draws keeps all of them.
+- Shadows and silhouettes of figures use a coarse mesh that is made while loading (`gl/coarse.js`).
 
 If the computer is too slow, the view draws less by itself (`LEVELS` and `adapt` in `view3d.js`).
 
@@ -743,6 +728,9 @@ tools/batch.sh 192 hard quick mid                                     # the same
 | Tests | What they check |
 |---|---|
 | `rules` | Walking, orders, gold, buildings, fog, runes, bots, same seed gives the same match |
+| `runes` | The runes and illusions, and where bots put wards |
+| `demo` | Trying out a hero |
+| `version` | The lobby and the ready-to-run program show the same version number |
 | `map` | Every map is fair and everything on it can be reached; what is special about the one with a single lane |
 | `abilities`, `originals`, `items` | Every ability and item, all hero builds |
 | `network` | Files, WebSocket, lobby, a match over the network, reconnecting, dropping out |

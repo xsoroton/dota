@@ -10,7 +10,7 @@ LAN MOBA is a DOTA-like 5v5 browser game hosted on the LAN. Plain ES modules on 
 node server/index.js [--port=8080] [--host=0.0.0.0]   # run the game
 ./play-lan.sh                                         # host for the LAN; under WSL2 this uses the Windows version of Node
 
-node --test "test/*.test.js"                                             # all tests, a few seconds
+node --test "test/*.test.js"                                             # all tests, a few seconds (needs Node 22 or newer)
 node --test test/rules.test.js                                           # one file
 node --test --test-name-pattern="Aegis revives" test/rules.test.js       # one test
 

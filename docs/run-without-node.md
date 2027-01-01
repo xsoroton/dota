@@ -7,6 +7,8 @@ on any computer, nothing to install, and only one copy of the rules to look afte
 `static.js`, and they only deal with files and the network. So the game does not have to be translated, something else just has to run
 its JavaScript.
 
+The sizes are from when this was decided. The game has grown since.
+
 | | Option | Size on Windows (as zip) | What it means | Verdict |
 |---|---|---|---|---|
 | A | Pack Node and the game into one file | 130 MB (68 MB) | The game stays as it is | Works, but large |
@@ -16,7 +18,7 @@ its JavaScript.
 | E | Translate the server to Go | not built | 7,100 lines, and 1,600 more in `shared/`, which the browser needs in JavaScript as well. Those would exist twice, and every change would have to be made in both | No. Much work for speed that nobody notices |
 | F | The match runs in the browser of the host | not built | A web page cannot accept connections, so a program is needed anyway. The match ends when the page is closed | No |
 
-46 MB of each unpacked program are the game itself: models, voices, music.
+46 MB of each unpacked program were the game itself: models, voices, music.
 
 ## Which JavaScript engine?
 

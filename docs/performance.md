@@ -1,7 +1,7 @@
 # Keeping it fast: a guide for later changes
 
-Read this before you change how the 3D picture is drawn, or when somebody says that the game stutters. What was slow, what was changed and all
-measurements are in [3D: where the time goes](3d-speed.md); how the renderer works is in [ARCHITECTURE.md](../ARCHITECTURE.md#the-browser).
+Read this before you change how the 3D picture is drawn, or when somebody says that the game stutters. What was slow, what was changed and what it
+brought are in [3D: where the time goes](3d-speed.md); how the renderer works is in [ARCHITECTURE.md](../ARCHITECTURE.md#the-browser).
 
 ## Where it stands
 
@@ -42,7 +42,9 @@ So a larger map only costs time and memory while loading, most of all for the fl
 ## First question: the graphics chip or the processor?
 
 1. Open `http://localhost:8080/client/speed.html` on the slow computer. If the name of the graphics card is *SwiftShader*, *llvmpipe* or *Basic Render
-   Driver*, the browser is not using the chip at all, and nothing in the game helps. With `?map=mid` it draws the other map.
+   Driver*, the browser is not using the chip at all, and nothing in the game helps until "graphics
+   acceleration" is switched on in the browser. If a laptop has two graphics chips and the name is the weak one, give the browser "high performance" in
+   the graphics settings of Windows. With `?map=mid` the page draws the other map.
 2. Compare *as it is* with *80 % of the width and height*. Clearly faster: the **pixels** cost the time (shaders, water, glow, smoothing).
 3. Compare with *tiny*. Still slow: it is the **corners** of the models, or the processor. *Tiny, nothing is drawn* is the processor alone.
 4. The profiler of the browser shows which functions take the time of the processor. Firefox pays much more for every command to the chip than
@@ -107,9 +109,13 @@ Drawing 93, 87 or 80 % of the width and height saves 0.6, 1.4 and 2.6 ms.
   (`gl/grain.js`).
 - Small triangles are expensive: a chip calculates at least four pixels for each, even if it covers one. For figures in the distance the light per corner is
   therefore much cheaper.
+- The number of instructions of a shader tells what it costs, a fast graphics card does not.
 - `discard` stops the chip from skipping what is hidden. Use it only where something really becomes transparent.
 - Two attributes for each corner, no more (`LAYOUT` in `gl/models.js`). What belongs to a whole object comes from a texture (`gl/places.js`).
-- No shader for everything. A few questions about the material for every pixel of every leaf are a lot of questions.
+- No shader for everything. A few questions about the material for every pixel of every leaf are a lot of questions. Trees and plants have one of
+  their own that knows only the materials in `PLANT` (`gl/shaders.js`). A new material on a tree must be added there; a test checks it.
+- *Medium* and *fast* light differently from *all details* (`LEAN_FS`, `UNIT_FS`, `lean` in `LEVELS`). `GROUND_FS` paints the ground of both, but
+  `CARPET_FS` lights it in *medium*, and `UNIT` in `MODEL_VS` repeats what `MODEL_FS` does.
 
 **Code that runs for every picture**
 
@@ -117,7 +123,8 @@ Drawing 93, 87 or 80 % of the width and height saves 0.6, 1.4 and 2.6 ms.
   Use `slab` and `stamp`, which both renderers have.
 - `stamp` paints a picture once for every *name*. The name has to contain everything the picture depends on, and nothing that changes all the time, such as
   a time with decimals or a coordinate.
-- Send only what has changed, and only the part of a buffer that is used. `glx.set()` and `glx.cull()` take care of it. Do not go around them.
+- Send only what has changed, and only the part of a buffer that is used. `glx.set()` and `glx.cull()` take care of it. Do not go around them, and switch the culling
+  with `glx.cull()` only, otherwise it no longer knows what is set.
 - Draw neighbours in one go. The number of commands counts more than the number of triangles for the processor.
 - Never read anything back from the chip at once (`readPixels`, `drawImage` of the 3D canvas). It waits for the whole picture. `gl/copy.js` collects it later.
 - No new lists and objects in inner loops. Cleaning them up is what makes single pictures late.
@@ -127,8 +134,8 @@ Drawing 93, 87 or 80 % of the width and height saves 0.6, 1.4 and 2.6 ms.
 
 | New | Look at |
 |---|---|
-| Tree or plant | Only materials from `PLANT`; number of leaves; *Dire woods* in `speed.html` |
-| Hero | Its number of triangles compared with the others. The coarse mesh for its shadow is made by itself; a test checks it |
+| Tree or plant | Only materials from `PLANT`; *Dire woods* in `speed.html`. Few large leaves (`canopy` in `tools/sculpt/nature.js`) cost as much as many small ones, because they overlap: measure after changing `n` or `size` |
+| Hero | Its number of triangles compared with the others. The coarse mesh for its shadow and silhouette is made by itself; a test checks it |
 | Spell | Large transparent areas on top of each other cost the most. Look at it with five heroes casting |
 | Something above a figure | `slab` and `stamp`, see above |
 | Look of the ground or a material | *Medium* and *all details* light it with different shaders: change and look at both |
