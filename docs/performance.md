@@ -8,13 +8,27 @@ measurements are in [3D: where the time goes](3d-speed.md); how the renderer wor
 60 pictures per second leave **16.7 ms** for each. The measure is a weak laptop, not the computer you develop on: Intel UHD Graphics 620, Firefox,
 1920 x 920, a fight of ten heroes at the river. For comparison, what `speed.html` shows for a GeForce RTX 4060 in Chrome.
 
-| Pictures per second, December 2026 | Laptop, fight | RTX 4060, `speed.html` |
+| Pictures per second | Laptop, fight, January 2027 | RTX 4060, `speed.html`, December 2026 |
 |---|---|---|
-| *3D, all details* | 28 | 293 |
-| *3D, medium* | 56 to 58 | 459 |
+| *3D, all details* | 29 to 30 | 293 |
+| *3D, medium* | 58, nearly always with all dots | 459 |
 | *3D, fast* | 59 to 60, the most its screen can show | 620 |
 
 So *medium* has nothing to spare there. Whatever is added to it has to be saved somewhere else, or it belongs to *all details* only.
+
+**The size of the map does not matter for this, the number of trees in the picture does.** The camera always shows a piece of the same size, and what
+lies outside is left out. In January 2027 the map grew from 10,000 to 12,000 units per side and lost 30 % of its trees, so that a picture shows 44 of them
+on average instead of 84. Measured in turns on the laptop:
+
+| | 10,000 per side, 3,094 trees | 12,000 per side, 2,166 trees |
+|---|---|---|
+| Fight, *all details* | 26.4 per second | 29.5 per second |
+| Fight, *medium* | 57 per second, with 90 % of the width | 58 per second, with 99 % |
+| `speed.html`, *medium*, average of five places | 18.5 ms | 16.6 ms |
+| Loading: the land in 3D | 0.8 s | 1.1 s |
+| Loading: the flat map | 1.5 s, 164 MB | 2.3 s, 236 MB |
+
+So a larger map only costs time and memory while loading, most of all for the flat map, which is painted in squares for the whole map.
 
 ## First question: the graphics chip or the processor?
 
@@ -30,7 +44,8 @@ So *medium* has nothing to spare there. Whatever is added to it has to be saved 
 Each of these has led to a wrong conclusion once:
 
 - **Measure on the weak chip.** Simpler trees saved 0.3 ms on the RTX 4060 and 13 ms on the laptop. If there is no such computer at hand, count the
-  instructions of the compiled shader, not the time on a fast card.
+  instructions of the compiled shader, not the time on a fast card. Such a card also changes its clock all the time: the same version took between 1.7 and
+  5 ms per picture on the RTX 4060.
 - **Only compare in turns, within one run:** old, new, old, new. The same picture takes 16 or 19 ms, depending on the clock of the chip and on where
   the driver puts the textures.
 - **Leave one part out** and look at what is saved. That is what `speed.html` does. A part that saves 0.3 ms is not worth a day of work.
@@ -59,7 +74,7 @@ of the user changes.
 
 ## What things cost
 
-On the laptop, *medium*, in the fight at the river, of about 19 ms in all:
+On the laptop, *medium*, in the fight at the river, of about 19 ms in all, measured in December 2026 when there were more trees:
 
 | Part | ms | Grows with |
 |---|---|---|

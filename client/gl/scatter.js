@@ -5,8 +5,8 @@ import { Places } from './places.js';
 import { PLANT } from './shaders.js';
 
 const CELL = 400;
-const FROM = -2000;
-const SIDE = 35;
+const FROM = -2000; // the squares also cover the woods beyond the edge of the map,
+const SIDE = 40; // on all sides; what lies further out counts to the last square
 const DROP = 80; // shadows may fall on ground that lies this much lower
 
 export class Scatter {

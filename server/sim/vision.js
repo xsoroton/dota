@@ -1,4 +1,4 @@
-// Fog of war. Each team has a 100x100 visibility bitmap, refreshed a few times per second.
+// Fog of war. Each team has a visibility bitmap with one bit for every tile, refreshed a few times per second.
 // Trees and cliffs block sight. Whoever stands higher can look down, but nobody can look up: not from the river onto the
 // land, and not from the land into a base.
 import { TILE, TILES, K } from '../../shared/constants.js';

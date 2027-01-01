@@ -14,7 +14,7 @@ layout(std140) uniform Frame {
   vec4 uSky;       // light from above, 1 = fog of war is drawn
   vec4 uEarth;     // light from below, shadow map texel
   vec4 uLightRect; // corner of the light map, 1 / its size
-  vec4 uMisc;      // 1 / world size, water level, detail 0..1, pixels per unit
+  vec4 uMisc;      // -, water level, detail 0..1, pixels per unit
 };
 #define uTime uEye.w
 #define uNight uSunCol.w

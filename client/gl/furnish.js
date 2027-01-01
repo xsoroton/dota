@@ -45,8 +45,8 @@ export function furnish(land, s, detail) {
     if (edge && rng() < 0.5 * detail) put(land.isDawn(t.x, t.y) ? pick(['bush', 'bush', 'fern', 'mushrooms']) : pick(['dusk_bush', 'dusk_bush', 'dusk_fern', 'glowshrooms']), t.x + (rng() - 0.5) * 90, t.y + (rng() - 0.5) * 90, { s: 0.8 + rng() * 0.6, tint: shade() });
   }
   // the woods go on beyond the edge of the map
-  for (let y = -1250; y < WORLD + 1250; y += 118) {
-    for (let x = -1250; x < WORLD + 1250; x += 118) {
+  for (let y = -1250; y < WORLD + 1250; y += 159) {
+    for (let x = -1250; x < WORLD + 1250; x += 159) {
       if (x > 30 && y > 30 && x < WORLD - 30 && y < WORLD - 30) continue;
       tree(x + (rng() - 0.5) * 80, y + (rng() - 0.5) * 80, 0.95 + rng() * 0.5, 2);
     }
@@ -59,17 +59,17 @@ export function furnish(land, s, detail) {
     for (let tx = 0; tx < TILES; tx++) {
       if (tiles[ty * TILES + tx] !== T.CLIFF) continue;
       const rim = tx < 2 || ty < 2 || tx >= TILES - 2 || ty >= TILES - 2;
-      if ((tx + ty) % 2 && rng() < 0.45) continue;
+      if ((tx + ty) % 2 && rng() < 0.45 && pit(tx * 100 + 50, ty * 100 + 50) > 600) continue; // but no holes in the wall of a pit
       if (!rim && walled(tx * 100 + 50, ty * 100 + 50)) continue;
       const [x, y] = [(tx + 0.5) * 100 + (rng() - 0.5) * 26, (ty + 0.5) * 100 + (rng() - 0.5) * 26];
       const dawn = land.isDawn(x, y);
       const k = (rim ? 0.95 : 0.7) + rng() * 0.22;
       const tall = k * (rim ? 1.25 : 0.72 + rng() * 0.3);
       put(pick(dawn ? ['dawn_cliff1', 'dawn_cliff2'] : ['dusk_cliff1', 'dusk_cliff2']), x, y, { s: k, sy: tall, tint: shade(0.9, 1.08) }, 26);
-      if (!dawn) continue;
       for (let i = rng() < 0.6 ? 2 : 1; i > 0; i--) {
+        if (!dawn && rng() < 0.4) continue;
         const [px, py] = [x + (rng() - 0.5) * 50, y + (rng() - 0.5) * 50];
-        put(pick(['bush', 'bush', 'fern', 'grass']), px, py, { s: 0.7 + rng() * 0.6, tint: shade() }, -(118 * tall - 30));
+        put(pick(dawn ? ['bush', 'bush', 'fern', 'grass'] : ['dusk_grass', 'dusk_grass', 'dusk_fern']), px, py, { s: 0.7 + rng() * 0.6, tint: shade() }, -(118 * tall - 30));
       }
     }
   }
@@ -230,9 +230,8 @@ export function furnish(land, s, detail) {
     }
   }
   // crystals along the river
-  for (let i = 0; i < 26; i++) {
-    const t = (i + 0.5) / 26;
-    const [cx, cy] = [WORLD * t, WORLD * t];
+  for (let c = 190; c < WORLD; c += 385) {
+    const [cx, cy] = [c, c];
     for (const q of [1, -1]) {
       for (let d = 260; d < 700; d += 20) {
         const [x, y] = [cx + d * q * 0.707, cy - d * q * 0.707];

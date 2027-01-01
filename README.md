@@ -247,9 +247,9 @@ The host chooses the speed in the lobby. *Quick* is the default.
 
 | Speed | Gold | Experience | Usual length | Buildings crumble from |
 |---|---|---|---|---|
-| Classic | ×1 | ×1 | 39-48 minutes | minute 40 |
-| Quick | ×1.35 | ×1.45 | 35-48 minutes | minute 40 |
-| Turbo | ×2 | ×2.2 | 25-31 minutes | minute 15 |
+| Classic | ×1 | ×1 | 42-49 minutes | minute 40 |
+| Quick | ×1.35 | ×1.45 | 38-50 minutes | minute 40 |
+| Turbo | ×2 | ×2.2 | 26-33 minutes | minute 15 |
 
 Half of all test matches between normal bots ended within these times. Once buildings crumble, they take more damage every minute, so no match goes on
 forever.

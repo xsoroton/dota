@@ -36,7 +36,7 @@ const SUPPORTS = new Set(['elsyn', 'thalia', 'maleth', 'terrok', 'morg', 'hulda'
 const LANING_TIME = 480;
 const TOWER_REACH = 650 + 70 + 26;
 /** All on the banks: from the river a ward does not see the land. */
-export const WARD_SPOTS = [[1350, 2250], [2300, 1900], [8650, 7750], [7700, 8100], [4550, 5150], [5450, 4850], [3250, 4150], [6750, 5850]];
+export const WARD_SPOTS = [[1350, 2250], [2300, 1900], [10650, 9750], [9700, 10100], [5550, 6150], [6450, 5850], [3950, 4900], [8050, 7100]];
 const JUNK = ['tango', 'clarity', 'mango', 'salve', 'branch', 'gauntlets', 'slippers', 'mantle', 'ring_regen', 'ring_prot', 'sages_mask', 'ring_basilius', 'wizard_hat', 'wind_lace', 'circlet', 'quelling', 'dust', 'magic_stick', 'bottle', 'bracer', 'wraith_band', 'null_talisman', 'wand', 'ward', 'sentry'];
 
 const D = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -1288,7 +1288,7 @@ export class BotBrain {
       const lane = mind.lanes[this.farmLane()];
       const [lx, ly] = mind.at(this.lane ?? 'mid', Math.max(0, Math.min(lane.enemy, lane.nextQ) - 200));
       if (lane.enemies > 0 && this.distTo({ x: lx, y: ly }) < 2200) return false;
-      let bd = 2200;
+      let bd = 2750; // he goes no further for a camp
       for (const c of w.camps) {
         const need = { small: 3, medium: 6, large: 8, ancient: 13 }[c.type];
         if (c.side !== h.team || h.level < need || !alive(c) || mind.brains.some((b) => b !== this && b.camp === c)) continue;

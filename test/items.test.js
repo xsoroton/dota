@@ -7,11 +7,10 @@ import { Item, publicItem } from '../server/sim/ability.js';
 import { dealDamage } from '../server/sim/combat.js';
 import { buy, buyback, deliver, netWorth, sell, sendCourier } from '../server/sim/economy.js';
 import { PrivateView } from '../server/view.js';
-import { arena, giveItem, giveOrder, run } from './helpers.js';
+import { HOME, MID, arena, giveItem, giveOrder, run } from './helpers.js';
 
 const home = (w, h) => {
-  h.x = 800;
-  h.y = 9200;
+  [h.x, h.y] = HOME;
   w.vision.update(w);
 };
 
@@ -29,7 +28,7 @@ test('every active item can be used', () => {
     if (it.stick) item.charges = 10;
     const { on, target } = it.active;
     const t = on === 'ally' ? ally : e;
-    giveOrder(w, u, { type: 'cast', ab: item, ...(target === 'unit' ? { t } : { x: 5000, y: 5100 }) });
+    giveOrder(w, u, { type: 'cast', ab: item, ...(target === 'unit' ? { t } : { x: MID, y: MID + 100 }) });
     run(w, 1);
     assert.ok(item.cdEnd > 100, `${it.name} went on cooldown`);
     run(w, 15);
@@ -266,7 +265,7 @@ test('blink is blocked shortly after taking hero damage', () => {
   run(w, 0.3);
   assert.ok(Math.hypot(u.x - x0) > 600);
   it.cdEnd = 0;
-  Object.assign(u, { x: 4900, y: 5100 });
+  Object.assign(u, { x: MID - 100, y: MID + 100 });
   giveOrder(w, e, { type: 'cast', ab: e.abilities[0], x: u.x, y: u.y });
   run(w, 0.6);
   giveOrder(w, u, { type: 'cast', ab: it, x: u.x - 900, y: u.y + 900 });
@@ -371,7 +370,7 @@ test('Boots of Travel 2 take their owner to an allied hero, even a moving one', 
     const w = arena(['aldric', 'boltz']);
     const [u, ally] = w.heroes;
     giveItem(w, u, id);
-    [u.x, u.y] = [800, 9200];
+    [u.x, u.y] = HOME;
     giveOrder(w, u, { type: 'cast', ab: u.tp, x: ally.x, y: ally.y });
     giveOrder(w, ally, { type: 'move', x: ally.x + 700, y: ally.y - 700 });
     const start = [ally.x, ally.y];
@@ -387,7 +386,7 @@ test('Boots of Travel 2 do not follow an ally who dies and buys back', () => {
   const w = arena(['aldric', 'boltz']);
   const [u, ally] = w.heroes;
   giveItem(w, u, 'travel_boots_2');
-  [u.x, u.y] = [800, 9200];
+  [u.x, u.y] = HOME;
   const { x, y } = ally;
   ally.player.gold = 9999;
   giveOrder(w, u, { type: 'cast', ab: u.tp, x, y });
@@ -406,7 +405,7 @@ test('Boots of Travel 2 notice a death even if the ally buys back at once', () =
     const w = arena(['aldric', 'boltz']);
     const [u, ally] = w.heroes;
     giveItem(w, u, 'travel_boots_2');
-    [u.x, u.y] = [800, 9200];
+    [u.x, u.y] = HOME;
     const { x, y } = ally;
     ally.player.gold = 9999;
     giveOrder(w, u, { type: 'cast', ab: u.tp, x, y });

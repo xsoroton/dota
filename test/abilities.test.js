@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { F, K } from '../shared/constants.js';
 import { ABILITIES, HEROES, HERO_IDS } from '../shared/heroes.js';
-import { arena, cast, events, giveOrder, hero, run } from './helpers.js';
+import { MID, arena, cast, events, giveOrder, hero, run } from './helpers.js';
 
 const near = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, `${msg ?? ''} expected ~${b}, got ${a}`);
 
@@ -84,9 +84,9 @@ test('Meat Hook drags the first unit hit back to the caster', () => {
 test('Fissure blocks movement and later opens again', () => {
   const w = arena(['terrok'], ['elsyn']);
   const [u, e] = w.heroes;
-  Object.assign(u, { x: 4700, y: 5300 });
-  Object.assign(e, { x: 5000, y: 4700 });
-  cast(w, u, 0, { x: 5300, y: 4700 });
+  Object.assign(u, { x: MID - 300, y: MID + 300 });
+  Object.assign(e, { x: MID, y: MID - 300 });
+  cast(w, u, 0, { x: MID + 300, y: MID - 300 });
   run(w, 1);
   const zone = w.zones.find((z) => z.type === 'fissure');
   assert.ok(zone);
@@ -119,7 +119,7 @@ test('Hex disables attacks and spells, Frostbite roots', () => {
   run(w, 0.6);
   assert.ok(aldric.has(F.ROOT) && aldric.ms === 0);
   const x = aldric.x;
-  giveOrder(w, aldric, { type: 'move', x: 5600, y: 4400 });
+  giveOrder(w, aldric, { type: 'move', x: MID + 600, y: MID - 600 });
   run(w, 1);
   assert.equal(aldric.x, x);
 });

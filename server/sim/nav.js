@@ -1,4 +1,4 @@
-// Navigation: a 200x200 walkability grid with A* and line-of-walk path smoothing.
+// Navigation: a walkability grid (see CELL in shared/constants.js) with A* and line-of-walk path smoothing.
 import { WORLD, CELL, CELLS } from '../../shared/constants.js';
 import { buildMap } from '../../shared/map.js';
 

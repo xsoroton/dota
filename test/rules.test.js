@@ -1,27 +1,27 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { F, GLYPH_COOLDOWN, GLYPH_DURATION, K, SIEGE_TIME, UPHILL_MISS, XP_TABLE } from '../shared/constants.js';
-import { levelAt } from '../shared/map.js';
+import { CELL, CELLS, F, GLYPH_COOLDOWN, GLYPH_DURATION, K, SIEGE_TIME, UPHILL_MISS, XP_TABLE } from '../shared/constants.js';
+import { BOSS_PITS, CAMPS, HERO_SPAWNS, RUNE_SPOTS, buildMap, levelAt } from '../shared/map.js';
 import { World } from '../server/sim/world.js';
 import { dealDamage, performAttack } from '../server/sim/combat.js';
 import { addBot } from '../server/sim/bots.js';
 import { addGold, addXp, buyback, levelAbility, respawnTime } from '../server/sim/economy.js';
 import { spawnNeutrals, spawnWave } from '../server/sim/creeps.js';
 import { Unit } from '../server/sim/unit.js';
-import { arena, events, giveOrder, run } from './helpers.js';
+import { HOME, MID, arena, events, giveOrder, run } from './helpers.js';
 
 test('heroes walk around obstacles and arrive', () => {
   const w = arena(['aldric']);
   const u = w.heroes[0];
-  giveOrder(w, u, { type: 'move', x: 1950, y: 3400 });
+  giveOrder(w, u, { type: 'move', x: 2190, y: 4000 });
   run(w, 40);
-  assert.ok(Math.hypot(u.x - 1950, u.y - 3400) < 15, `at ${u.x},${u.y}`);
+  assert.ok(Math.hypot(u.x - 2190, u.y - 4000) < 15, `at ${u.x},${u.y}`);
 });
 
-/** Creeps that stand still and do nothing, at places relative to (5000, 5000). */
+/** Creeps that stand still and do nothing, at places relative to the middle of the map. */
 function dummies(w, places) {
   return places.map(([dx, dy]) => {
-    const [x, y] = [5000 + dx, 5000 + dy];
+    const [x, y] = [MID + dx, MID + dy];
     const c = new Unit(w, { kind: K.NEUTRAL, type: 'imp', team: 2, x, y, radius: 21, base: { hp: 1e6 } });
     Object.assign(c, { home: [x, y], awake: false, think: Infinity, camp: { id: -1, units: [c], x, y } });
     return w.addUnit(c);
@@ -38,12 +38,12 @@ test('heroes walk around creeps instead of getting stuck on them', () => {
   for (const [name, places] of Object.entries(forms)) {
     const w = arena(['aldric']);
     const u = w.heroes[0];
-    Object.assign(u, { x: 4700, y: 5000 });
+    Object.assign(u, { x: MID - 300, y: MID });
     const creeps = dummies(w, places);
     let overlap = 0;
-    giveOrder(w, u, { type: 'move', x: 5400, y: 5000 });
+    giveOrder(w, u, { type: 'move', x: MID + 400, y: MID });
     run(w, 3.5, () => { for (const c of creeps) overlap = Math.max(overlap, u.radius + c.radius - Math.hypot(u.x - c.x, u.y - c.y)); });
-    assert.ok(Math.hypot(u.x - 5400, u.y - 5000) < 15, `${name}: stuck at ${u.x.toFixed()},${u.y.toFixed()}`);
+    assert.ok(Math.hypot(u.x - MID - 400, u.y - MID) < 15, `${name}: stuck at ${u.x.toFixed()},${u.y.toFixed()}`);
     assert.ok(overlap < 8, `${name}: stands ${overlap.toFixed(1)} inside a creep`);
   }
 });
@@ -51,18 +51,18 @@ test('heroes walk around creeps instead of getting stuck on them', () => {
 test('two heroes who walk straight into each other get past', () => {
   const w = arena(['aldric'], ['korgath']);
   const [a, b] = w.heroes;
-  Object.assign(a, { x: 4700, y: 5000 });
-  Object.assign(b, { x: 5300, y: 5000 });
-  giveOrder(w, a, { type: 'move', x: 5300, y: 5000 });
-  giveOrder(w, b, { type: 'move', x: 4700, y: 5000 });
+  Object.assign(a, { x: MID - 300, y: MID });
+  Object.assign(b, { x: MID + 300, y: MID });
+  giveOrder(w, a, { type: 'move', x: MID + 300, y: MID });
+  giveOrder(w, b, { type: 'move', x: MID - 300, y: MID });
   run(w, 4);
-  assert.ok(Math.hypot(a.x - 5300, a.y - 5000) < 15 && Math.hypot(b.x - 4700, b.y - 5000) < 15, `${a.x.toFixed()} and ${b.x.toFixed()}`);
+  assert.ok(Math.hypot(a.x - MID - 300, a.y - MID) < 15 && Math.hypot(b.x - MID + 300, b.y - MID) < 15, `${a.x.toFixed()} and ${b.x.toFixed()}`);
 });
 
 test('a melee hero reaches a creep that stands behind others', () => {
   const w = arena(['aldric']);
   const u = w.heroes[0];
-  Object.assign(u, { x: 4600, y: 5000 });
+  Object.assign(u, { x: MID - 400, y: MID });
   const [far] = dummies(w, [[260, 0], [0, -60], [0, 0], [0, 60]]);
   giveOrder(w, u, { type: 'attack', t: far });
   run(w, 5);
@@ -72,9 +72,9 @@ test('a melee hero reaches a creep that stands behind others', () => {
 test('walking onto a spot where a creep stands ends next to it', () => {
   const w = arena(['aldric']);
   const u = w.heroes[0];
-  Object.assign(u, { x: 4700, y: 5000 });
+  Object.assign(u, { x: MID - 300, y: MID });
   const [c] = dummies(w, [[0, 0]]);
-  giveOrder(w, u, { type: 'move', x: 5000, y: 5000 });
+  giveOrder(w, u, { type: 'move', x: MID, y: MID });
   run(w, 3);
   assert.equal(u.order, null);
   assert.ok(Math.hypot(u.x - c.x, u.y - c.y) < 60);
@@ -83,12 +83,12 @@ test('walking onto a spot where a creep stands ends next to it', () => {
 test('queued orders run one after another, stop clears them', () => {
   const w = arena(['aldric']);
   const u = w.heroes[0];
-  giveOrder(w, u, { type: 'move', x: 5200, y: 5000 });
-  giveOrder(w, u, { type: 'move', x: 5200, y: 4700 }, true);
+  giveOrder(w, u, { type: 'move', x: MID + 200, y: MID });
+  giveOrder(w, u, { type: 'move', x: MID + 200, y: MID - 300 }, true);
   run(w, 4);
-  assert.ok(Math.hypot(u.x - 5200, u.y - 4700) < 15);
-  giveOrder(w, u, { type: 'move', x: 4000, y: 6000 });
-  giveOrder(w, u, { type: 'move', x: 5000, y: 5000 }, true);
+  assert.ok(Math.hypot(u.x - MID - 200, u.y - MID + 300) < 15);
+  giveOrder(w, u, { type: 'move', x: MID - 1000, y: MID + 1000 });
+  giveOrder(w, u, { type: 'move', x: MID, y: MID }, true);
   giveOrder(w, u, { type: 'stop' });
   const { x } = u;
   run(w, 1);
@@ -315,6 +315,19 @@ test('losing a tower makes fortification ready again, for that team only', () =>
   assert.ok(w.glyph(0) && w.glyph(1));
 });
 
+test('the map is the same for both sides, and every open place on it can be reached', () => {
+  const { tiles, nav, trees } = buildMap();
+  assert.ok(tiles.every((t, i) => t === tiles[tiles.length - 1 - i]), 'the other half is the same, turned around');
+  assert.ok(trees.length > 2000 && trees.length < 2400, `${trees.length} trees, about as many as in Dota`);
+  const todo = [(CELLS / 2) * CELLS + CELLS / 2];
+  const seen = new Set(todo);
+  for (const i of todo) for (const k of [i - 1, i + 1, i - CELLS, i + CELLS]) if (!nav[k] && !seen.has(k)) seen.add(k) && todo.push(k);
+  assert.equal(seen.size, nav.filter((v) => !v).length, 'nobody can be trapped');
+  for (const [x, y] of [...HERO_SPAWNS, ...CAMPS.map((c) => [c.x, c.y]), ...RUNE_SPOTS.power, ...RUNE_SPOTS.bounty, ...BOSS_PITS.map((p) => [p.x, p.y])]) {
+    assert.ok(seen.has(Math.floor(y / CELL) * CELLS + Math.floor(x / CELL)), `${x}, ${y} is open`);
+  }
+});
+
 test('fog of war: distance, trees and high ground limit vision', () => {
   const w = arena(['aldric'], ['korgath']);
   const [a, b] = w.heroes;
@@ -324,21 +337,21 @@ test('fog of war: distance, trees and high ground limit vision', () => {
     w.vision.update(w);
     return w.vision.canSee(team, team === 0 ? b : a);
   };
-  assert.ok(!sees(0, [4500, 7450], [5500, 2550]), 'too far away');
-  assert.ok(!sees(1, [2250, 6050], [1000, 5900]), 'trees block the view into the jungle');
-  assert.ok(sees(1, [1050, 5300], [1000, 5900]), 'open lane');
-  assert.ok(!sees(1, [1500, 8000], [2900, 7100]), 'cannot look up into the base');
-  assert.ok(sees(0, [1900, 8000], [2900, 7100]), 'but the base can look down');
-  assert.ok(sees(0, [4500, 7450], [4600, 7500]));
+  assert.ok(!sees(0, [5380, 9060], [6620, 2940]), 'too far away');
+  assert.ok(!sees(1, [2250, 4600], [1000, 4600]), 'trees block the view into the jungle');
+  assert.ok(sees(1, [1050, 6300], [1000, 6900]), 'open lane');
+  assert.ok(!sees(1, [1500, 10000], [2900, 9100]), 'cannot look up into the base');
+  assert.ok(sees(0, [1900, 10000], [2900, 9100]), 'but the base can look down');
+  assert.ok(sees(0, [5380, 9060], [5480, 9110]));
   giveOrder(w, a, { type: 'attack', t: b });
   run(w, 0.3);
   assert.equal(a.order?.type, 'attack');
 });
 
 test('high ground: nobody looks up from the river, and ranged attacks uphill can miss', () => {
-  const RIVER = [3450, 4150];
-  const LAND = [3150, 4150];
-  const spots = [[RIVER, 0], [LAND, 1], [[1500, 8000], 2], [[6550, 5850], 0], [[6850, 5850], 1], [[8500, 2000], 2]];
+  const RIVER = [4200, 4900];
+  const LAND = [3900, 4900];
+  const spots = [[RIVER, 0], [LAND, 1], [[1500, 10000], 2], [[7800, 7100], 0], [[8100, 7100], 1], [[10500, 2000], 2]];
   for (const [[x, y], level] of spots) assert.equal(levelAt(x, y), level, `level at ${x}, ${y}`);
 
   const w = arena(['boltz', 'aldric'], ['korgath']);
@@ -377,14 +390,15 @@ test('high ground: nobody looks up from the river, and ranged attacks uphill can
 test('neutral camps wake up, chase and go home again', () => {
   const w = arena(['aldric']);
   const u = w.heroes[0];
-  Object.assign(u, { x: 3500, y: 8900 });
   spawnNeutrals(w);
-  const camp = w.camps.find((c) => c.x === 3550 && c.y === 8200);
+  const [camp] = w.camps;
+  Object.assign(u, { x: camp.x - 50, y: camp.y + 700 });
+  w.vision.update(w);
   assert.ok(camp.units.length >= 3);
   giveOrder(w, u, { type: 'attack', t: camp.units[0] });
   run(w, 5);
   assert.ok(camp.units.some((n) => n.awake) || camp.units.length < 3);
-  Object.assign(u, { x: 800, y: 9200, order: null });
+  Object.assign(u, { x: HOME[0], y: HOME[1], order: null });
   run(w, 20);
   for (const n of camp.units) assert.ok(!n.awake && Math.hypot(n.x - n.home[0], n.y - n.home[1]) < 60, 'back home');
 });
@@ -392,10 +406,10 @@ test('neutral camps wake up, chase and go home again', () => {
 test('neutral camps leave a hero in peace who only walks past', () => {
   const w = arena(['aldric', 'boltz']);
   const [u, other] = w.heroes;
-  Object.assign(other, { x: 800, y: 9200 });
-  Object.assign(u, { x: 3500, y: 8900 });
+  Object.assign(other, { x: HOME[0], y: HOME[1] });
   spawnNeutrals(w);
-  const camp = w.camps.find((c) => c.x === 3550 && c.y === 8200);
+  const [camp] = w.camps;
+  Object.assign(u, { x: camp.x - 50, y: camp.y + 700 });
   const { hp } = u;
   const [x, y] = camp.units[0].home;
   giveOrder(w, u, { type: 'move', x: x + 70, y: y + 70 });
@@ -408,7 +422,7 @@ test('neutral camps leave a hero in peace who only walks past', () => {
   giveOrder(w, other, { type: 'attack', t: camp.units[0] });
   run(w, 1.5);
   assert.ok(camp.units.some((n) => n.awake), 'awake');
-  Object.assign(other, { x: 800, y: 9200, order: null });
+  Object.assign(other, { x: HOME[0], y: HOME[1], order: null });
   Object.assign(u, { order: null, idleSince: 1e9 });
   run(w, 4);
   assert.ok(u.hp >= hp, 'the one who did nothing is not hurt');

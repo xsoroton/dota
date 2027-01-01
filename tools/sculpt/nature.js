@@ -190,7 +190,7 @@ export function dusk_shroom() {
 
 // --- rocks -------------------------------------------------------------------------------------------------------------
 
-const ROCK = { rock: ['#827f77', { pat: 'stone' }], hewn: ['#8d8a80', { pat: 'hewn' }], basalt: ['#3a3444', { pat: 'hewn' }], dark: ['#6a685f', { pat: 'stone' }], moss: ['#6f9a38', { pat: 'leaf' }], ash: ['#4a4456', { pat: 'stone' }], ash2: ['#37323f', { pat: 'stone' }], gold: ['#c9a04a', { pat: 'metal', rough: 0.45 }], ember: ['#ff6a2a', { glow: 0.8 }], violet: ['#a86aff', { pat: 'crystal', glow: 0.4 }], blue: ['#6ae0ff', { pat: 'crystal', glow: 0.4 }], lichen: ['#6a3f63', { pat: 'leaf' }] };
+const ROCK = { rock: ['#827f77', { pat: 'stone' }], hewn: ['#8d8a80', { pat: 'hewn' }], basalt: ['#3a3444', { pat: 'hewn' }], dark: ['#6a685f', { pat: 'stone' }], moss: ['#6f9a38', { pat: 'leaf' }], ash: ['#4a4456', { pat: 'stone' }], ash2: ['#37323f', { pat: 'stone' }], gold: ['#c9a04a', { pat: 'metal', rough: 0.45 }], ember: ['#ff6a2a', { glow: 0.8 }], blue: ['#6ae0ff', { pat: 'crystal', glow: 0.4 }], lichen: ['#6a3f63', { pat: 'leaf' }] };
 function stone(id, h, grid, tris, build) {
   const m = new Model(id, { height: h, dark: 0.74, light: 1.08 });
   m.materials(ROCK);
@@ -200,17 +200,14 @@ function stone(id, h, grid, tris, build) {
   Object.assign(m.info, { rig: 'prop', top: h });
   return m;
 }
-const crags = (m, rng, mat, list) => m.part({ mat, name: 'rock', detail: 0.9 }, list.map(([x, z, r, h, n = 6]) => ['root', crag([x, h * 1.55, z], -14, r * 1.25, n, rng, rng() * 6)]));
-/** Cliffs of Dawn: broken blocks, one above the other, with moss wherever rain and dust can settle. */
-const wall = (m, rng, list) => {
-  m.part({ mat: 'rock', k: 0.7, name: 'rock' }, list.flatMap(([x, z, r, h]) => [0.42, 0.78, 1].map((t, i) => {
+/** Cliffs: broken blocks, one above the other, with moss wherever rain and dust can settle. On those of Dusk there is only dust. */
+const wall = (m, rng, list, { mat, steps, cut, moss, pale }) => {
+  m.part({ mat, k: 0.7, name: 'rock' }, list.flatMap(([x, z, r, h]) => steps.map((t, i) => {
     const q = r * (1.06 - i * 0.14);
     const y = h * t;
     const at = [x + (rng() - 0.5) * 12 * i, z + (rng() - 0.5) * 12 * i];
-    return ['root', facet(ell([at[0], y - h * 0.3, at[1]], [q * 1.2, h * 0.36, q * 1.05], [(rng() - 0.5) * 24, rng() * 360, (rng() - 0.5) * 24]), 13, 0.42, rng)];
+    return ['root', facet(ell([at[0], y - h * 0.3, at[1]], [q * 1.2, h * 0.36, q * 1.05], [(rng() - 0.5) * 24, rng() * 360, (rng() - 0.5) * 24]), 13, cut, rng)];
   })));
-  const moss = rgb('#46562c');
-  const pale = rgb('#978e7d');
   m.tone = (p, n, mat) => {
     const f = noise3(p[0] / 17, p[1] / 17, p[2] / 17, 9);
     const g = min(1, max(0, (n[1] - 0.6 + (f - 0.5) * 1.1) * 4));
@@ -218,10 +215,12 @@ const wall = (m, rng, list) => {
     return mix(mix(mat.c, pale, layer * 0.45), moss.map((v) => v * (0.8 + 0.4 * f)), g);
   };
 };
-export const dawn_cliff1 = () => stone('dawn_cliff1', 190, 4.8, 1100, (m, rng) => wall(m, rng, [[0, 0, 66, 128], [48, 28, 46, 82], [-44, 34, 48, 104], [12, -44, 50, 152]]));
-export const dawn_cliff2 = () => stone('dawn_cliff2', 170, 4.8, 1100, (m, rng) => wall(m, rng, [[-8, 4, 64, 104], [44, -22, 50, 140], [-40, -34, 50, 124], [22, 46, 44, 66]]));
-export const dusk_cliff1 = () => stone('dusk_cliff1', 210, 5.2, 900, (m, rng) => { crags(m, rng, 'ash', [[0, 0, 56, 112], [46, 24, 38, 70], [-42, 30, 40, 84], [12, -44, 42, 122]]); });
-export const dusk_cliff2 = () => stone('dusk_cliff2', 200, 5.2, 900, (m, rng) => { crags(m, rng, 'ash', [[-10, 6, 54, 94], [42, -22, 42, 116], [-40, -34, 38, 80], [24, 44, 34, 56]]); m.geo({ mat: 'violet', bone: 'root' }, ...[[34, 34, 34, 7, 30], [44, 30, 22, 5, 50], [26, 44, 20, 5, 16]].map(([x, z, l, r, t]) => place(shard(l, r, { sides: 5, seed: l }), { at: [x, 34, z], rot: [14, 0, -t] }))); });
+const DAWN = { mat: 'rock', steps: [0.42, 0.78, 1], cut: 0.42, moss: rgb('#46562c'), pale: rgb('#978e7d') };
+const DUSK = { mat: 'ash', steps: [0.36, 0.74, 1], cut: 0.47, moss: rgb('#5b4b42'), pale: rgb('#7a727f') };
+export const dawn_cliff1 = () => stone('dawn_cliff1', 190, 4.8, 1100, (m, rng) => wall(m, rng, [[0, 0, 66, 128], [48, 28, 46, 82], [-44, 34, 48, 104], [12, -44, 50, 152]], DAWN));
+export const dawn_cliff2 = () => stone('dawn_cliff2', 170, 4.8, 1100, (m, rng) => wall(m, rng, [[-8, 4, 64, 104], [44, -22, 50, 140], [-40, -34, 50, 124], [22, 46, 44, 66]], DAWN));
+export const dusk_cliff1 = () => stone('dusk_cliff1', 180, 4.8, 1100, (m, rng) => wall(m, rng, [[-8, 2, 76, 132], [52, -34, 46, 92], [56, 36, 40, 58], [-44, 52, 36, 42]], DUSK));
+export const dusk_cliff2 = () => stone('dusk_cliff2', 180, 4.8, 1100, (m, rng) => wall(m, rng, [[24, -14, 66, 146], [-42, 14, 58, 104], [32, 50, 42, 64], [-26, -52, 36, 50]], DUSK));
 export const rock1 = () => stone('rock1', 40, 2.4, 260, (m, rng) => m.part({ mat: 'rock', k: 0.5 }, [['root', facet(ell([0, 10, 0], [30, 24, 24]), 16, 0.24, rng)], ['root', facet(ell([24, 4, 12], [15, 12, 14]), 12, 0.26, rng)]]));
 export const rock2 = () => stone('rock2', 52, 2.6, 260, (m, rng) => m.part({ mat: 'dark', k: 0.5 }, [['root', facet(ell([0, 15, 0], [22, 34, 20], [8, 0, -10]), 16, 0.24, rng)], ['root', facet(ell([-20, 6, 8], [16, 14, 15]), 12, 0.26, rng)], ['root', facet(ell([14, 4, -16], [13, 10, 13]), 12, 0.26, rng)]]));
 export const rock3 = () => stone('rock3', 22, 1.8, 200, (m, rng) => m.part({ mat: 'rock', k: 0.4 }, [['root', facet(ell([0, 4, 0], [16, 10, 13]), 12, 0.28, rng)], ['root', facet(ell([-17, 2, 6], [9, 6, 8]), 10, 0.28, rng)], ['root', facet(ell([12, 1, 12], [7, 5, 7]), 10, 0.28, rng)]]));
