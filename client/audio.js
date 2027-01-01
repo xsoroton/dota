@@ -51,6 +51,8 @@ export class Sound {
     this.said = { any: -99, order: -99, news: -99 };
     this.steps = 0;
     this.tick = 0;
+    this.match = null;
+    this.day = null;
     this.prepare();
   }
 
@@ -396,8 +398,20 @@ export class Sound {
   // --- every frame ----------------------------------------------------------------------------------------------------------------
 
   /** scene: 'lobby', 'match' or 'end' */
-  update(dt, scene) {
+  update(dt, scene, skipped = false) {
+    const match = scene === 'match' ? this.g.state : null;
+    const day = match?.global?.day;
+    // Joining or reconnecting creates a fresh state and establishes the current phase.
+    const changed = match === this.match && day != null && this.day != null && day !== this.day;
+    this.match = match;
+    this.day = day;
     if (!this.on) return;
+    if (changed && !skipped) {
+      const { x, y } = this.g.renderer.cam;
+      const call = day ? 'bird:rooster' : 'bird:kookaburra';
+      const side = random() < 0.5 ? -1 : 1;
+      this.play(call, { px: x + side * 450, py: y - 450 }, { bus: 'place' });
+    }
     this.heat = max(0, this.heat - dt * (0.09 + this.heat * 0.16));
     this.footsteps();
     this.tick += dt;

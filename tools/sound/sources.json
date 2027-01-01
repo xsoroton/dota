@@ -72,6 +72,20 @@
   "wind1": ["wind1", "Luke.RUSTLTD"],
   "wolf-monster-sound": ["Wolf Monster Sound", "CaveboyTup"]
  },
+ "public_domain": {
+  "laughing-kookaburra": {
+   "title": "Laughing Kookaburra",
+   "author": "Kuco",
+   "url": "https://commons.wikimedia.org/wiki/File:LaughingKookaburra.ogg",
+   "file": "https://upload.wikimedia.org/wikipedia/commons/c/ca/LaughingKookaburra.ogg"
+  },
+  "medium-rooster-crowing": {
+   "title": "Medium rooster crowing",
+   "author": "alys",
+   "url": "https://commons.wikimedia.org/wiki/File:Medium_rooster_crowing.ogg",
+   "file": "https://upload.wikimedia.org/wikipedia/commons/transcoded/0/0d/Medium_rooster_crowing.ogg/Medium_rooster_crowing.ogg.mp3"
+  }
+ },
  "github": {
   "vsco": {
    "title": "VSCO 2 Community Edition",

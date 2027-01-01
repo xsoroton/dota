@@ -81,6 +81,11 @@ Weapons, spells, beasts, footsteps, birds, wind and water, all from [OpenGameArt
 - [wind1](https://opengameart.org/content/wind1) by Luke.RUSTLTD
 - [Wolf Monster Sound](https://opengameart.org/content/wolf-monster-sound) by CaveboyTup
 
+## Public-domain recordings
+
+- [Laughing Kookaburra](https://commons.wikimedia.org/wiki/File:LaughingKookaburra.ogg) by Kuco
+- [Medium rooster crowing](https://commons.wikimedia.org/wiki/File:Medium_rooster_crowing.ogg) by alys
+
 ## Choir (MIT)
 
 The singers come from the SoundFont [MuseScore_General](https://ftp.osuosl.org/pub/musescore/soundfont/MuseScore_General/MuseScore_General.sf3), which asks for this notice:

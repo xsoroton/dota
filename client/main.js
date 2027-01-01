@@ -356,7 +356,7 @@ class Game {
       for (const ev of instant) hud.privateEvent(ev);
     }
     this.input.update(dt);
-    this.sound.update(dt, state.ended ? 'end' : 'match');
+    this.sound.update(dt, state.ended ? 'end' : 'match', skipped);
     fx.update(this.paused ? 0 : dt);
     hud.livePortrait(now);
     this.renderer.draw(this, dt);

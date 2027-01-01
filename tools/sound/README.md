@@ -16,7 +16,7 @@ python3 -m venv ~/.cache/lancients-sound/venv
 ~/.cache/lancients-sound/venv/bin/python -I tools/sound/fetch.py
 ```
 
-`fetch.py` downloads the recordings in [sources.json](sources.json), all free for any use, and checks that their pages still say so. For the voices, also:
+`fetch.py` downloads the recordings in [sources.json](sources.json), all free for any use, and checks the license on each OpenGameArt pack. For the voices, also:
 
 ```bash
 ~/.cache/lancients-sound/venv/bin/pip install qwen-tts faster-whisper onnxruntime torchaudio nvidia-cublas-cu12

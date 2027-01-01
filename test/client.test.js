@@ -237,6 +237,51 @@ test('every effect of the recipes is in the bank, complete and audible', () => {
   check('effects', effects, 8);
 });
 
+test('the map plays each bird call once at the matching day or night transition', async (t) => {
+  const { Sound } = await import('../client/audio.js');
+  const game = {
+    settings: { volume: 0.5 },
+    renderer: { cam: { x: 1000, y: 2000 } },
+    state: { global: null },
+  };
+  const sound = new Sound(game);
+  sound.ctx = { state: 'running' };
+  sound.music = { update() {} };
+  sound.places = { update() {} };
+  const played = t.mock.method(sound, 'play', () => {});
+  const snapshot = (day, scene = 'match', skipped = false) => {
+    game.state.global = { day };
+    sound.update(0.12, scene, skipped);
+  };
+
+  snapshot(1, 'lobby');
+  snapshot(0);
+  assert.equal(played.mock.callCount(), 0);
+  snapshot(1);
+  snapshot(1);
+  snapshot(0);
+  snapshot(0);
+  assert.deepEqual(played.mock.calls.map(({ arguments: [name, , { bus }] }) => [name, bus]), [
+    ['bird:rooster', 'place'],
+    ['bird:kookaburra', 'place'],
+  ]);
+  for (const { arguments: [, source] } of played.mock.calls) {
+    assert.ok(Number.isFinite(source?.px) && Number.isFinite(source?.py));
+  }
+
+  game.state = { global: { day: 1 } };
+  sound.update(0.12, 'match');
+  snapshot(0, 'end');
+  snapshot(0);
+  game.settings.volume = 0;
+  snapshot(1);
+  game.settings.volume = 0.5;
+  snapshot(1);
+  snapshot(0, 'match', true);
+  snapshot(0);
+  assert.equal(played.mock.callCount(), 2);
+});
+
 test('every active ability has a sound of its own', () => {
   for (const [id, a] of Object.entries(ABILITIES)) if (a.target !== 'passive' && !a.passive) assert.ok(EFFECTS[`cast:${id}`], id);
 });

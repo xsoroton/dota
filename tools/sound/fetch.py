@@ -98,6 +98,16 @@ def pack(slug):
     return f"{slug}: {len(os.listdir(os.path.join(d, 'x')))} sounds"
 
 
+def recording(name, src):
+    """A single recording released into the public domain by its author."""
+    folder = os.path.join(DL, 'public-domain', name, 'x')
+    path = os.path.join(folder, name + os.path.splitext(src['file'])[1])
+    if not os.path.exists(path):
+        os.makedirs(folder, exist_ok=True)
+        get(src['file'], path)
+        return f"{src['title']}: 1 sound"
+
+
 def samples(kind, src):
     """The notes of an orchestra from a repository on GitHub."""
     tree = json.loads(get(f"https://api.github.com/repos/{src['repo']}/git/trees/{src['branch']}?recursive=1"))['tree']
@@ -260,9 +270,11 @@ def shelf():
     book = os.path.join(LIB, 'index.json')
     index = json.load(open(book)) if os.path.exists(book) else {}
     jobs = []
-    for kind in ('vsco', 'vcsl', 'choir', 'oga'):
+    for kind in ('vsco', 'vcsl', 'choir', 'oga', 'public-domain'):
         base = os.path.join(DL, kind)
-        for d in sorted(os.listdir(base)) if kind == 'oga' else ['']:
+        if not os.path.isdir(base):
+            continue
+        for d in sorted(os.listdir(base)) if kind in ('oga', 'public-domain') else ['']:
             folder = os.path.join(base, d, 'x') if d else base
             jobs += [(os.path.join(folder, f), f'{d or kind}/{clean(os.path.splitext(f)[0])}') for f in sorted(os.listdir(folder)) if f.lower().endswith(AUDIO)]
     jobs = [j for j in jobs if j[1] not in index]
@@ -301,7 +313,10 @@ if __name__ == '__main__':
     os.makedirs(LIB, exist_ok=True)
     if sys.argv[1:] != ['shelf']:
         with ThreadPoolExecutor(6) as many:
-            jobs = [many.submit(pack, s) for s in SOURCES['opengameart']] + [many.submit(samples, k, s) for k, s in SOURCES['github'].items()] + [many.submit(choir, SOURCES['soundfont'])]
+            jobs = [many.submit(pack, s) for s in SOURCES['opengameart']]
+            jobs += [many.submit(recording, k, s) for k, s in SOURCES['public_domain'].items()]
+            jobs += [many.submit(samples, k, s) for k, s in SOURCES['github'].items()]
+            jobs.append(many.submit(choir, SOURCES['soundfont']))
             for j in jobs:
                 if j.result():
                     print(j.result(), flush=True)
