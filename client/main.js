@@ -1,4 +1,5 @@
 // Entry point: wires network, state, renderer and interface together and runs the frame loop.
+import { wear } from './looks.js';
 import { HEROES } from '/shared/heroes.js';
 import { TEAM_NAMES } from '/shared/constants.js';
 import { MAPS, mapOf } from '/shared/map.js';
@@ -46,6 +47,9 @@ function loadSettings() {
   if (!out.name) out.name = `${NAMES[Math.floor(Math.random() * NAMES.length)]} ${Math.floor(Math.random() * 90 + 10)}`;
   return out;
 }
+
+/** Every hero of a match appears as chosen for it. */
+const dressAll = (players) => { for (const p of players) wear(p.hero, p.look); };
 
 class Game {
   constructor() {
@@ -207,6 +211,7 @@ class Game {
       players: (m) => {
         if (!this.state) return;
         this.state.players = m.players;
+        dressAll(m.players);
         this.hud.setPlayers();
       },
       pause: (m) => {
@@ -226,6 +231,7 @@ class Game {
   }
 
   enterMatch(m) {
+    dressAll(m.players); // before anything of the match is drawn
     const again = this.state && !this.state.ended && this.state.team === m.team && this.state.you === m.you;
     this.state = new GameState(m);
     this.state.demo = m.demo ?? null;

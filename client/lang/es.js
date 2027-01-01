@@ -773,4 +773,15 @@ export default {
   'Glaives bounce through whole waves, moonlight does the rest.': 'Sus gujas rebotan por oleadas enteras; la luz de la luna hace el resto.',
   'Heals his friends, curses his enemies and holds them down while his ward does the rest.': 'Cura a sus amigos, maldice a sus enemigos y los retiene mientras su tótem hace el resto.',
   'Two heads, two tempers. One lays down ice to catch the enemy, the other one sets it all on fire.': 'Dos cabezas, dos caracteres. Una tiende hielo para atrapar al enemigo y la otra le prende fuego a todo.',
+
+  // --- The looks of heroes who have more than one (shared/looks.js), and the texts of the first Drow Ranger
+  'Appearance': 'Apariencia',
+  'Warlord': 'Caudillo',
+  'Ex-convict': 'Expresidiario',
+  'Marksman': 'Tirador',
+  'Paratrooper': 'Paracaidista',
+  'Ranger': 'Guardabosques',
+  'Machine gunner': 'Ametralladora',
+  'Looses a volley of arrows in a cone, hitting every enemy for {pct}% attack damage and slowing them by 40% for 1.5s.': 'Dispara una andanada de flechas en cono: cada enemigo recibe un {pct} % del daño de ataque y queda ralentizado un 40 % durante 1.5 s.',
+  'Slows with every arrow and silences spellcasters. Keep enemies at a distance.': 'Ralentiza con cada flecha y silencia a los hechiceros. Mantén lejos a los enemigos.',
 };

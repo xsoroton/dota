@@ -5,6 +5,8 @@ import { ABILITIES } from '/shared/heroes.js';
 import { T } from '/shared/map.js';
 import { GUNNER_PULSES, GUNNER_SWEEP } from './gunner-burst.js';
 import { OVERLAP, bank, forget } from './sound/bank.js';
+import { artOf, drawnShot, isClassic } from './looks.js';
+import { CLASSIC_LINES } from './sound/classic-lines.js';
 import { LINES } from './sound/lines.js';
 
 const { min, max, hypot, random, floor } = Math;
@@ -25,7 +27,7 @@ const HERO = {
 const FALLS = { tallow: 'mat:bone', witch_doctor: 'mat:wood', hopscotch: 'die:cat' };
 /** What a missile sounds like when it arrives. */
 export const IMPACT = {
-  bullet: 'bullet', snipe: 'bullet', arrow: 'arrow', frostarrow: 'frost', frost: 'frost', fire: 'fire', shadow: 'shadow', creepbolt: 'spark', boulder: 'boulder', tower: 'tower', fountain: 'frost', dagger: 'dagger', feather: 'claw', hammer: 'storm',
+  frostarrow_classic: 'frost', bullet: 'bullet', snipe: 'bullet', arrow: 'arrow', frostarrow: 'frost', frost: 'frost', fire: 'fire', shadow: 'shadow', creepbolt: 'spark', boulder: 'boulder', tower: 'tower', fountain: 'frost', dagger: 'dagger', feather: 'claw', hammer: 'storm',
   bomb: 'bomb', plague: 'plague', spark: 'spark', venom: 'venom', toxin: 'venom', glaive: 'glaive', spirit: 'spirit', wardshot: 'wardshot', twinbreath: 'twinbreath',
 };
 const USE = {
@@ -124,7 +126,11 @@ export class Sound {
   /** Start with the first sight of the page, long before the first click allows sound. Whoever plays without sound is spared the download. */
   prepare() {
     if (this.effects || !globalThis.OfflineAudioContext || this.g.settings.volume <= 0) return;
-    this.effects = bank('effects');
+    // classic.bank: what the first looks of some heroes sound like, kept from before their later ones replaced it
+    this.effects = Promise.all([bank('effects'), bank('classic')]).then(([a, b]) => a && {
+      list: { sounds: { ...a.list.sounds, ...b?.list.sounds } },
+      clip: (key) => (b?.has(key) ? b : a).clip(key),
+    });
     this.music = new Music(this);
     this.music.load('theme');
     this.effects.then(async (b) => {
@@ -238,12 +244,16 @@ export class Sound {
       }
       case 'k': {
         const u = unit(ev[1]);
-        if (!u || ev[2] === 'multishot') break; // The volley event times the Maxim burst to the muzzle flashes.
+        if (!u || (ev[2] === 'multishot' && !isClassic('sylara'))) break; // The volley event times the Maxim burst to the muzzle flashes.
         this.play(`cast:${ev[2]}`, u);
         break;
       }
       case 'iu': this.play(`item:${USE[ev[2]] ?? ev[2]}`, unit(ev[1])); break;
-      case 'p': this.shot(ev[2], unit(ev[3]) ?? { px: ev[6], py: ev[7] }); break;
+      case 'p': {
+        const src = unit(ev[3]);
+        this.shot(src?.type === 'sylara' ? drawnShot(ev[2]) : ev[2], src ?? { px: ev[6], py: ev[7] });
+        break;
+      }
       case 'l': this.play(`line:${ev[2]}`, { px: ev[3], py: ev[4] }); break;
       case 'pe': {
         const p = fx.projectiles.get(ev[1]);
@@ -275,7 +285,8 @@ export class Sound {
     if (sprite === 'frostarrow') {
       this.play('shot:bullet', source);
       this.play('shot:frost', source, { gain: 0.65 });
-    } else this.play(`shot:${sprite}`, source);
+    } else if (sprite === 'frostarrow_classic') this.play('shot:frostarrow_classic', source);
+    else this.play(`shot:${sprite}`, source);
   }
 
   /** The Maxim sweeps for three tenths of a second. */
@@ -291,7 +302,7 @@ export class Sound {
   swing(u, t, point) {
     if (!u || u.isBuilding) return;
     if (u.isHero) {
-      const how = HERO[u.type]?.[0];
+      const how = HERO[artOf(u.type)]?.[0] ?? HERO[u.type]?.[0];
       if (how) this.play(`swing:${how}`, u, { delay: max(0, point - 0.13) });
       return;
     }
@@ -360,11 +371,12 @@ export class Sound {
     const at = this.where(mine ? null : u, 1.1);
     if (!at) return;
     const cry = what[0] === '<';
-    const list = LINES[u.type]?.[what];
+    const who = artOf(u.type);
+    const list = (CLASSIC_LINES[who] ?? LINES[who])?.[what];
     if (!cry && !list) return;
     const text = cry ? what : list[(this.said[u.type + what] = ((this.said[u.type + what] ?? floor(random() * 9)) + 1) % list.length)];
     this.said.any = now;
-    this.voice(u.type, text).then((rec) => {
+    this.voice(who, text).then((rec) => {
       if (!rec || performance.now() / 1000 - now > 0.6) return;
       this.start(rec, { vol: at[0] * gain * (mine ? 1 : 0.8), pan: at[1], far: at[2], wet: 0.1, bus: 'voice' });
       if (!cry) this.g.fx?.speech(u.id, text, max(1.7, rec.seconds + 0.9));
@@ -374,12 +386,13 @@ export class Sound {
   /** In the lobby: the hero you look at introduces itself. */
   greet(hero) {
     if (!this.on || !this.g.settings.talk) return;
-    const list = LINES[hero]?.start;
+    const who = artOf(hero);
+    const list = (CLASSIC_LINES[who] ?? LINES[who])?.start;
     if (!list) return;
     const text = list[floor(random() * list.length)];
     this.hello?.src.stop();
     this.greeting = text;
-    this.voice(hero, text).then((rec) => { if (rec && this.greeting === text) this.hello = this.start(rec, { vol: 0.9, wet: 0.2, bus: 'voice', delay: 0.12 }); });
+    this.voice(who, text).then((rec) => { if (rec && this.greeting === text) this.hello = this.start(rec, { vol: 0.9, wet: 0.2, bus: 'voice', delay: 0.12 }); });
   }
 
   /** A line or a cry of a hero, or of the announcer. Of cries there are several: '<huh>.0', '<huh>.1' ... */

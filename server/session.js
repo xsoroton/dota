@@ -31,6 +31,7 @@ export class Session {
       settings: speedRules(SPEEDS[speed] ?? SPEEDS.quick, map),
       players: seats.map((q, i) => ({ id: i, name: q.name, team: q.team, hero: q.hero })),
     });
+    this.looks = seats.map((q) => q.look ?? 0); // only the pages care, the rules know nothing of them
     this.speed = speed;
     this.onEnd = onEnd;
     this.views = [null, null, null];
@@ -128,7 +129,7 @@ export class Session {
   // --- clients --------------------------------------------------------------------------------------
 
   playerList() {
-    return this.world.players.map((p, i) => ({ id: i, name: p.name, team: p.team, hero: p.heroId, bot: p.brain ? this.slots[i].diff : null }));
+    return this.world.players.map((p, i) => ({ id: i, name: p.name, team: p.team, hero: p.heroId, look: this.looks[i], bot: p.brain ? this.slots[i].diff : null }));
   }
 
   /** Connect a client: back to its own hero if it had one, otherwise as spectator. */

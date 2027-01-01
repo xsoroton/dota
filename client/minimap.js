@@ -1,4 +1,5 @@
 // The minimap: terrain, fog, units, pings and the camera frame. Clicks give orders or move the camera.
+import { artOf } from './looks.js';
 import { F, K } from '/shared/constants.js';
 import { RUNES } from '/shared/buffs.js';
 import { TAU, alpha, makeCanvas } from './draw.js';
@@ -63,7 +64,7 @@ export class Minimap {
 
   /** The face of a hero in a coloured ring, cut out once. r: how large */
   face(id, r, color) {
-    const key = `${id} ${r} ${color}`;
+    const key = `${artOf(id)} ${r} ${color}`;
     let cv = this.faces.get(key);
     if (!cv) {
       cv = makeCanvas(r * 2 + 4);

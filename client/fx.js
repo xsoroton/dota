@@ -4,6 +4,7 @@ import { TAU, alpha, bolt, circle, drawIcon, ellipse, freeSpot, glow, poly, shad
 import { GUNNER_PULSES, GUNNER_SWEEP } from './gunner-burst.js';
 import { gunnerMuzzle } from './gunner.js';
 import { tr } from './lang.js';
+import { drawnShot, isClassic } from './looks.js';
 import { ORIGINAL_FX, ORIGINAL_LINES, ORIGINAL_MISSILES } from './originals2d.js';
 import { HERO_SCALE } from './sprites.js';
 
@@ -13,6 +14,7 @@ const MAX_PARTICLES = 900;
 const PROJ = {
   bullet: { c: '#ffe0a0', r: 5, trail: 1 }, arrow: { c: '#e8e0c8', shape: 'arrow' }, frostarrow: { c: '#8fe0ff', r: 5, trail: 1 },
   frost: { c: '#9fe0ff', r: 9, glow: 1, trail: 1 }, fire: { c: '#ff8a30', r: 10, glow: 1, trail: 1 }, shadow: { c: '#c070ff', r: 9, glow: 1, trail: 1 },
+  frostarrow_classic: { c: '#8fe0ff', shape: 'arrow', trail: 1, glow: 1 },
   creepbolt: { c: '#d8ff9a', r: 6, glow: 1 }, boulder: { c: '#8a8074', shape: 'rock' }, feather: { c: '#d0b8f0', shape: 'arrow' },
   tower: { c: '#ffc060', r: 13, glow: 1, trail: 2 }, fountain: { c: '#ffffff', r: 12, glow: 1, trail: 2 }, hammer: { c: '#7fb8ff', shape: 'hammer', glow: 1, trail: 2 },
   snipe: { c: '#ff6a4a', r: 11, glow: 1, trail: 3 }, dagger: { c: '#aab4ff', shape: 'dagger', glow: 1, trail: 1 },
@@ -138,12 +140,13 @@ export class Effects {
         const [, id, sprite, src, target, speed, x, y, crit] = ev;
         const s = this.unit(src);
         const own = s && !s.isBuilding && Math.hypot(s.px - x, s.py - y) < 120; // otherwise it has bounced off somebody else
-        const cold = sprite === 'frostarrow';
-        const gun = own && s.type === 'sylara' && (cold || sprite === 'bullet') && !s.has(F.HEX);
+        const shot = s?.type === 'sylara' ? drawnShot(sprite) : sprite; // the first Drow Ranger has a bow
+        const cold = shot === 'frostarrow';
+        const gun = own && s.type === 'sylara' && (cold || shot === 'bullet') && !s.has(F.HEX);
         const a = s?.angle ?? 0;
         const [ox, oy] = gun ? flatMuzzle(s.px, s.py - (s.air ?? 0), a, { windup: 1 }) : own ? [s.px + Math.cos(a) * 34, s.py + Math.sin(a) * 34] : [x, y];
         if (s?.type === 'death_ward') s.atk = { t: st.rt, point: 0, interval: 400, target }; // it has no blow of its own
-        this.projectiles.set(id, { sprite, target, speed, x: ox, y: oy, a: gun ? a : 0, gun, crit, age: 0 });
+        this.projectiles.set(id, { sprite: shot, target, speed, x: ox, y: oy, a: gun ? a : 0, gun, crit, age: 0 });
         if (gun) {
           this.anim(0.13, (c, k) => muzzleFlare(c, ox, oy, a, k, cold));
           const [bx, by] = flatMuzzle(s.px, s.py - (s.air ?? 0), a, { windup: 1 }, 53);
@@ -558,6 +561,41 @@ function hookHead(c, x, y, a) {
 
 // --- one entry per server-side effect name -----------------------------------------------------------------------
 
+/** The spells as they looked with a hero's first figure. */
+const FIRST = {
+  blood(e, x, y) { e.burst(x, y, 20, 170, { c: '#d02030', add: false }); },
+  volley(e, x, y, p) {
+    for (let i = 0; i < 11; i++) {
+      const a = p.a - p.h + (i / 10) * p.h * 2;
+      e.anim(p.r / 1900, (c, k) => {
+        c.save();
+        c.translate(x + Math.cos(a) * p.r * k, y + Math.sin(a) * p.r * k);
+        glow(c, 0, 0, 26, '#8fe0ff', 0.7);
+        c.rotate(a);
+        c.fillStyle = '#e8fbff';
+        poly(c, [-26, -2, 4, -2, 4, -6, 20, 0, 4, 6, 4, 2, -26, 2]);
+        c.fill();
+        c.restore();
+      });
+    }
+    e.g.sound.play('volley_classic', { px: x, py: y });
+  },
+  chop(e, x, y, p) {
+    e.anim(0.45, (c, k) => {
+      c.save();
+      c.translate(x, y - 60 * (1 - Math.min(1, k * 3)));
+      c.globalAlpha = 1 - Math.max(0, k - 0.5) * 2;
+      drawIcon(c, 'battle-axe', 0, 0, 150, p.k ? '#ff4030' : '#d8d8e0');
+      c.restore();
+    });
+    if (p.k) {
+      e.burst(x, y, 40, 380, { c: '#e02020', add: false, r: 7 });
+      e.g.shake(8);
+      e.g.sound.play('execute', { px: x, py: y });
+    }
+  },
+};
+
 const FX = {
   ...ORIGINAL_FX,
   taunt(e, x, y, p) {
@@ -566,6 +604,7 @@ const FX = {
     e.burst(x, y, 18, 330, { c: '#ff7a50' });
   },
   hunger(e, x, y, p) {
+    if (isClassic('korgath')) return FIRST.blood(e, x, y);
     const me = e.unit(p.s);
     if (me) e.ring(me.px, me.py, 110, '#ff3020', 0.45, 12);
     e.anim(1, (c, k) => {
@@ -612,6 +651,7 @@ const FX = {
     e.g.sound.play('swoosh', { px: x, py: y });
   },
   chop(e, x, y, p) {
+    if (isClassic('korgath')) return FIRST.chop(e, x, y, p);
     const me = e.unit(p.s);
     const a = me ? Math.atan2(y - me.py, x - me.px) : -Math.PI / 2;
     const colour = p.k ? '255,56,40' : '255,170,90';
@@ -747,6 +787,7 @@ const FX = {
     e.ring(x, y, 95, p.c, 0.45, 8);
   },
   volley(e, x, y, p) {
+    if (isClassic('sylara')) return FIRST.volley(e, x, y, p);
     const u = e.unit(p.u);
     if (u) {
       u.gunBurst = e.g.state.rt;

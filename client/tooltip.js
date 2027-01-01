@@ -4,6 +4,7 @@ import { TP_CHANNEL, TP_COOLDOWN } from '/shared/constants.js';
 import { ABILITIES, ATTRIBUTE_BONUS, HEROES, requiredHeroLevel } from '/shared/heroes.js';
 import { BUILDS_INTO, ITEMS, PROP_LABELS } from '/shared/items.js';
 import { abilityPic, effectPic } from './abilitypic.js';
+import { abilityOf, heroOf } from './looks.js';
 import { iconSvg } from './draw.js';
 import { itemTile, TOWN_PORTAL } from './itempic.js';
 import { esc } from './dom.js';
@@ -44,7 +45,7 @@ function abilityTip(id, level) {
   if (id === 'attributes') {
     return `<header>${badge({ icon: 'upgrade', color: '#d8b36a' })}<div><h4>${tr`Attributes`}</h4><small>${tr`Level ${level} of 10`}</small></div></header><p>${tr`Each point adds <b>+${ATTRIBUTE_BONUS}</b> strength, agility and intelligence. Put a point here when your abilities cannot be improved.`}</p>`;
   }
-  const d = ABILITIES[id];
+  const d = abilityOf(id);
   const kind = [d.ult ? tr`Ultimate` : '', d.channel ? tr`Channelled` : '', TARGET[d.target], d.on ? ON[d.on] : ''].filter(Boolean).join(' · ');
   const row = (label, v, unit = '') => (v ? `<dt>${label}</dt><dd>${levels(v, level)}${unit}</dd>` : '');
   const dmg = d.dmg ? `<dt>${tr`Damage type`}</dt><dd style="color:${DMG[d.dmg][1]}">${DMG[d.dmg][0]}</dd>` : '';
@@ -79,14 +80,14 @@ function itemTip(id, extra) {
 }
 
 function buffTip(id) {
-  const d = buffInfo(id);
+  const d = abilityOf(id, buffInfo(id));
   return `<header><span class="tile" style="--c:${d.color}">${effectPic(d)}</span><div><h4>${esc(tr(d.name))}</h4></div></header>${d.desc ? `<p>${describe(d, 0)}</p>` : ''}`;
 }
 
 function heroTip(id) {
-  const h = HEROES[id];
+  const h = heroOf(id);
   return `<header><div><h4>${h.name}</h4><small>${tr(h.title)} · ${h.roles.map((r) => tr(r)).join(', ')}</small></div></header><p>${esc(tr(h.blurb))}</p>
-    <ul class="props">${h.abilities.map((a) => `<li class="tab">${badge(ABILITIES[a], 'small')}<span><b>${esc(ABILITIES[a].name)}</b></span></li>`).join('')}</ul>`;
+    <ul class="props">${h.abilities.map((a) => `<li class="tab">${badge(abilityOf(a), 'small')}<span><b>${esc(abilityOf(a).name)}</b></span></li>`).join('')}</ul>`;
 }
 
 export function tipHtml(tip) {

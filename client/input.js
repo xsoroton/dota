@@ -1,4 +1,5 @@
 // Mouse and keyboard: turns clicks and key presses into orders, and drives the camera. Which key does what: keys.js
+import { abilityOf } from './looks.js';
 import { COMMANDS, F, K } from '/shared/constants.js';
 import { ABILITIES, abilityMaxLevel, requiredHeroLevel } from '/shared/heroes.js';
 import { ITEMS } from '/shared/items.js';
@@ -126,7 +127,7 @@ export class Input {
       };
     }
     const id = this.heroData()?.abilities[slot.s];
-    const d = ABILITIES[id];
+    const d = abilityOf(id);
     const ab = me.ab?.[slot.s];
     if (!d || !ab) return null;
     const L = Math.max(1, ab[0]);

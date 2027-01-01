@@ -498,6 +498,48 @@ export const STANCES = {
       ],
     ],
   },
+
+  // --- the first looks of the heroes who have more than one, see shared/looks.js ---------------------------------
+  /** Axe: legs apart, the axe low at his side so that everybody sees his face. */
+  axe: {
+    grip: 'always', trail: ['R'], wide: 12, step: 1.25,
+    idle: { armR: [-20, 0, -24], foreR: [-60, 0, 0], weaponR: [50, 34, 0], chest: [7, -14, 0], head: [-2, 12, 0] },
+    run: { armR: [-2, 0, -28], foreR: [-50, 0, 0], weaponR: [50, 46, 0] }, lean: 13,
+    blows: [
+      [
+        { armR: [-152, 8, -36], foreR: [-58, 0, 0], weaponR: [-22, 0, 0], chest: [-12, -38, -7], spine: [-10, -16, -4], hips: [0, -12, 0] },
+        { armR: [-74, 0, 14], foreR: [-10, 0, 0], weaponR: [54, 0, 0], chest: [22, 2, 4], spine: [16, 3, 2], hips: [8, 6, 0] },
+        { armR: [-34, 0, 34], foreR: [-8, 0, 0], weaponR: [44, -10, 0], chest: [30, 34, 6], spine: [22, 14, 2], hips: [10, 12, 0] },
+      ],
+      [
+        { armR: [-66, 0, 54], foreR: [-56, 0, 0], weaponR: [44, 62, 0], chest: [4, 50, 0], spine: [4, 22, 0], hips: [0, 14, 0] },
+        { armR: [-84, 0, -8], foreR: [-8, 0, 0], weaponR: [78, 12, 0], chest: [10, 8, 0], spine: [8, 1, 0], hips: [2, -1, 0] },
+        { armR: [-78, 0, -62], foreR: [-10, 0, 0], weaponR: [74, -26, 0], chest: [6, -50, 0], spine: [6, -22, 0], hips: [0, -12, 0] },
+      ],
+    ],
+  },
+
+  /** Sniper: the butt at his shoulder, a kick with every shot. */
+  blunderbuss: {
+    grip: 'always', snap: 1, wide: 8,
+    idle: { armR: [-6, 0, -26], foreR: [-78, 0, 0], weaponR: [52, 24, 0], chest: [4, -22, 0], head: [0, 18, 0] },
+    run: { armR: [-4, 0, -26], foreR: [-70, 0, 0], weaponR: [36, 44, 0] },
+    blows: [[
+      { armR: [-40, 0, -45], foreR: [-149, 0, 0], weaponR: [145, 39, 3], chest: [6, -20, 0], spine: [8, -6, 0], hips: [0, -4, 0] },
+      { armR: [-20, 0, -52], foreR: [-154, 0, 0], weaponR: [108, 39, 3], chest: [-14, -30, 0], spine: [-12, -10, 0], hips: [-4, -4, 0] },
+    ]],
+  },
+
+  /** Drow Ranger: side on, the string at her cheek. */
+  bow: {
+    snap: 1, wide: 9,
+    idle: { armL: [-26, 0, 20], foreL: [-34, 0, 0], weaponL: [56, 0, 0], armR: [-6, 0, -14], foreR: [-40, 0, 0], chest: [0, -16, 0], head: [0, 14, 0] },
+    run: { armL: [-20, 0, 26], foreL: [-50, 0, 0], weaponL: [70, 0, 0], foreR: [-66, 0, 0] }, swing: 0.4,
+    blows: [[
+      { armL: [-91, 0, 64], foreL: [-4, 0, 0], weaponL: [93, 8, 9], armR: [-85, 27, -81], foreR: [-149, 0, 0], chest: [0, -46, 0], spine: [0, -14, 0], hips: [0, -12, 0] },
+      { armL: [-96, 0, 70], foreL: [-3, 0, 0], weaponL: [106, 8, 9], armR: [-62, 12, -112], foreR: [-96, 0, 0], chest: [-6, -54, 0], spine: [-4, -16, 0], hips: [0, -12, 0] },
+    ]],
+  },
 };
 
 // --- spells ----------------------------------------------------------------------------------------------------------
@@ -678,6 +720,12 @@ export const GESTURES = {
     wind: { armL: [-10, 0, 20], foreL: [-80, 0, 0], chest: [4, 8, 0] },
     go: { armL: [-70, 0, 14], foreL: [-86, 0, 0], handL: [-10, 0, 0], chest: [-2, -6, 0], head: [2, 6, 0] },
   },
+  /** An axe comes down from as high as he can jump. */
+  execute: {
+    both: 1, up: 24, down: 12,
+    wind: { armR: [-170, 0, -12], foreR: [-56, 0, 0], weaponR: [-30, 0, 0], chest: [-22, -12, 0], spine: [-16, -6, 0], hips: [-6, 0, 0], head: [16, 12, 0], legL: [-54, 0, 6], shinL: [80, 0, 0], legR: [10, 0, -6], shinR: [70, 0, 0], footL: [20, 0, 0], footR: [30, 0, 0] },
+    go: { armR: [-58, 0, 12], foreR: [-6, 0, 0], weaponR: [-25, 0, 0], chest: [36, 18, 0], spine: [28, 8, 0], hips: [12, 6, 0], head: [-40, -18, 0], legL: [-66, 0, 8], shinL: [70, 0, 0], legR: [20, 0, -8], shinR: [40, 0, 0], footR: [30, 0, 0] },
+  },
 };
 
 /**
@@ -690,7 +738,7 @@ export const TWO_HEADS = {
   macropyre: { cold: 0.75, hot: 1.15, rear: 1, low: 0.7 },
 };
 
-/** Which gesture goes with which ability. 'strike' and 'burst' use the weapon. Items, and whatever is not listed, get 'use'. */
+/** Which gesture goes with which ability. 'strike', 'aim' and 'burst' use the weapon. Items, and whatever is not listed, get 'use'. */
 export const GESTURE = {
   warlords_taunt: 'shout', blood_hunger: 'hunger', headsman: 'cull',
   chain_hook: 'throw', devour: 'bite',
@@ -717,4 +765,11 @@ export const GESTURE = {
   paralyzing_cask: 'throw', voodoo_restoration: 'bless', maledict: 'claw', death_ward: 'jig',
   dual_breath: 'spit', ice_path: 'spit', macropyre: 'spit',
   tp: 'raise',
+};
+
+/** Where a first look (shared/looks.js) makes another gesture than the one above. */
+export const GESTURE_OF = {
+  korgath_classic: { blood_hunger: 'point', headsman: 'execute' },
+  boltz_classic: { grapeshot: 'aim', assassinate: 'aim' },
+  sylara_classic: { gust: 'push', multishot: 'aim' },
 };

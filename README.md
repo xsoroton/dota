@@ -50,6 +50,8 @@ player as well as for ten.
 
 Names and abilities come from Dota. Every figure is modelled in code for this game, and moves, fights and talks in its own way.
 
+Axe, Sniper and Drow Ranger have two appearances each. Pick the hero, then choose one under **Appearance** before the match. It changes the picture and the voice, never the rules.
+
 ![All 24 heroes, sorted by strength, agility and intelligence](docs/heroes.jpg)
 
 <details>

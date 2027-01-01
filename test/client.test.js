@@ -424,7 +424,8 @@ test('whatever the server shows or shoots has a picture in both views and a soun
 
   const played = all(folder('client/'), /\bplay\((?:e, )?'([\w:]+)'/g);
   assert.ok(played.length > 50, 'the sounds were found in the source');
-  assert.deepEqual(missing(played, Object.keys(EFFECTS)), [], 'sounds that nobody made');
+  const kept = Object.keys(readBank('classic').list.sounds); // recorded for the first looks of some heroes
+  assert.deepEqual(missing(played, [...Object.keys(EFFECTS), ...kept]), [], 'sounds that nobody made');
 });
 
 test('items: every one has its picture, every category a colour, and what is made of others can be told from the rest', async () => {

@@ -8,6 +8,7 @@ import { EXTRA_BUFFS, RUNES } from '../shared/buffs.js';
 import { SPEEDS } from '../shared/constants.js';
 import { ABILITIES, HEROES } from '../shared/heroes.js';
 import { ITEMS, ITEM_CATEGORIES, PROP_LABELS } from '../shared/items.js';
+import { LOOKS } from '../shared/looks.js';
 import { MAPS } from '../shared/map.js';
 
 const read = (file) => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
@@ -43,6 +44,7 @@ function needed() {
   const heroes = Object.values(HEROES);
   return new Set([
     ...marked, ...called, ...said, ...FORMS,
+    ...Object.values(LOOKS).flat(), ...all(read('client/looks.js'), /(?:blurb|desc): '([^']+)'/g), // what the first looks of heroes say
     ...[...lanes, 'base '].map((l) => `${l}tower`), ...lanes.flatMap((l) => ['', 'melee ', 'ranged '].map((k) => `${l}${k}barracks`)), 'Ancient', 'Fountain', 'Neutral',
     'Melee Barracks', 'Ranged Barracks', 'Siege Creep', ...['', 'Super ', 'Mega '].flatMap((s) => [`${s}Melee Creep`, `${s}Ranged Creep`]),
     ...ACTIONS.flatMap((a) => [a.group, a.name]), ...Object.values(MAPS).map((m) => m.name), ...Object.values(SPEEDS).map((s) => s.label), 'easy', 'normal', 'hard', 'brutal',
