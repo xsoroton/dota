@@ -73,10 +73,11 @@ function click() {
 
 /** client/sound/CREDITS.md: who recorded what is in the banks. */
 function credits(packs) {
-  const { opengameart, github, soundfont } = JSON.parse(readFileSync(new URL('./sound/sources.json', import.meta.url), 'utf8'));
+  const { opengameart, public_domain, github, soundfont } = JSON.parse(readFileSync(new URL('./sound/sources.json', import.meta.url), 'utf8'));
   const folder = (slug) => slug.toLowerCase().replace(/[^a-z0-9-]+/g, '_');
   const rows = Object.entries(opengameart).filter(([slug]) => packs.has(folder(slug)));
-  const lost = [...packs].filter((p) => p !== 'choir' && !github[p] && !rows.some(([slug]) => folder(slug) === p));
+  const recordings = Object.entries(public_domain).filter(([name]) => packs.has(name));
+  const lost = [...packs].filter((p) => p !== 'choir' && !github[p] && !public_domain[p] && !rows.some(([slug]) => folder(slug) === p));
   if (lost.length) throw new Error(`tools/sound/sources.json does not say where these come from: ${lost.join(' ')}`);
   writeFileSync(join(OUT, 'CREDITS.md'), `# Where the sounds come from
 
@@ -92,6 +93,10 @@ ${Object.entries(github).filter(([k]) => packs.has(k)).map(([, { title, author, 
 Weapons, spells, beasts, footsteps, birds, wind and water, all from [OpenGameArt](https://opengameart.org):
 
 ${rows.map(([slug, [title, author]]) => `- [${title}](https://opengameart.org/content/${slug}) by ${author}`).join('\n')}
+${recordings.length ? `
+## Public-domain recordings
+
+${recordings.map(([, { title, author, url }]) => `- [${title}](${url}) by ${author}`).join('\n')}` : ''}
 
 ## Choir (MIT)
 

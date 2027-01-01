@@ -51,6 +51,8 @@ export class Sound {
     this.said = { any: -99, order: -99, news: -99 };
     this.steps = 0;
     this.tick = 0;
+    this.match = null;
+    this.day = null;
     this.prepare();
   }
 
@@ -159,9 +161,9 @@ export class Sound {
   /**
    * @param {string} name see tools/sound/effects.js
    * @param ent anything with px/py; without it the sound belongs to the interface
-   * @param {{ gain?: number, delay?: number, rate?: number, bus?: string }} o
+   * @param {{ gain?: number, delay?: number, rate?: number, bus?: string, sure?: boolean }} o `sure`: heard however crowded it is
    */
-  play(name, ent, { gain = 1, delay = 0, rate = 1, bus = ent ? 'fx' : 'ui' } = {}) {
+  play(name, ent, { gain = 1, delay = 0, rate = 1, bus = ent ? 'fx' : 'ui', sure = false } = {}) {
     if (!this.on || !this.sounds) return;
     const kind = name.slice(0, name.indexOf(':'));
     const id = this.sounds[name] ? name : kind === 'cast' ? 'cast' : kind === 'item' ? 'item' : kind === 'shot' ? 'shot:frost' : null;
@@ -177,20 +179,20 @@ export class Sound {
     h.i = (h.i + 1 + floor(random() * max(1, (r.n ?? 1) - 1))) % (r.n ?? 1);
     this.last.set(id, h);
     const vol = at[0] * gain * 0.82 ** (h.n - 1) * (0.88 + random() * 0.24); // nothing in nature sounds twice the same
-    const go = (rec) => { if (rec && performance.now() - now < 150) this.start(rec, { vol, pan: at[1], far: at[2], wet: r.wet ?? 0.12, bus, delay, rate: rate * (0.95 + random() * 0.1) }); };
+    const go = (rec) => { if (rec && performance.now() - now < 150) this.start(rec, { vol, pan: at[1], far: at[2], wet: r.wet ?? 0.12, bus, delay, sure, rate: rate * (0.95 + random() * 0.1) }); };
     const rec = this.clip(`${id}.${h.i}`);
     if (rec instanceof Promise) rec.then(go);
     else go(rec);
   }
 
   /** Send a recording through the desk. */
-  start({ buffer, skip, seconds }, { vol = 1, pan = 0, far = 0, wet = 0.12, bus = 'fx', delay = 0, rate = 1 }) {
+  start({ buffer, skip, seconds }, { vol = 1, pan = 0, far = 0, wet = 0.12, bus = 'fx', delay = 0, rate = 1, sure = false }) {
     const c = this.ctx;
     const t = c.currentTime + 0.004 + delay;
     this.live = this.live.filter((q) => q.end > t);
     if (this.live.length >= CROWD) {
-      const weak = this.live.reduce((a, b) => (b.vol < a.vol ? b : a));
-      if (weak.vol >= vol) return null;
+      const weak = this.live.filter((q) => !q.sure).reduce((a, b) => (b.vol < a.vol ? b : a));
+      if (!sure && weak.vol >= vol) return null;
       weak.out.gain.setTargetAtTime(0, c.currentTime, 0.012); // cut off at once, it would click
       weak.src.stop(c.currentTime + 0.08);
       this.live.splice(this.live.indexOf(weak), 1);
@@ -212,7 +214,7 @@ export class Sound {
       out.connect(send).connect(bus === 'fx' ? this.hall : this.newsHall);
     }
     src.start(t, skip, seconds);
-    const q = { src, out, vol, end: t + seconds / rate };
+    const q = { src, out, vol, sure, end: t + seconds / rate };
     this.live.push(q);
     return q;
   }
@@ -396,8 +398,20 @@ export class Sound {
   // --- every frame ----------------------------------------------------------------------------------------------------------------
 
   /** scene: 'lobby', 'match' or 'end' */
-  update(dt, scene) {
+  update(dt, scene, skipped = false) {
+    const match = scene === 'match' ? this.g.state : null;
+    const day = match?.global?.day;
+    // Joining or reconnecting creates a fresh state and establishes the current phase.
+    const changed = match === this.match && day != null && this.day != null && day !== this.day;
+    this.match = match;
+    this.day = day;
     if (!this.on) return;
+    if (changed && !skipped) {
+      const { x, y } = this.g.renderer.cam;
+      const call = day ? 'bird:rooster' : 'bird:kookaburra';
+      const side = random() < 0.5 ? -1 : 1;
+      this.play(call, { px: x + side * 450, py: y - 450 }, { bus: 'place', sure: true }); // comes only once
+    }
     this.heat = max(0, this.heat - dt * (0.09 + this.heat * 0.16));
     this.footsteps();
     this.tick += dt;

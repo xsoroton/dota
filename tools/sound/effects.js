@@ -188,13 +188,15 @@ export const EFFECTS = {
 const NIGHT = [20.2, 35.3, 41.8, 47.5, 60.7, 72.6, 96.2, 114.3];
 const night = (i, k) => even(rec('field/australwaves_cc0_ambience_pack_09_night_river_crickets_frogs', NIGHT[i % NIGHT.length] - 0.5, NIGHT[i % NIGHT.length] + 0.7).bp(1520, 2.5).bp(1520, 2).speed(k).fade(0.1, 0.2));
 
-/** Voices of birds and animals for the surroundings: single calls, thrown in at random. */
+/** Voices of birds and animals for the surroundings. */
 export const CALLS = {
   'bird:day': { n: 8, v: 0.13, wet: 0.7, make: () => (rnd() < 0.5 ? take(['forest-bird-sounds/*_birds_*'], 1, { t: 2.6, a: 0.05, z: 0.4, lo: 1700, whole: true, vary: 0.08 }) : take(['bird-chirping-sounds/birdchirping071414', 'ambient-bird-sounds/*'], 1, { t: 1.4, a: 0.02, z: 0.3, lo: 1700, vary: 0.08 })) },
   'bird:owl': { n: 3, v: 0.12, wet: 0.9, make: (i) => night(i, 0.62) },
   'bird:crow': { n: 4, v: 0.12, wet: 0.8, make: () => mix(at(Array.from({ length: 1 + Math.floor(rnd(3)) }, (_, i) => i * 0.42), () => take(['beast2/monster_*', 'beast/misc_*'], 1, { t: 0.35, z: 0.15, lo: 500 }))) },
   'bird:whisper': { n: 4, v: 0.09, wet: 1, make: () => mix(take(['rpg2/*npc_shade*'], 1, { k: 0.9, t: 1.3, a: 0.2, z: 0.6 }), take(['ghost-breath/*'], 0.6, { from: rnd(1), t: 1.6, a: 0.4, z: 0.8, whole: true })) },
   'bird:frog': { n: 4, v: 0.08, wet: 0.5, make: (i) => night(i + 3, 1) },
+  'bird:kookaburra': { v: 0.2, wet: 0.55, make: () => rec('laughing-kookaburra/laughing-kookaburra', 32.7, 37.5).hp(270).fade(0.12, 0.4) },
+  'bird:rooster': { v: 0.2, wet: 0.5, make: () => rec('medium-rooster-crowing/medium-rooster-crowing', 2.78, 5.2).hp(300).lp(5600).fade(0.06, 0.22) },
 };
 
 /** One sound, ready for the game: every variant uses other recordings, or bends them in another way. */
