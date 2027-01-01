@@ -773,4 +773,15 @@ export default {
   'Glaives bounce through whole waves, moonlight does the rest.': 'Глефы скачут по целым волнам крипов, остальное делает лунный свет.',
   'Heals his friends, curses his enemies and holds them down while his ward does the rest.': 'Лечит друзей, проклинает врагов и держит их на месте, пока тотем делает остальное.',
   'Two heads, two tempers. One lays down ice to catch the enemy, the other one sets it all on fire.': 'Две головы, два характера. Одна ловит врага льдом, другая всё поджигает.',
+
+  // --- The looks of heroes who have more than one (shared/looks.js), and the texts of the first Drow Ranger
+  'Appearance': 'Облик',
+  'Warlord': 'Полководец',
+  'Ex-convict': 'Бывший зэк',
+  'Marksman': 'Стрелок',
+  'Paratrooper': 'Десантник',
+  'Ranger': 'Лучница',
+  'Machine gunner': 'Пулемётчица',
+  'Looses a volley of arrows in a cone, hitting every enemy for {pct}% attack damage and slowing them by 40% for 1.5s.': 'Выпускает веер стрел: каждый враг получает {pct}% урона от атаки и замедляется на 40% на 1.5 сек.',
+  'Slows with every arrow and silences spellcasters. Keep enemies at a distance.': 'Замедляет каждой стрелой и заставляет магов молчать. Держите врагов на расстоянии.',
 };

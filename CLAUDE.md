@@ -66,6 +66,8 @@ the simulation asks `world.map`, the page `game.map`. What makes a map special b
 
 **Languages**: every text on screen, also from data and from the server, goes through `tr` in `client/lang.js` and is translated in `client/lang/es.js` and `ru.js`, with the English text as the key. `test/lang.test.js` reports what is missing. Names from Dota and everything that is spoken stay English, and so do the texts in `shared/` and `server/`.
 
+**Looks**: Axe, Sniper and Drow have two appearances (`shared/looks.js`), chosen in hero select, with the older figure as the default. The art of the older one goes by `<hero>_classic` (`artOf()` in `client/looks.js`), and its banks in `client/sound/` are kept by hand: `build-sounds.js` does not make them. [More about looks](ARCHITECTURE.md#looks).
+
 ### Heroes, abilities, items
 
 Numbers and descriptions are in `shared/`, behaviour is in `server/sim/`, joined by id:

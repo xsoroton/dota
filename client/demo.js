@@ -36,7 +36,10 @@ export class DemoPanel {
     );
   }
 
-  restart() { this.g.net.send({ t: 'demo', hero: this.me.value, foe: this.foe.value }); }
+  restart() {
+    const { looks = {} } = this.g.settings;
+    this.g.net.send({ t: 'demo', hero: this.me.value, foe: this.foe.value, look: looks[this.me.value], foeLook: looks[this.foe.value] });
+  }
 
   /** Only the host has the buttons; the host can change during a demo. */
   refresh() {

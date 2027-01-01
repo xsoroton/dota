@@ -698,6 +698,23 @@ of its own (`item:<id>`). Its category decides the colour of the rim, and `from`
 After a change of numbers, let bots play: `tools/batch.sh 192 hard` prints how often each hero wins. With 480 matches the result is still off by
 about 3.5 points per hero, so do not chase smaller differences.
 
+### Looks
+
+A hero can have more than one appearance (Axe, Sniper, Drow Ranger). It is a matter of picture and sound only: the simulation, the bots and the rules
+know nothing about it. `shared/looks.js` names them, and a look is its number in that list. 0 is the default, the figure the hero had first.
+
+- The lobby keeps `look` on the seat (`hero` with `look`, or `look` with `v`), and the start of a match sends it with the players. Bots and
+  heroes picked at random wear 0. A demo takes `look` and `foeLook`.
+- The page keeps one table, hero to look (`client/looks.js`), as a hero is only once in a match. `artOf(id)` gives the name the art goes by:
+  the id for the later figure, `<id>_classic` for the first one. Models, stances, gestures (`GESTURE_OF`), colours, voices and portraits use that name.
+- What else differs is in `client/looks.js` too: `heroOf` (the figure on the flat map, title, description) and `abilityOf` (name, icon, text).
+  Effects that differ are the `FIRST` tables in `client/fx.js` and `client/magic.js`.
+- The sounds and voices of the first figures were recorded before the later ones replaced them. They are kept as they are, in `classic.bank`,
+  `voices/<id>_classic.bank` and `classic-lines.js`. `tools/build-sounds.js` does not make them.
+
+A new look needs a name in `shared/looks.js` and `client/lang/`, and art under a name of its own. With more than two looks, `artOf` has to learn
+more than the `_classic` name.
+
 If the fields of a unit change, change `unitState()` in `server/view.js` and `UNIT_FIELDS` in `shared/constants.js` together. They are matched by
 position.
 

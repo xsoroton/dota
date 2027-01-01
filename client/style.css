@@ -495,6 +495,9 @@ kbd { display: inline-block; min-width: 1.5em; padding: 0 0.35em; text-align: ce
 .heroinfo { flex: 1; min-width: 0; }
 .stand { width: 17rem; min-height: 19rem; align-self: stretch; aspect-ratio: 17 / 19; /* its own ratio would make the card grow with every frame */ border-radius: 0.4rem; border: 1px solid var(--line); background: #0d1117; }
 .herocard.live .heroinfo ul { grid-template-columns: 1fr; gap: 0.45rem; }
+.heroinfo .looks { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin-top: 0.35rem; }
+.heroinfo .looks span { color: var(--dim); }
+.heroinfo .looks button.on { border-color: var(--gold); color: var(--gold-hi); }
 .heroinfo .title { display: flex; align-items: baseline; gap: 0 0.6rem; flex-wrap: wrap; }
 .heroinfo h3 { font: 700 1.4rem Cinzel, serif; color: var(--gold-hi); }
 .heroinfo .title span { color: var(--dim); }

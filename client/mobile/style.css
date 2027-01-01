@@ -305,6 +305,7 @@ input[type='range'] { height: 2rem; }
 .stand { width: 10rem; min-height: 0; aspect-ratio: auto; height: 100%; }
 .heroinfo > p { font-size: 1rem; }
 .heroinfo h3 { font-size: 1.25rem; }
+.heroinfo .looks button { min-height: 2.2rem; }
 .last { display: flex; align-items: center; gap: 0.5rem; padding-top: 0.4rem; border-top: 1px solid var(--line); }
 .last button { padding: 0.4rem 0.7rem; }
 .assist { flex: 1; gap: 0.2rem 1rem; padding: 0; border: 0; font-size: 1rem; }

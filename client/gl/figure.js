@@ -1,7 +1,7 @@
 // Brings figures to life. All movement is computed: walking from the distance covered, attacks and spells from the
 // timing the server sends, cloth and hair from speed and wind. The poses are in stances.js.
 import { Pose, Skeleton, Solver } from './rig.js';
-import { GESTURE, GESTURES, STANCES, TWO_HEADS } from './stances.js';
+import { GESTURE, GESTURE_OF, GESTURES, STANCES, TWO_HEADS } from './stances.js';
 import { GUNNER_CONE, GUNNER_PULSES, GUNNER_SWEEP } from '../gunner-burst.js';
 
 const { sin, cos, max, min, abs, exp, acos, PI } = Math;
@@ -157,8 +157,8 @@ const LIVE = {
 };
 
 /** Gather, let go, stand there for a moment, back to normal. Returns how firmly both hands hold the weapon. */
-function perform(st, p, c, t, still) {
-  const name = GESTURE[c.id] ?? 'use';
+function perform(st, p, c, t, still, model) {
+  const name = GESTURE_OF[model.id]?.[c.id] ?? GESTURE[c.id] ?? 'use';
   const after = c.after ?? 0;
   if (name === 'burst') {
     // Plant both feet, sweep the shoulders across the cone and let each shot kick the barrel up.
@@ -176,11 +176,11 @@ function perform(st, p, c, t, still) {
     p.legs = 1;
     return 1;
   }
-  if (name === 'strike') {
+  if (name === 'strike' || name === 'aim') {
     const phase = after > 0 && !c.hold ? 'swing' : 'wind';
     const k = phase === 'wind' ? c.k : clamp(after / AFTER);
     const set = st.blows[0];
-    blow(p, set, phase, k, false);
+    blow(p, set, phase, k, name === 'aim' && st.snap);
     const size = effort(phase, k);
     if (!st.snap) footwork(p, size, 'L', (st.step ?? 1) * still);
     gaze(p, max(...size));
@@ -733,7 +733,7 @@ const RIGS = {
       if (legs && !st.snap) footwork(p, size, n % 2 ? 'R' : 'L', (st.step ?? 1) * still);
       gaze(p, max(...size));
       if (st.grip) grip = max(grip, phase === 'wind' ? smooth(clamp(k * 2.6)) : 1 - smooth(clamp((k - 0.45) / 0.4)));
-    } else if (s.cast) grip = perform(st, p, s.cast, t, legs ? still : 0);
+    } else if (s.cast) grip = perform(st, p, s.cast, t, legs ? still : 0, fig.model);
     else if (st.fidget && !s.stun && !s.dead && !s.leap && still > 0.01) grip *= 1 - (FIDGETS[st.fidget](p, t, still, st, fig) ?? 0);
     if (s.leap) {
       p.legs = info.mount ? 0 : 1;

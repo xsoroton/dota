@@ -1,6 +1,7 @@
 // The waiting room: seats, hero picks, bots, chat. A server hosts one match at a time.
 import { SPEEDS, TEAM_NAMES, TEAM_SIZE } from '../shared/constants.js';
 import { HEROES, HERO_IDS } from '../shared/heroes.js';
+import { lookOf } from '../shared/looks.js';
 import { MAPS } from '../shared/map.js';
 import { DIFFICULTY } from './sim/bots.js';
 import { Session } from './session.js';
@@ -169,7 +170,7 @@ export class Lobby {
         if (!okSeat) return;
         const target = this.seats[m.team][m.slot];
         if (target && !target.bot) return;
-        const seat = pos ? this.seats[pos[0]][pos[1]] : { token: c.token, cid: c.id, name: c.name, hero: null };
+        const seat = pos ? this.seats[pos[0]][pos[1]] : { token: c.token, cid: c.id, name: c.name, hero: null, look: 0 };
         if (pos) this.seats[pos[0]][pos[1]] = target; // swap places with a bot
         this.seats[m.team][m.slot] = seat;
         return;
@@ -184,7 +185,14 @@ export class Lobby {
           if (other?.bot) other.hero = null; // humans have priority
           else if (other) return;
           seat.hero = m.id;
+          seat.look = lookOf(m.id, m.look);
         }
+        return;
+      }
+      case 'look': { // another appearance for the hero that is already picked
+        const pos = this.seatOf(c);
+        const seat = pos && this.seats[pos[0]][pos[1]];
+        if (seat?.hero) seat.look = lookOf(seat.hero, m.v);
         return;
       }
       case 'bot': {
@@ -244,7 +252,7 @@ export class Lobby {
           hero = pool.shift();
           attrs[HEROES[hero].attr]++;
         }
-        list.push({ team: t, hero, name: s.name, diff: s.diff, client: s.bot ? null : s });
+        list.push({ team: t, hero, look: s.hero ? lookOf(hero, s.look) : 0, name: s.name, diff: s.diff, client: s.bot ? null : s });
       }
     });
     if (!list.length) return;
@@ -275,7 +283,7 @@ export class Lobby {
     }
     this.log(`demo of ${HEROES[hero].name}`);
     this.session = new Session({
-      seats: [{ team: 0, hero, name: c.name, client: c }, { team: 1, hero: foe, name: HEROES[foe].name, idle: true }],
+      seats: [{ team: 0, hero, look: lookOf(hero, m.look), name: c.name, client: c }, { team: 1, hero: foe, look: lookOf(foe, m.foeLook), name: HEROES[foe].name, idle: true }],
       map: this.map, speed: this.speed, demo: old?.demo.state ?? {},
       onEnd: () => this.endSession(),
     });
@@ -310,7 +318,7 @@ export class Lobby {
   }
 
   sendLobby() {
-    const seats = this.seats.map((team) => team.map((s) => (s ? { name: s.name, hero: s.hero, bot: s.bot ? s.diff : null, cid: s.cid ?? 0 } : null)));
+    const seats = this.seats.map((team) => team.map((s) => (s ? { name: s.name, hero: s.hero, look: s.hero ? s.look ?? 0 : 0, bot: s.bot ? s.diff : null, cid: s.cid ?? 0 } : null)));
     const online = [...this.clients.values()].map((c) => ({ id: c.id, name: c.name }));
     this.broadcast({ t: 'lobby', seats, online, host: this.host?.id ?? 0, map: this.map, speed: this.speed, playing: !!this.session, urls: this.urls });
   }

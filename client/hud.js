@@ -1,10 +1,11 @@
 // The in-game interface: hero panel, top bar, kill feed, announcements, scoreboard, chat.
 import { BUYBACK_COOLDOWN, F, GLYPH_DURATION, K, MAX_LEVEL, TEAM_NAMES, XP_TABLE } from '/shared/constants.js';
 import { buffInfo, RUNES } from '/shared/buffs.js';
-import { ABILITIES, HEROES, abilityMaxLevel } from '/shared/heroes.js';
+import { HEROES, abilityMaxLevel } from '/shared/heroes.js';
 import { ITEMS } from '/shared/items.js';
 import { clamp, fmtTime } from '/shared/util.js';
 import { abilityPic, effectPic } from './abilitypic.js';
+import { abilityOf, heroOf } from './looks.js';
 import { commandBar } from './commands.js';
 import { DemoPanel } from './demo.js';
 import { $, cls, css, el, html, text } from './dom.js';
@@ -216,13 +217,13 @@ export class Hud {
     this.me = state.players[state.you];
     cls(this.root, 'spectator', state.you < 0);
     if (this.me) {
-      const h = HEROES[this.me.hero];
+      const h = heroOf(this.me.hero);
       setOwnHero(h.id);
       this.face.src = heroPortrait(h.id, 160);
       text(this.heroName, h.name);
       this.slots.forEach((n) => {
         if (n.ref.k !== 'a') return;
-        const d = ABILITIES[h.abilities[n.ref.s]];
+        const d = abilityOf(h.abilities[n.ref.s]);
         n.def = d;
         n.id = d.id;
         html(n.icon, abilityPic(d));
@@ -519,7 +520,7 @@ export class Hud {
     if (key !== this.buffKey) {
       this.buffKey = key;
       this.buffNodes = list.map((b) => {
-        const d = buffInfo(b.id);
+        const d = abilityOf(b.id.split(':')[0], buffInfo(b.id));
         const n = el(`div.buff${b.debuff ? '.bad' : ''}`, { html: effectPic(d), vars: { '--c': d.color } });
         n.dataset.tip = `buff:${b.id.split(':')[0]}`;
         const t = el('span');
@@ -569,7 +570,7 @@ export class Hud {
         return n;
       });
       const bs = buffs.map((b) => {
-        const d = buffInfo(b.id);
+        const d = abilityOf(b.id.split(':')[0], buffInfo(b.id));
         const n = el(`div.buff${b.debuff ? '.bad' : ''}`, { html: effectPic(d), vars: { '--c': d.color } });
         n.dataset.tip = `buff:${b.id.split(':')[0]}`;
         return n;

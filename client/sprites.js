@@ -5,6 +5,7 @@ import { HEROES } from '/shared/heroes.js';
 import { RUNES } from '/shared/buffs.js';
 import { TAU, alpha, circle, drawIcon, ellipse, fillStroke, glow, line, makeCanvas, poly, shade } from './draw.js';
 import { drawGunner, gunnerPortrait } from './gunner.js';
+import { artOf, heroOf } from './looks.js';
 import { ORIGINAL_ARMS, ORIGINAL_WEAPONS, drawDeathWard, drawMine, originalBack, originalTop, originalWhole } from './originals2d.js';
 
 export const TEAM_COLOR = ['#f0c24a', '#e0503c', '#b0a890'];
@@ -19,6 +20,29 @@ const WEAPONS = {
     poly(c, [0.58 * S, 0, 0.5 * S, 0.52 * side * S, 1.08 * S, 0.54 * side * S, 0.92 * S, 0, 0.9 * S, -0.14 * side * S, 0.62 * S, -0.14 * side * S]);
     fillStroke(c, head);
     line(c, 0.53 * S, 0.49 * side * S, 1.04 * S, 0.51 * side * S, 0.07 * S, '#e8eef4');
+  },
+  axe(c, S) {
+    line(c, -0.5 * S, 0, 1.25 * S, 0, 0.14 * S, '#5b3d22');
+    for (const m of [1, -1]) {
+      c.beginPath();
+      c.moveTo(0.78 * S, 0.05 * m * S);
+      c.quadraticCurveTo(0.62 * S, 0.5 * m * S, 0.55 * S, 0.62 * m * S);
+      c.quadraticCurveTo(1.05 * S, 0.78 * m * S, 1.4 * S, 0.42 * m * S);
+      c.quadraticCurveTo(1.12 * S, 0.3 * m * S, 1.12 * S, 0.05 * m * S);
+      c.closePath();
+      fillStroke(c, '#c9ced6');
+    }
+  },
+  blunderbuss(c, S) {
+    c.beginPath();
+    c.roundRect(-0.65 * S, -0.13 * S, 0.8 * S, 0.26 * S, 0.06 * S);
+    fillStroke(c, '#6d4424');
+    c.beginPath();
+    c.roundRect(0.05 * S, -0.09 * S, 1.75 * S, 0.18 * S, 0.04 * S);
+    fillStroke(c, '#8b9099');
+    c.beginPath();
+    c.roundRect(0.2 * S, -0.2 * S, 0.5 * S, 0.12 * S, 0.05 * S);
+    fillStroke(c, '#caa24c');
   },
   cleaver(c, S) {
     line(c, -0.3 * S, 0, 0.5 * S, 0, 0.16 * S, '#4b2f1c');
@@ -238,7 +262,7 @@ export function humanoid(c, L, a) {
     }
   } else if (ORIGINAL_ARMS[w]) ORIGINAL_ARMS[w](c, S, L, a, { hand, arm: (...o) => armAngle(a, ...o), up: castUp });
   else {
-    const twoHanded = ['greatsword', 'longsword', 'totem', 'katana', 'hammer', 'anchor'].includes(w);
+    const twoHanded = ['greatsword', 'longsword', 'totem', 'axe', 'katana', 'hammer', 'anchor'].includes(w);
     const ang = armAngle(a, 0.55, 1.55, -1.05) - castUp * 0.6;
     const ranged = ['staff', 'crook', 'scythe', 'bomb', 'bolt'].includes(w);
     c.save();
@@ -829,7 +853,7 @@ export function drawBuilding(c, kind, type, team, t, hpFrac, firing) {
 /** Draw a mobile unit at the origin, facing +x. */
 export function drawUnit(c, kind, type, team, level, a) {
   switch (kind) {
-    case K.HERO: humanoid(c, HEROES[type].look, a); break;
+    case K.HERO: humanoid(c, heroOf(type).look, a); break;
     case K.CREEP:
       if (type === 'siege') siege(c, team, a);
       else {
@@ -933,7 +957,7 @@ export function drawRune(c, type, t) {
 const portraits = new Map();
 const photos = new Map(); // hero -> canvas, taken by the 3D view
 
-/** Show these pictures instead of painting portraits: Map of hero id to canvas. */
+/** Show these pictures instead of painting portraits: Map of art (looks.js) to canvas. */
 export function usePortraits(pictures) {
   portraits.clear();
   for (const [id, cv] of pictures) photos.set(id, cv);
@@ -941,18 +965,19 @@ export function usePortraits(pictures) {
 
 /** Portrait used in the HUD, lobby and on the minimap. */
 export function heroPortrait(id, size = 96) {
-  const key = `${id}:${size}`;
+  const art = artOf(id);
+  const key = `${art}:${size}`;
   let p = portraits.get(key);
-  if (!p && photos.has(id)) {
+  if (!p && photos.has(art)) {
     const cv = makeCanvas(size);
     const c = cv.getContext('2d');
     c.imageSmoothingQuality = 'high';
-    c.drawImage(photos.get(id), 0, 0, size, size);
+    c.drawImage(photos.get(art), 0, 0, size, size);
     p = cv.toDataURL('image/webp', 0.92);
     portraits.set(key, p);
   }
   if (!p) {
-    const L = HEROES[id].look;
+    const L = heroOf(id).look;
     const cv = makeCanvas(size);
     const c = cv.getContext('2d');
     const g = c.createRadialGradient(size * 0.4, size * 0.3, size * 0.05, size * 0.5, size * 0.5, size * 0.75);

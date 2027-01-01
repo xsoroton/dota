@@ -8,6 +8,7 @@ import { GUNNER_PULSES, GUNNER_SWEEP } from './gunner-burst.js';
 import { WATER } from './gl/frame.js';
 import { linear } from './gl/mat.js';
 import { D, P, R } from './gl/sparks.js';
+import { artOf, drawnShot, isClassic } from './looks.js';
 import { EMBER, FIRE, TAU, clamp, col, count, jagged, lerp, lightning, mixed, out3, put, rnd } from './magickit.js';
 import { AURAS3, ORIGINAL_FX3, ORIGINAL_LINES3, ORIGINAL_SHOTS3, ORIGINAL_ZONES3 } from './originals3d.js';
 
@@ -22,6 +23,8 @@ export const HERO_COLOR = {
   korgath: '#d8482e', morg: '#7aa83a', aldric: '#4a8cf0', terrok: '#b88c48', ryuken: '#f07a3a', boltz: '#f0a63a',
   vesper: '#48c4c0', sylara: '#d95343', elsyn: '#4ab8f8', ignia: '#ff7a2a', maleth: '#8a4ae8', thalia: '#f6c440',
   kettle: '#ffb42e', mycel: '#9a6af0', hulda: '#c06ae8', straw: '#8fd8ff', tallow: '#8fb4ff', barnacle: '#4a9ae0', zilk: '#a8c8f0', bryony: '#d8e03a', grimbrok: '#6a86ff', hopscotch: '#cbb8ff', witch_doctor: '#e8489a', jakiro: '#62dcea',
+  // the first figures, see looks.js
+  korgath_classic: '#d8482e', boltz_classic: '#f0a63a', sylara_classic: '#7f9cff',
 };
 
 const { sin, cos, PI, min, max, hypot, atan2, random, sqrt } = Math;
@@ -29,7 +32,7 @@ const MAX = 2600;
 
 const SHOT = {
   bullet: { c: '#ffd890', r: 5, trail: 'streak', k: 3 }, snipe: { c: '#ff5a3a', r: 9, trail: 'streak', k: 5, light: 200 },
-  arrow: { c: '#e8e0c8', model: 'fx_arrow', trail: 'air' }, frostarrow: { c: '#8fdcff', trail: 'frost', r: 6, k: 2.3, light: 105 },
+  arrow: { c: '#e8e0c8', model: 'fx_arrow', trail: 'air' }, frostarrow_classic: { c: '#7fdcff', model: 'fx_arrow', trail: 'frost', r: 8, k: 2, light: 130 }, frostarrow: { c: '#8fdcff', trail: 'frost', r: 6, k: 2.3, light: 105 },
   frost: { c: '#8fdcff', r: 13, trail: 'frost', k: 2.4, light: 170 }, fire: { c: '#ff7a20', r: 15, trail: 'fire', k: 2.6, light: 220 }, shadow: { c: '#b060ff', r: 13, trail: 'shadow', k: 2.4, light: 170 },
   creepbolt: { c: '#d8ff8a', r: 8, trail: 'glow', k: 1.8, light: 90 }, boulder: { c: '#ff8a3a', model: 'fx_boulder', arc: 150, spin: 6, trail: 'smoke' },
   feather: { c: '#c0a0ff', model: 'fx_feather', trail: 'air' }, tower: { c: '#ffb040', r: 19, trail: 'fire', k: 3, light: 330 }, fountain: { c: '#d0f0ff', r: 19, trail: 'glow', k: 3, light: 330 },
@@ -124,7 +127,8 @@ export class Magic extends Effects {
         const [, id, sent, src, target, speed, x, y, crit] = ev;
         const s = this.unit(src);
         const { heads, head } = SHOT[sent] ?? SHOT.frost; // of somebody with two of them
-        const sprite = heads ? heads[(s?.fig?.blow ?? 0) % heads.length] : sent;
+        const shot = heads ? heads[(s?.fig?.blow ?? 0) % heads.length] : sent;
+        const sprite = s?.type === 'sylara' ? drawnShot(shot) : shot;
         const cold = sprite === 'frostarrow';
         const gun = s?.type === 'sylara' && (cold || sprite === 'bullet') && hypot(s.px - x, s.py - y) < 120 && !s.has(F.HEX);
         let from = s ? (s.fig?.mouths && head !== undefined ? s.fig.tip([0, 0, 0], head) : this.tipOf(s)) : [x, this.ground(x, y) + 60, y];
@@ -147,7 +151,7 @@ export class Magic extends Effects {
           this.flash(...from, sprite === 'snipe' ? 90 : 46, [3, 1.9, 0.8]);
           this.light(from[0], from[2], 260, [2.4, 1.4, 0.6], 0.16);
           this.puff(from[0], from[2], from[1], { c: '#b8b0a4', r: 12, vh: 20, life: 0.8, a: 0.4 });
-          if (s?.type === 'boltz' && s.fig && !s.has(F.HEX)) this.svdShot(s, t, from, sprite === 'snipe');
+          if (s?.type === 'boltz' && !isClassic('boltz') && s.fig && !s.has(F.HEX)) this.svdShot(s, t, from, sprite === 'snipe');
         } else if (S.light && volley.n === 1) this.light(from[0], from[2], S.light * 1.3, col(S.c, 1.6), 0.24);
         break;
       }
@@ -551,13 +555,13 @@ export class Magic extends Effects {
       if (!q) continue;
       const t = this.g.state.rt - q.atk.t - q.atk.point;
       if (t > 330 || q.atk !== e.atk) this.trails.delete(e.id + side);
-      else if (q.p.length > 2) s.sweep(q.p, col(HERO_COLOR[e.type] ?? (e.team === 1 ? '#ff8a4a' : '#ffe6b0'), e.isHero ? 2 : 0.9), (e.isHero ? 0.95 : 0.5) * clamp(1 - (t - 110) / 220));
+      else if (q.p.length > 2) s.sweep(q.p, col(HERO_COLOR[artOf(e.type)] ?? (e.team === 1 ? '#ff8a4a' : '#ffe6b0'), e.isHero ? 2 : 0.9), (e.isHero ? 0.95 : 0.5) * clamp(1 - (t - 110) / 220));
     }
     if (e.kind === K.BOSS && e.moveBlend > 0.5 && often(8)) this.dust(e.px, e.py, 2, 60, 60);
     if (e.isHero && e.moveBlend > 0.6 && often(7) && y < WATER) this.spray(e.px, WATER + 2, e.py, 3, 90, { kind: P.flake, c: [0.7, 0.9, 0.95], a: 0.6, r: 3, life: 0.4, g: 300, add: 0.4 }, 1);
 
     // spells that stay
-    if (e.type === 'boltz' && e.isHero && !e.has(F.HEX)) this.scope(s, e, fig, now);
+    if (e.type === 'boltz' && !isClassic('boltz') && e.isHero && !e.has(F.HEX)) this.scope(s, e, fig, now);
     if ((e.isHero && !e.has(F.HEX)) || e.kind === K.WARD) AURAS3.body[e.type]?.(this, s, e, fig, { y, mid, top, often, now }); // a toad has nothing of the hero
     for (const b of e.buffList) AURAS3.buff[b.id]?.(this, s, e, b, { y, mid, top, often, now });
     if (e.hasBuff('rot_cloud')) {
@@ -729,6 +733,41 @@ const ZONES = {
 
 // --- one entry per effect of the server ----------------------------------------------------------------------------------------------
 
+/** The spells as they looked with a hero's first figure. */
+const FIRST3 = {
+  blood(e, x, z) { e.blood(x, e.ground(x, z) + 60, z, 26, 260); },
+  volley(e, x, z, p) {
+    const y = e.ground(x, z) + 70;
+    for (let i = 0; i < 11; i++) {
+      const a = p.a - p.h + (i / 10) * p.h * 2;
+      e.show3(p.r / 1900, (s, k) => {
+        const [px, pz] = [x + cos(a) * p.r * k, z + sin(a) * p.r * k];
+        s.thing('fx_arrow', put(px, y - k * 30, pz, PI / 2 - a, 0.03, 0, 1.2), [1, 1, 1], 1.6);
+        s.ribbon([[px, y - k * 30, pz], [px - cos(a) * 130, y - k * 30 + 4, pz - sin(a) * 130]], 9, [0.7, 1.7, 2.4], (u) => (1 - u) * 0.8);
+        if (i % 3 === 0) s.lamp(px, pz, 200, [0.4, 0.9, 1.3], 0.8);
+      });
+    }
+    e.g.sound.play('volley_classic', { px: x, py: z });
+  },
+  chop(e, x, z, p) {
+    const y = e.ground(x, z);
+    const c = p.k ? [2.6, 0.25, 0.12] : [1.6, 1.6, 1.9];
+    e.show3(0.42, (s, k) => {
+      const f = out3(min(1, k * 2.6));
+      const arc = Array.from({ length: 12 }, (_, j) => { const a = -0.5 + (j / 11) * 2.4 * f; return [x + sin(a - 0.9) * 40, y + 210 - 200 * (j / 11) * f, z + cos(a) * 74 - 30]; });
+      s.ribbon(arc, (u) => 30 * sin(u * PI), c, (1 - k) * 1.1, R.beam);
+    });
+    e.flash(x, y + 50, z, p.k ? 170 : 90, c, 0.24);
+    if (!p.k) return;
+    e.blood(x, y + 60, z, 60, 480);
+    e.wave(x, z, 210, [2.2, 0.2, 0.12], 0.5);
+    e.light(x, z, 460, [2.4, 0.3, 0.15], 0.5);
+    e.show3(6, (s, k) => s.mark(D.splat, x, z, 95, [0.2, 0.008, 0.008], min(1, (1 - k) * 3) * 0.9, { seed: 0.61, add: 0 }));
+    e.g.shake(8);
+    e.g.sound.play('execute', { px: x, py: z });
+  },
+};
+
 const FX3 = {
   ...ORIGINAL_FX3,
   taunt(e, x, z, p) {
@@ -740,6 +779,7 @@ const FX3 = {
   },
   // Battle Hunger: his cry goes out as a red ring, something flies to the victim, and two blades bite shut over it
   hunger(e, x, z, p) {
+    if (isClassic('korgath')) return FIRST3.blood(e, x, z);
     const red = [2.4, 0.2, 0.08];
     const me = e.unit(p.s);
     if (me) {
@@ -793,6 +833,7 @@ const FX3 = {
   },
   // Culling Blade: the two blades leave one huge stroke from high above down into the victim, and the ground splits
   chop(e, x, z, p) {
+    if (isClassic('korgath')) return FIRST3.chop(e, x, z, p);
     const y = e.ground(x, z);
     const c = p.k ? [2.8, 0.2, 0.08] : [2.4, 0.75, 0.3];
     const me = e.unit(p.s);
@@ -930,6 +971,7 @@ const FX3 = {
     e.light(x, z, 300, c, 0.4);
   },
   volley(e, x, z, p) {
+    if (isClassic('sylara')) return FIRST3.volley(e, x, z, p);
     const u = e.unit(p.u);
     if (u) {
       u.gunBurst = e.g.state.rt;

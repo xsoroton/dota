@@ -1,12 +1,14 @@
 // The waiting room: seats, hero selection, bots, chat.
 import { SPEEDS, TEAM_NAMES, TEAM_SIZE, VERSION } from '/shared/constants.js';
-import { ABILITIES, HEROES, HERO_IDS } from '/shared/heroes.js';
+import { HEROES, HERO_IDS } from '/shared/heroes.js';
+import { LOOKS, lookOf } from '/shared/looks.js';
 import { MAPS } from '/shared/map.js';
 import { abilityPic } from './abilitypic.js';
 import { $, cls, copy, el, esc, text } from './dom.js';
 import { iconSvg } from './draw.js';
 import { keyFor } from './keys.js';
 import { tr } from './lang.js';
+import { abilityOf, artOf, heroOf, wear, wornBy } from './looks.js';
 import { mapPic } from './mappic.js';
 import { heroPortrait } from './sprites.js';
 import { ATTR, describe } from './tooltip.js';
@@ -25,6 +27,7 @@ export class Lobby {
     this.root = $('#lobby');
     this.data = null;
     this.id = 0;
+    this.faceArt = []; // what the portraits show
     this.shown = null; // hero whose details are visible
     this.diff = g.settings.botLevel;
     this.build();
@@ -73,7 +76,8 @@ export class Lobby {
     this.random = el('button', { onclick: () => net.send({ t: 'hero', id: null }), html: `${iconSvg('perspective-dice-six')}<span>${tr`Random hero`}</span>` });
     this.demo = el('button', { title: tr`Try out this hero on an enemy that stands still, with levels, gold and items at once`, onclick: () => {
       g.sound.unlock();
-      net.send({ t: 'demo', hero: this.demoHero });
+      const foe = HERO_IDS.find((id) => id !== this.demoHero); // the enemy the server would take
+      net.send({ t: 'demo', hero: this.demoHero, look: wornBy(this.demoHero), foe, foeLook: this.preferred(foe) });
     } });
     this.info = el('div.heroinfo');
     this.stand = el('canvas.stand', { hidden: true });
@@ -150,10 +154,41 @@ export class Lobby {
   pick(id) {
     this.show(id);
     this.sitAnywhere();
-    this.g.net.send({ t: 'hero', id: this.seat?.hero === id ? null : id });
+    this.g.net.send({ t: 'hero', id: this.seat?.hero === id ? null : id, look: this.preferred(id) });
     this.g.sound.unlock();
     this.g.sound.play('click');
     this.g.sound.greet(id);
+  }
+
+  /** The look you chose for this hero, remembered for the next time. */
+  preferred(id) { return lookOf(id, this.g.settings.looks?.[id]); }
+
+  /** Choose how a hero appears. It is yours to choose while nobody else plays the hero. */
+  choose(id, look) {
+    this.g.setSetting('looks', { ...this.g.settings.looks, [id]: look });
+    if (this.seat?.hero === id) this.g.net.send({ t: 'look', v: look });
+    wear(id, look);
+    this.refresh();
+    this.g.sound.unlock();
+    this.g.sound.play('click');
+    this.g.sound.greet(id);
+  }
+
+  /** Who wears what: as taken in the seats, otherwise as you like it. Then portraits and the card follow. */
+  dress() {
+    for (const id of Object.keys(LOOKS)) wear(id, this.data.seats.flat().find((s) => s?.hero === id)?.look ?? this.preferred(id));
+  }
+
+  /** Draw again what shows a look. */
+  refresh() {
+    const art = this.faces.map((n) => artOf(n.dataset.id));
+    if (art.every((a, i) => a === this.faceArt[i])) return;
+    this.faceArt = art;
+    for (const n of this.faces) n.firstChild.src = heroPortrait(n.dataset.id, 160);
+    const id = this.shown;
+    this.shown = null;
+    if (id) this.show(id);
+    this.render();
   }
 
   quickPlay() {
@@ -185,34 +220,51 @@ export class Lobby {
     const [w, h] = [Math.round(this.stand.clientWidth * k), Math.round(this.stand.clientHeight * k)];
     if (!w || !h) return;
     if (this.stand.width !== w || this.stand.height !== h) Object.assign(this.stand, { width: w, height: h });
-    renderer.showcase(this.stand, HEROES[this.shown], now, dt);
+    renderer.showcase(this.stand, heroOf(this.shown), now, dt);
   }
 
   update(data) {
     this.data = data;
-    if (!this.root.hidden) this.render();
+    if (data.playing) return; // the match says who wears what
+    this.dress();
+    if (!this.root.hidden) {
+      this.render();
+      this.refresh();
+    }
   }
 
   show(id) {
     if (this.shown === id) return;
     this.shown = id;
-    const h = HEROES[id];
+    const h = heroOf(id);
     text(this.demo, tr`Demo ${HEROES[this.demoHero].name}`);
     const key = (i) => { const k = keyFor(this.g.settings, `ability${i}`); return k ? `${esc(k)} · ` : ''; };
     this.info.replaceChildren(
       el('div.title', {}, el('h3', {}, h.name), el('span', {}, tr(h.title)), el('em', { style: { color: ATTR[h.attr][1] } }, `${ATTR[h.attr][0]} · ${h.melee ? tr`Melee` : tr`Ranged`} · ${h.roles.filter((r) => r !== 'Ranged').map((r) => tr(r)).join(', ')}`,
         el('span.stars', { title: tr`Difficulty` }, '●'.repeat(h.complexity) + '○'.repeat(3 - h.complexity)))),
+      LOOKS[id] ? this.looksRow(id) : '',
       el('p', {}, tr(h.blurb)),
       el('ul', {}, ...h.abilities.map((a, i) => {
-        const d = ABILITIES[a];
+        const d = abilityOf(a);
         return el('li', { html: `<span class="tile" style="--c:${d.color}">${abilityPic(d)}</span><div><b>${key(i)}${esc(d.name)}</b><p>${describe(d, 0)}</p></div>` });
       })),
     );
   }
 
+  /** The buttons for the appearances of a hero who has more than one. */
+  looksRow(id) {
+    const other = this.data?.seats.flat().some((s) => s && !s.bot && s.hero === id && s.cid !== this.id);
+    return el('div.looks', {}, el('span', {}, tr`Appearance`), ...LOOKS[id].map((name, i) => {
+      const b = el('button.small', { disabled: other, onclick: () => this.choose(id, i) }, tr(name));
+      cls(b, 'on', wornBy(id) === i);
+      return b;
+    }));
+  }
+
   /** There are new portraits. */
   setFaces() {
-    for (const n of this.faces) n.firstChild.src = heroPortrait(n.dataset.id, 160);
+    this.faceArt = [];
+    this.refresh();
     this.render();
   }
 

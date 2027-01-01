@@ -2,6 +2,7 @@
 // as the 2D renderer, on land with hills. Bars, names and numbers come on top (gl/ink.js), always with all dots of the
 // screen, even if the scene below has fewer.
 import { F, K } from '/shared/constants.js';
+import { LOOKS } from '/shared/looks.js';
 import { RUNES } from '/shared/buffs.js';
 import { clamp, lerp } from '/shared/util.js';
 import { hop } from './fx.js';
@@ -22,6 +23,7 @@ import { groundPrograms, soilPrograms } from './gl/soil.js';
 import { D, P, Sparks, sparkPrograms } from './gl/sparks.js';
 import { GESTURE } from './gl/stances.js';
 import { GUNNER_SWEEP } from './gunner-burst.js';
+import { artOf, isClassic } from './looks.js';
 import { HERO_COLOR, Magic } from './magic.js';
 import { BUFF_LOOK } from './originals3d.js';
 import { TOWER_RANGE, REL_COLOR, Renderer, VIEW_H, VIEW_W } from './renderer.js';
@@ -534,7 +536,7 @@ export class Renderer3D extends Renderer {
     const { now } = this;
     const rel = state.relation(e);
     const hex = e.has(F.HEX);
-    const id = hex ? 'toad' : MODEL_OF[e.kind]?.(e) ?? e.type;
+    const id = hex ? 'toad' : artOf(MODEL_OF[e.kind]?.(e) ?? e.type); // a hero in the chosen look
     const f = this.figure(e.id, id);
     if (!f) return;
     const pose = this.pose(e, state.rt, 540);
@@ -548,7 +550,7 @@ export class Renderer3D extends Renderer {
     }
     s.blow = e.blow ?? 0;
     s.cast = this.spell(e, state.rt);
-    const bursting = s.cast?.id === 'multishot' && s.cast.after < GUNNER_SWEEP + 0.04;
+    const bursting = s.cast?.id === 'multishot' && !isClassic('sylara') && s.cast.after < GUNNER_SWEEP + 0.04;
     if (bursting) s.atk = null;
     if (e.hurt) {
       s.hurt = { ...e.hurt, age: now - e.hurt.t };
@@ -641,7 +643,7 @@ export class Renderer3D extends Renderer {
       e.casting = null;
       return null;
     }
-    if (c.ab === 'multishot') return { id: c.ab, k: clamp(t / lead, 0, 0.999), after: 0, rise };
+    if (c.ab === 'multishot' && !isClassic('sylara')) return { id: c.ab, k: clamp(t / lead, 0, 0.999), after: 0, rise };
     const after = max(0, (t - lead) / 1000);
     return after < AFTER ? { id: c.ab, k: min(1, t / lead), after, rise } : null;
   }
@@ -984,7 +986,7 @@ export class Renderer3D extends Renderer {
   /** Portraits of all heroes: Map of id to canvas. */
   portraits(heroes, size = 256) {
     const list = new Map();
-    for (const id of Object.keys(heroes)) {
+    for (const id of Object.keys(heroes).flatMap((h) => (LOOKS[h] ? [h, `${h}_classic`] : [h]))) {
       const m = this.models.get(id);
       if (!m) continue;
       const fig = new Figure(m);
@@ -1006,14 +1008,15 @@ export class Renderer3D extends Renderer {
 
   /** A hero on a pedestal: breathes, and now and then strikes or casts. */
   showcase(canvas, h, now, dt) {
-    const m = this.models.get(h.id);
+    const art = artOf(h.id);
+    const m = this.models.get(art);
     if (this.lost || !m) return;
     const { top, show = 0.1, float: up = 0 } = m.info; // show: which side it turns towards you, wide: how much room it needs to the side
-    if (this.star?.id !== h.id) {
+    if (this.star?.id !== art) {
       const fig = new Figure(m);
       fig.update({ t: now }, { x: 0, y: up, z: 0, yaw: show - 0.2, scale: 1 }, 0);
       const wide = m.info.wide ?? max(...[fig.joint('handL'), fig.joint('handR'), fig.tip()].map((p) => abs(p?.[0] ?? 0)));
-      this.star = { id: h.id, fig, t0: now - 0.4, wide };
+      this.star = { id: art, fig, t0: now - 0.4, wide };
     }
     const { fig, t0, wide } = this.star;
     const round = Math.floor((now - t0) / 11);
@@ -1033,7 +1036,7 @@ export class Renderer3D extends Renderer {
     const near = top * 0.62 / tan(0.17) + 60;
     const dist = clamp(wide * 1.12 * canvas.height / canvas.width / tan(0.17), near, near * 1.25);
     this.studio(canvas, {
-      at: [0, top * 0.44, 0], dist, pitch: 0.2, yaw: 0.2, fov: 0.34, color: HERO_COLOR[h.id], now, room: 130,
+      at: [0, top * 0.44, 0], dist, pitch: 0.2, yaw: 0.2, fov: 0.34, color: HERO_COLOR[art], now, room: 130,
       add: () => {
         this.sparks.thing('pedestal', [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0], [1, 1, 1], 1.1);
         this.crowd.add(fig, { group: G.hero, team: TEAMS[0] });
