@@ -4,6 +4,7 @@ import { F, K } from '/shared/constants.js';
 import { hash2 } from '/shared/util.js';
 import { freeSpot } from './draw.js';
 import { Effects } from './fx.js';
+import { GUNNER_PULSES, GUNNER_SWEEP } from './gunner-burst.js';
 import { WATER } from './gl/frame.js';
 import { linear } from './gl/mat.js';
 import { D, P, R } from './gl/sparks.js';
@@ -19,7 +20,7 @@ function pointOf(fig, name) {
 /** The colour everybody connects with a hero: weapon trails, backgrounds. */
 export const HERO_COLOR = {
   korgath: '#d8482e', morg: '#7aa83a', aldric: '#4a8cf0', terrok: '#b88c48', ryuken: '#f07a3a', boltz: '#f0a63a',
-  vesper: '#48c4c0', sylara: '#7f9cff', elsyn: '#4ab8f8', ignia: '#ff7a2a', maleth: '#8a4ae8', thalia: '#f6c440',
+  vesper: '#48c4c0', sylara: '#d95343', elsyn: '#4ab8f8', ignia: '#ff7a2a', maleth: '#8a4ae8', thalia: '#f6c440',
   kettle: '#ffb42e', mycel: '#9a6af0', hulda: '#c06ae8', straw: '#8fd8ff', tallow: '#8fb4ff', barnacle: '#4a9ae0', zilk: '#a8c8f0', bryony: '#d8e03a', grimbrok: '#6a86ff', hopscotch: '#cbb8ff', witch_doctor: '#e8489a', jakiro: '#62dcea',
 };
 
@@ -28,13 +29,31 @@ const MAX = 2600;
 
 const SHOT = {
   bullet: { c: '#ffd890', r: 5, trail: 'streak', k: 3 }, snipe: { c: '#ff5a3a', r: 9, trail: 'streak', k: 5, light: 200 },
-  arrow: { c: '#e8e0c8', model: 'fx_arrow', trail: 'air' }, frostarrow: { c: '#7fdcff', model: 'fx_arrow', trail: 'frost', r: 8, k: 2, light: 130 },
+  arrow: { c: '#e8e0c8', model: 'fx_arrow', trail: 'air' }, frostarrow: { c: '#8fdcff', trail: 'frost', r: 6, k: 2.3, light: 105 },
   frost: { c: '#8fdcff', r: 13, trail: 'frost', k: 2.4, light: 170 }, fire: { c: '#ff7a20', r: 15, trail: 'fire', k: 2.6, light: 220 }, shadow: { c: '#b060ff', r: 13, trail: 'shadow', k: 2.4, light: 170 },
   creepbolt: { c: '#d8ff8a', r: 8, trail: 'glow', k: 1.8, light: 90 }, boulder: { c: '#ff8a3a', model: 'fx_boulder', arc: 150, spin: 6, trail: 'smoke' },
   feather: { c: '#c0a0ff', model: 'fx_feather', trail: 'air' }, tower: { c: '#ffb040', r: 19, trail: 'fire', k: 3, light: 330 }, fountain: { c: '#d0f0ff', r: 19, trail: 'glow', k: 3, light: 330 },
   hammer: { c: '#7fb8ff', model: 'fx_hammer', size: 1.7, spin: 15, trail: 'bolt', k: 2, light: 260 }, dagger: { c: '#c890ff', model: 'fx_dagger', size: 1.4, roll: 26, trail: 'shadow', k: 2, light: 150 },
   ...ORIGINAL_SHOTS3,
 };
+
+const ICE_TRACER = [0.48, 1.55, 2.55];
+
+function gunFlash(s, from, a, k, cold) {
+  const c = cold ? ICE_TRACER : [3.1, 1.52, 0.5];
+  const fade = (1 - k) ** 1.7;
+  const along = (d, side = 0, up = 0) => [from[0] + cos(a) * d - sin(a) * side, from[1] + up, from[2] + sin(a) * d + cos(a) * side];
+  s.dot(...from, 48 + 17 * k, c, fade, P.flare, { add: 0.8 });
+  s.ribbon([from, along(68)], (q) => 12 * (1 - q), [2.8, 2.8, 2.8], fade, R.beam);
+  for (const side of [-1, 1]) s.ribbon([from, along(24, side * 19, side * 10)], (q) => 9 * (1 - q), c, fade, R.beam);
+  s.lamp(from[0], from[2], 185, c, fade * 0.68);
+}
+
+function gunTracer(s, path, c, fade = 1) {
+  s.ribbon(path, (q) => 7.5 * (1 - q * 0.95), c, (q) => (1 - q) * fade, R.beam);
+  s.ribbon(path, (q) => 2.4 * (1 - q * 0.85), [2.8, 2.8, 2.8], (q) => (1 - q) * fade, R.beam);
+  s.dot(...path[0], 9.5, c, fade, P.glow, { add: 0.75 });
+}
 
 export class Magic extends Effects {
   constructor(game, view) {
@@ -106,6 +125,8 @@ export class Magic extends Effects {
         const s = this.unit(src);
         const { heads, head } = SHOT[sent] ?? SHOT.frost; // of somebody with two of them
         const sprite = heads ? heads[(s?.fig?.blow ?? 0) % heads.length] : sent;
+        const cold = sprite === 'frostarrow';
+        const gun = s?.type === 'sylara' && (cold || sprite === 'bullet') && hypot(s.px - x, s.py - y) < 120 && !s.has(F.HEX);
         let from = s ? (s.fig?.mouths && head !== undefined ? s.fig.tip([0, 0, 0], head) : this.tipOf(s)) : [x, this.ground(x, y) + 60, y];
         // far from the one it belongs to: it has bounced off somebody else
         if (hypot(from[0] - x, from[2] - y) > 260 || (s && !s.isBuilding && hypot(s.px - x, s.py - y) > 120)) from = [x, this.ground(x, y) + 60, y];
@@ -116,8 +137,13 @@ export class Magic extends Effects {
         const volley = s?.isBuilding && this.volley?.src === src && this.volley.t === st.rt ? this.volley : { src, t: st.rt, n: 0 };
         this.volley = volley;
         volley.n++;
-        this.projectiles.set(id, { sprite, target, speed, x: from[0], y: from[2], h: from[1], h0: from[1], full: t ? hypot(t.px - from[0], t.py - from[2]) : 300, crit, age: 0, path: [], volley });
-        if (sprite === 'bullet' || sprite === 'snipe') {
+        this.projectiles.set(id, { sprite, target, speed, x: from[0], y: from[2], h: from[1], h0: from[1], full: t ? hypot(t.px - from[0], t.py - from[2]) : 300, gun, crit, age: 0, path: gun || cold ? [from] : [], volley });
+        if (gun) {
+          const a = s.angle;
+          this.show3(0.13, (sparks, k) => gunFlash(sparks, from, a, k, cold));
+          this.puff(from[0], from[2], from[1], { c: cold ? '#aac3d2' : '#b6a996', r: 9, vh: 22, life: 0.55, a: 0.32 });
+          this.gunnerCasing(s, a);
+        } else if (sprite === 'bullet' || sprite === 'snipe') {
           this.flash(...from, sprite === 'snipe' ? 90 : 46, [3, 1.9, 0.8]);
           this.light(from[0], from[2], 260, [2.4, 1.4, 0.6], 0.16);
           this.puff(from[0], from[2], from[1], { c: '#b8b0a4', r: 12, vh: 20, life: 0.8, a: 0.4 });
@@ -173,6 +199,14 @@ export class Magic extends Effects {
     if (!breech) return;
     const a = u.angle + PI / 2 + rnd(-0.25, 0.25);
     this.bit(...breech, { kind: P.chip, c: [2.4, 1.6, 0.45], r: 3.2, vx: cos(a) * rnd(110, 170), vz: sin(a) * rnd(110, 170), vy: rnd(150, 230), g: 900, drag: 0.2, life: 0.9, spin: 14, add: 0, floor: 1 });
+  }
+
+  gunnerCasing(u, angle) {
+    const breech = u?.fig && !u.has(F.HEX) && pointOf(u.fig, 'breech');
+    if (!breech) return;
+    const a = angle + PI / 2 + rnd(-0.2, 0.2);
+    const v = rnd(104, 151);
+    this.bit(...breech, { kind: P.chip, c: [1.6, 0.94, 0.27], r: 3.3, vx: cos(a) * v, vz: sin(a) * v, vy: rnd(138, 199), g: 900, drag: 0.34, life: 0.62, spin: 15, add: 0, floor: 1 });
   }
 
   damage([, id, amount, type, crit, src]) {
@@ -403,7 +437,8 @@ export class Magic extends Effects {
     const S = SHOT[p.sprite] ?? SHOT.frost;
     const c = col(S.c, S.k ?? 1);
     if (S.model) s.thing(S.model, put(p.x, p.h, p.y, S.turn ? p.age * S.turn : p.yaw ?? 0, S.spin ? p.age * S.spin : S.turn ? 0 : p.pitch ?? 0, S.roll ? p.age * S.roll : 0, S.size ?? 1), [1, 1, 1], 1.4);
-    if (S.trail === 'streak') s.ribbon([[p.x, p.h, p.y], ...p.path.slice(1, 7)], (u) => (S.r ?? 5) * (1 - u * 0.8), c, (u) => 1 - u, R.beam);
+    if (p.gun || p.sprite === 'frostarrow') gunTracer(s, [[p.x, p.h, p.y], ...p.path.slice(1, 5)], p.sprite === 'frostarrow' ? ICE_TRACER : c);
+    else if (S.trail === 'streak') s.ribbon([[p.x, p.h, p.y], ...p.path.slice(1, 7)], (u) => (S.r ?? 5) * (1 - u * 0.8), c, (u) => 1 - u, R.beam);
     else if (S.trail === 'air') s.ribbon(p.path, (u) => 5 * (1 - u), c, (u) => (1 - u) * 0.35, R.trail);
     else if (S.r) {
       const a = lerp(1 / p.volley.n, 1, min(1, p.age * 5)); // until they are apart
@@ -895,17 +930,38 @@ const FX3 = {
     e.light(x, z, 300, c, 0.4);
   },
   volley(e, x, z, p) {
-    const y = e.ground(x, z) + 70;
-    for (let i = 0; i < 11; i++) {
-      const a = p.a - p.h + (i / 10) * p.h * 2;
-      e.show3(p.r / 1900, (s, k) => {
-        const [px, pz] = [x + cos(a) * p.r * k, z + sin(a) * p.r * k];
-        s.thing('fx_arrow', put(px, y - k * 30, pz, PI / 2 - a, 0.03, 0, 1.2), [1, 1, 1], 1.6);
-        s.ribbon([[px, y - k * 30, pz], [px - cos(a) * 130, y - k * 30 + 4, pz - sin(a) * 130]], 9, [0.7, 1.7, 2.4], (u) => (1 - u) * 0.8);
-        if (i % 3 === 0) s.lamp(px, pz, 200, [0.4, 0.9, 1.3], 0.8);
+    const u = e.unit(p.u);
+    if (u) {
+      u.gunBurst = e.g.state.rt;
+      u.gunBurstAngle = p.a;
+    }
+    const duration = p.r / 1900;
+    for (let i = 0; i < GUNNER_PULSES; i++) {
+      const phase = i / (GUNNER_PULSES - 1);
+      const delay = phase * GUNNER_SWEEP;
+      const a = p.a + (phase * 2 - 1) * p.h;
+      const dx = cos(a);
+      const dz = sin(a);
+      const tx = x + dx * p.r;
+      const tz = z + dz * p.r;
+      let from;
+      e.show3(duration, (s, k) => {
+        const age = k * duration - delay;
+        if (age < 0) return;
+        if (!from) {
+          const tip = u?.fig && !u.has(F.HEX) && hypot(u.px - x, u.py - z) < 160 ? u.fig.tip([0, 0, 0]) : null;
+          from = tip && hypot(tip[0] - x, tip[2] - z) < 260 ? tip : [x + dx * 64, e.ground(x, z) + 70, z + dz * 64];
+          if (tip === from) e.gunnerCasing(u, a);
+        }
+        const q = age / (duration - delay);
+        const px = lerp(from[0], tx, q);
+        const pz = lerp(from[2], tz, q);
+        const y = lerp(from[1], e.ground(px, pz) + 44, q);
+        const tail = min(134, q * p.r);
+        if (age < 0.087) gunFlash(s, from, a, age / 0.087, true);
+        gunTracer(s, [[px, y, pz], [px - dx * tail, y + tail * 0.04, pz - dz * tail]], ICE_TRACER, min(1, (1 - q) * 4));
       });
     }
-    e.g.sound.play('volley', { px: x, py: z });
   },
   nova(e, x, z, p) {
     const c = col(p.c, 1.8);

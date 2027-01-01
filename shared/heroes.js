@@ -194,7 +194,7 @@ export const ABILITIES = {
 
   // --- Drow Ranger --------------------------------------------------------------------------
   frost_arrows: {
-    name: 'Frost Arrows', icon: 'frozen-arrow', color: '#4aa3d9', target: 'autocast', dmg: 'physical',
+    name: 'Frost Bullets', icon: 'bullets', color: '#4aa3d9', target: 'autocast', dmg: 'physical',
     cd: 0, mana: [9, 10, 11, 12],
     v: { damage: [12, 18, 24, 30], slow: [12, 21, 30, 39], duration: 1.5 },
     desc: 'Toggle: each attack uses mana to deal {damage} bonus damage and slow the target by {slow}% for {duration}s.',
@@ -206,13 +206,13 @@ export const ABILITIES = {
     desc: 'A wave of wind that knocks enemies back up to {knock} and silences them for {silence}s.',
   },
   multishot: {
-    name: 'Multishot', icon: 'arrow-cluster', color: '#5fc0b0', target: 'dir', castPoint: 0.3, dmg: 'physical',
+    name: 'Multishot', icon: 'bullets', color: '#ff8830', target: 'dir', castPoint: 0.3, dmg: 'physical',
     cd: [24, 21, 18, 15], mana: [70, 85, 100, 115], range: 1000, width: 120, cone: 50,
     v: { pct: [85, 110, 135, 160] },
-    desc: 'Looses a volley of arrows in a cone, hitting every enemy for {pct}% attack damage and slowing them by 40% for 1.5s.',
+    desc: 'Sweeps a cone with machine gun fire, hitting every enemy for {pct}% attack damage and slowing them by 40% for 1.5s.',
   },
   marksmanship: {
-    name: 'Marksmanship', icon: 'archery-target', color: '#3fbf8a', target: 'passive', ult: true, dmg: 'physical', radius: 300,
+    name: 'Marksmanship', icon: 'targeting', color: '#ffbb54', target: 'passive', ult: true, dmg: 'physical', radius: 300,
     v: { chance: [26, 31, 36], damage: [55, 70, 85] },
     desc: 'Attacks have a {chance}% chance to pierce: they deal {damage} extra damage and ignore armor. Does not work while an enemy hero is within {radius}.',
   },
@@ -403,14 +403,14 @@ export const HEROES = {
     look: { body: '#24384a', trim: '#4aa3ad', skin: '#1d4f5c', weapon: 'daggers', size: 0.98, hood: '#2f8390', cape: '#17404d', eyes: '#8ffcf0' },
   }),
   sylara: H({
-    name: 'Drow Ranger', title: 'Traxex', roles: ['Carry', 'Ranged'], attr: 'agi', melee: false, complexity: 1,
-    str: [16, 1.9], agi: [24, 2.6], int: [15, 1.7], dmg: [27, 34], armor: 0, regen: 0.25, ms: 305, range: 625, bat: 1.7, atkPoint: 0.45, proj: 'arrow', projSpeed: 1250,
+    name: 'Drow Ranger', title: 'Anka the Machine Gunner', roles: ['Carry', 'Ranged'], attr: 'agi', melee: false, complexity: 1,
+    str: [16, 1.9], agi: [24, 2.6], int: [15, 1.7], dmg: [27, 34], armor: 0, regen: 0.25, ms: 305, range: 625, bat: 1.7, atkPoint: 0.45, proj: 'bullet', projSpeed: 1250,
     abilities: ['frost_arrows', 'gust', 'multishot', 'marksmanship'],
     skill: 'QEQWQRQEEERWWWR',
     start: ['tango', 'slippers', 'circlet', 'branch'],
     build: ['boots', 'wraith_band', 'power_treads', 'swift_blade', 'shadow_blade', 'eye_of_winter', 'executioner', 'windrider'],
-    blurb: 'Slows with every arrow and silences spellcasters. Keep enemies at a distance.',
-    look: { body: '#2b4590', trim: '#c4d0e0', skin: '#9aa7d2', weapon: 'bow', size: 0.96, hood: '#21387a', cape: '#1b2c66', beard: '#eef1f8', eyes: '#d8f4ff' },
+    blurb: 'Slows enemies with frost bullets and silences spellcasters. Keep enemies at a distance.',
+    look: { body: '#747339', trim: '#e73b30', skin: '#f4b28b', weapon: 'gunner', size: 1, hair: '#fff7ed', eyes: '#52b8eb' },
   }),
   elsyn: H({
     name: 'Crystal Maiden', title: 'Rylai', roles: ['Support', 'Disabler'], attr: 'int', melee: false, complexity: 1,

@@ -18,6 +18,7 @@ import { inside, sides } from '../client/gl/scatter.js';
 import { lookAt, mul, perspective, project } from '../client/gl/mat.js';
 import { PLANT } from '../client/gl/shaders.js';
 import { GESTURE, STANCES } from '../client/gl/stances.js';
+import { GUNNER_PULSES, GUNNER_SWEEP } from '../client/gunner-burst.js';
 import { OVERLAP, unpack } from '../client/sound/bank.js';
 import { LINES } from '../client/sound/lines.js';
 import { SHAPES } from '../tools/sculpt/items.js';
@@ -146,6 +147,21 @@ test('heroes visibly strike, cast, get hit, stagger and fall, and never fall apa
     see('is hit', { hurt: { age: 0.06, k: 1, x: 0, z: -1, side: 1 } }, 4);
     see('is stunned', { stun: 1 }, 5);
     see('is dead', { dead: 1 }, 25);
+  }
+});
+
+test('Anka keeps both hands on the Maxim and aims each shot across the Multishot cone', () => {
+  const fig = new Figure(readModels().models.find((m) => m.id === 'sylara'));
+  for (let i = 0; i < GUNNER_PULSES; i++) {
+    const phase = i / (GUNNER_PULSES - 1);
+    joints(fig, { cast: { id: 'multishot', k: 1, after: phase * GUNNER_SWEEP } });
+    const grip = fig.solver.point('weaponR', fig.gripAt);
+    assert.ok(moved(grip, fig.joint('handL')) < 2, `hand off the front grip on shot ${i}`);
+    const origin = fig.joint('weaponR');
+    const [x, y, z] = fig.solver.point('weaponR', [0, 0, 1]).map((v, j) => v - origin[j]);
+    const yaw = Math.atan2(x, z) * 180 / Math.PI;
+    assert.ok(Math.abs(yaw - (0.5 - phase) * ABILITIES.multishot.cone) < 3, `shot ${i} points at ${yaw}°`);
+    assert.ok(Math.abs(y) < 0.06, `barrel still recoiling on shot ${i}`);
   }
 });
 
@@ -280,6 +296,25 @@ test('the map plays each bird call once at the matching day or night transition'
   snapshot(0, 'match', true);
   snapshot(0);
   assert.equal(played.mock.callCount(), 2);
+});
+
+test('the Maxim burst sounds on every muzzle flash without muting nearby gunfire', async (t) => {
+  const { Sound } = await import('../client/audio.js');
+  const sound = new Sound({ settings: { volume: 0.5 } });
+  sound.ctx = { state: 'running' };
+  sound.sounds = readBank('effects').list.sounds;
+  t.mock.method(sound, 'clip', (key) => key);
+  const starts = t.mock.method(sound, 'start', () => {}).mock;
+  sound.volley();
+  assert.equal(starts.callCount(), GUNNER_PULSES);
+  for (const [i, { arguments: [key, options] }] of starts.calls.entries()) {
+    assert.match(key, /^shot:bullet\./);
+    assert.equal(options.delay, i / (GUNNER_PULSES - 1) * GUNNER_SWEEP);
+  }
+  sound.shot('frostarrow');
+  assert.equal(starts.callCount(), GUNNER_PULSES + 2);
+  assert.match(starts.calls.at(-2).arguments[0], /^shot:bullet\./);
+  assert.match(starts.calls.at(-1).arguments[0], /^shot:frost\./);
 });
 
 test('a sound that has to be heard gets through a crowd and stays', async (t) => {

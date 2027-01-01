@@ -426,7 +426,7 @@ export const SKILLS = {
       const a = angleTo(u, o);
       const half = ((ab.def.cone / 2) * Math.PI) / 180;
       const props = { msPct: -40 };
-      w.fx('volley', u.x, u.y, { a: +a.toFixed(3), r: ab.val('range'), h: +half.toFixed(3) });
+      w.fx('volley', u.x, u.y, { u: u.id, a: +a.toFixed(3), r: ab.val('range'), h: +half.toFixed(3) });
       for (const e of w.enemiesIn(u, u.x, u.y, ab.val('range'))) {
         const d = Math.hypot(e.x - u.x, e.y - u.y);
         if (d > 90 && Math.abs(angleDiff(a, Math.atan2(e.y - u.y, e.x - u.x))) > half) continue;

@@ -48,7 +48,7 @@ function needed() {
     ...ACTIONS.flatMap((a) => [a.group, a.name]), ...Object.values(MAPS).map((m) => m.name), ...Object.values(SPEEDS).map((s) => s.label), 'easy', 'normal', 'hard', 'brutal',
     ...ITEM_CATEGORIES.map((c) => c[1]), ...Object.values(PROP_LABELS).map((p) => p[0]),
     ...[...Object.values(ABILITIES), ...Object.values(ITEMS), ...Object.values(EXTRA_BUFFS)].map((d) => d.desc).filter(Boolean),
-    ...[...Object.values(EXTRA_BUFFS), ...Object.values(RUNES)].map((b) => b.name), ...heroes.flatMap((h) => [h.blurb, ...h.roles]), ...heroes.map((h) => h.title).filter((t) => /^the | of | and /.test(t)),
+    ...[...Object.values(EXTRA_BUFFS), ...Object.values(RUNES)].map((b) => b.name), ...heroes.flatMap((h) => [h.blurb, ...h.roles]), ...heroes.map((h) => h.title).filter((t) => /\bthe | of | and /.test(t)),
   ].filter((text) => !['Town Portal', 'Aegis of the Immortal', 'Slam'].includes(text))); // names from Dota
 }
 

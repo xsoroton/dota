@@ -3,6 +3,7 @@
 import { K } from '/shared/constants.js';
 import { ABILITIES } from '/shared/heroes.js';
 import { T } from '/shared/map.js';
+import { GUNNER_PULSES, GUNNER_SWEEP } from './gunner-burst.js';
 import { OVERLAP, bank, forget } from './sound/bank.js';
 import { LINES } from './sound/lines.js';
 
@@ -161,23 +162,24 @@ export class Sound {
   /**
    * @param {string} name see tools/sound/effects.js
    * @param ent anything with px/py; without it the sound belongs to the interface
-   * @param {{ gain?: number, delay?: number, rate?: number, bus?: string, sure?: boolean }} o `sure`: heard however crowded it is
+   * @param {{ gain?: number, delay?: number, rate?: number, bus?: string, sure?: boolean, history?: Map }} o `sure`: heard however crowded it is
    */
-  play(name, ent, { gain = 1, delay = 0, rate = 1, bus = ent ? 'fx' : 'ui', sure = false } = {}) {
+  play(name, ent, { gain = 1, delay = 0, rate = 1, bus = ent ? 'fx' : 'ui', sure = false, history = this.last } = {}) {
     if (!this.on || !this.sounds) return;
     const kind = name.slice(0, name.indexOf(':'));
     const id = this.sounds[name] ? name : kind === 'cast' ? 'cast' : kind === 'item' ? 'item' : kind === 'shot' ? 'shot:frost' : null;
     const r = this.sounds[id];
     if (!r) return;
     const now = performance.now();
-    const h = this.last.get(id) ?? { t: -999, n: 0, i: floor(random() * 9) };
-    if (now + delay * 1000 - h.t < (r.gap ?? GAP)) return;
+    const h = history.get(id) ?? { t: -999, n: 0, i: floor(random() * 9) };
+    const when = now + delay * 1000;
+    if (when - h.t < (r.gap ?? GAP)) return;
     const at = this.where(ent, r.reach);
     if (!at) return;
-    h.n = max(0, h.n - (now - h.t) / 160) + 1; // many of the same: each a little softer
-    h.t = now + delay * 1000;
+    h.n = max(0, h.n - (when - h.t) / 160) + 1; // many of the same: each a little softer
+    h.t = when;
     h.i = (h.i + 1 + floor(random() * max(1, (r.n ?? 1) - 1))) % (r.n ?? 1);
-    this.last.set(id, h);
+    history.set(id, h);
     const vol = at[0] * gain * 0.82 ** (h.n - 1) * (0.88 + random() * 0.24); // nothing in nature sounds twice the same
     const go = (rec) => { if (rec && performance.now() - now < 150) this.start(rec, { vol, pan: at[1], far: at[2], wet: r.wet ?? 0.12, bus, delay, sure, rate: rate * (0.95 + random() * 0.1) }); };
     const rec = this.clip(`${id}.${h.i}`);
@@ -236,12 +238,12 @@ export class Sound {
       }
       case 'k': {
         const u = unit(ev[1]);
-        if (!u) break;
+        if (!u || ev[2] === 'multishot') break; // The volley event times the Maxim burst to the muzzle flashes.
         this.play(`cast:${ev[2]}`, u);
         break;
       }
       case 'iu': this.play(`item:${USE[ev[2]] ?? ev[2]}`, unit(ev[1])); break;
-      case 'p': this.play(`shot:${ev[2]}`, unit(ev[3]) ?? { px: ev[6], py: ev[7] }); break;
+      case 'p': this.shot(ev[2], unit(ev[3]) ?? { px: ev[6], py: ev[7] }); break;
       case 'l': this.play(`line:${ev[2]}`, { px: ev[3], py: ev[4] }); break;
       case 'pe': {
         const p = fx.projectiles.get(ev[1]);
@@ -256,13 +258,32 @@ export class Sound {
       case 'fx': {
         const u = ev[4]?.u ? unit(ev[4].u) : null;
         if (ev[1] === 'aegis') this.play('aegis', { px: ev[2], py: ev[3] });
-        else if (ev[1] === 'respawn') {
+        else if (ev[1] === 'volley') {
+          this.volley({ px: ev[2], py: ev[3] });
+          this.talk(u, 'ult', { chance: 0.65 });
+        } else if (ev[1] === 'respawn') {
           this.play('respawn', { px: ev[2], py: ev[3] }, { gain: u?.pid === state.you ? 1 : 0.4 });
           if (u?.pid === state.you) setTimeout(() => this.talk(u, 'respawn'), 900);
         }
         break;
       }
       default:
+    }
+  }
+
+  shot(sprite, source) {
+    if (sprite === 'frostarrow') {
+      this.play('shot:bullet', source);
+      this.play('shot:frost', source, { gain: 0.65 });
+    } else this.play(`shot:${sprite}`, source);
+  }
+
+  /** The Maxim sweeps for three tenths of a second. */
+  volley(source) {
+    const history = new Map(); // Scheduled rounds must not mute another hero's gunfire.
+    for (let i = 0; i < GUNNER_PULSES; i++) {
+      const delay = i / (GUNNER_PULSES - 1) * GUNNER_SWEEP;
+      this.play('shot:bullet', source, { delay, gain: 0.8, rate: 0.86, history });
     }
   }
 

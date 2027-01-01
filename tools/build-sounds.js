@@ -121,7 +121,9 @@ The singers come from the SoundFont [${soundfont.title}](${soundfont.url}), whic
 
 ## Voices
 
-Nobody lent a voice: the heroes and the announcer were made up from descriptions (\`tools/sound/cast.js\`) by the speech model
+Anka’s dialogue and vocal reactions were generated with OpenAI Sound.
+
+The other heroes and the announcer were made up from descriptions (\`tools/sound/cast.js\`) by the speech model
 [Qwen3-TTS-12Hz-1.7B-VoiceDesign](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign) (Apache-2.0) and are not meant to sound like any real person.
 `);
 }
