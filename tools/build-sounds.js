@@ -136,6 +136,13 @@ async function main(args) {
   const all = plan();
   const wanted = Object.entries(all).filter(([name]) => !args.length || args.some((a) => name === a || name.startsWith(`${a}/`)));
   if (!wanted.length) throw new Error(`There is no such bank. Known: ${Object.keys(all).join(' ')}`);
+  // A voice that was recorded elsewhere cannot be made again here: without its takes the bank stays as it is.
+  for (let i = wanted.length - 1; i >= 0; i--) {
+    const takes = CAST[wanted[i][0].replace(/^voices\//, '')]?.takes;
+    if (!takes || existsSync(join(HOME, 'voices', takes))) continue;
+    console.log(`${wanted[i][0]}.bank is kept: its takes are not in ${join(HOME, 'voices', takes)}`);
+    wanted.splice(i, 1);
+  }
   mkdirSync(join(HOME, 'tmp'), { recursive: true });
   const tmp = mkdtempSync(join(HOME, 'tmp', 'build-'));
   const todo = wanted.flatMap(([bank, b]) => b.jobs.map((job) => ({ bank, job })));

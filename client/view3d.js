@@ -631,7 +631,7 @@ export class Renderer3D extends Renderer {
     const c = e.casting;
     if (c) e.lastCast = c.ab;
     const burstAge = (rt - e.gunBurst) / 1000;
-    if (burstAge >= 0 && burstAge < AFTER) return { id: 'multishot', k: 1, after: burstAge };
+    if (burstAge >= 0 && burstAge < AFTER && !e.has(F.STUN)) return { id: 'multishot', k: 1, after: burstAge };
     const lead = c ? max(QUICK, c.point) : QUICK;
     const t = c ? rt - c.t : QUICK;
     const rise = lead > c?.point ? 0.4 : undefined;

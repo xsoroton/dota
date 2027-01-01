@@ -57,8 +57,6 @@ const GROUPS = { swing: 'Swings', wpn: 'Blows', mat: 'What is hit', shot: 'Missi
 const { sounds = {} } = (await bank('effects'))?.list ?? {};
 const groups = {};
 for (const [name, { n }] of Object.entries(sounds)) (groups[GROUPS[name.split(':')[0]] ?? 'Everything else'] ??= []).push([name, n]);
-for (const [title, list] of Object.entries(groups)) section(title, '', list.map(([name, n]) => {
-  if (name === 'shot:frostarrow') return press('frost bullets', () => sound.shot('frostarrow'));
-  if (name === 'volley') return press('Maxim burst', () => sound.volley());
-  return press(`${name.replace(/^\w+:/, '').replaceAll('_', ' ')}${n > 1 ? ` (${n})` : ''}`, () => sound.play(name));
-}));
+for (const [title, list] of Object.entries(groups)) section(title, '', list.map(([name, n]) => press(`${name.replace(/^\w+:/, '').replaceAll('_', ' ')}${n > 1 ? ` (${n})` : ''}`, () => sound.play(name))));
+// Put together from other sounds while playing, so the bank does not list them.
+section('Anka', '', [press('frost bullets', () => sound.shot('frostarrow')), press('Maxim burst', () => sound.volley())]);

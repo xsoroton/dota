@@ -72,6 +72,7 @@ export const CAST = {
     how: { attack: 'Whispers it coldly into the ear of the victim.', ult: 'An intense, dangerous whisper that turns into a hiss.', start: 'Whispers to herself, cold and certain.' },
   },
   sylara: {
+    takes: 'anka', // recorded with OpenAI Sound, not by voices.py: its own folder, so that no other takes are built in, see README.md
     who: 'Anka is a frontline machine gunner in her thirties. A dry, forward alto, with quick, clear consonants and the sound of a grin when she teases someone.',
     how: { attack: 'Quick and cheeky, but clear over the battlefield.', kill: 'Satisfied, with dry amusement.', ult: 'Jubilant and decisive, as if addressing a packed hall.' },
   },
