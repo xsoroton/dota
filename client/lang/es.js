@@ -729,6 +729,8 @@ export default {
   'Active: turns an enemy into a toad for {duration}s.': 'Activa: convierte a un enemigo en un sapo durante {duration} s.',
   'Reduces all cooldowns by 25%.': 'Reduce todas las recargas un 25 %.',
   'Your ultimate has 25% less cooldown and deals 20% more damage.': 'Tu habilidad definitiva se recarga un 25 % antes y causa un 20 % más de daño.',
+  'Passive: blocks a spell or item that an enemy aims at you, once every {every}s. Active: gives this protection to an allied hero for {duration}s. You are without it until the cooldown ends.': 'Pasiva: bloquea un hechizo u objeto que un enemigo te apunte, una vez cada {every} s. Activa: entrega esta protección a un héroe aliado durante {duration} s. Te quedas sin ella hasta que termine la recarga.',
+  'Only another allied hero can be protected': 'Solo puedes proteger a otro héroe aliado',
   'Active: for {duration}s, {reflect}% of the damage you take is also dealt to the attacker.': 'Activa: durante {duration} s, el atacante recibe también un {reflect} % del daño que te causa.',
   'Active: dispels debuffs and grants spell immunity for 8s. Each use shortens it by 1s, down to 5s.': 'Activa: disipa los efectos negativos y da inmunidad a hechizos durante 8 s. Cada uso la acorta 1 s, hasta un mínimo de 5 s.',
   'Aura: allies gain +25 attack speed and +5 armor; enemies lose 5 armor.': 'Aura: los aliados ganan +25 de velocidad de ataque y +5 de armadura; los enemigos pierden 5 de armadura.',

@@ -14,11 +14,17 @@ const COURIER_SPEED = 620;
 
 // --- gold & experience ----------------------------------------------------------------------------------
 
-export function addGold(w, p, amount, reason) {
+/** at: the unit the gold was taken from. The number then rises over it instead of over the hero. */
+export function addGold(w, p, amount, reason, at) {
   const g = Math.round(amount * w.settings.goldMul * p.income);
   p.gold += g;
   p.stats.goldEarned += g;
-  if (reason && p.hero) w.evTo(p, ['g', p.hero.id, g, reason]);
+  if (reason && p.hero) {
+    const d = ['g', p.hero.id, g, reason];
+    // only what the team sees: a place hidden by the fog of war never leaves the server
+    if (at && w.vision.canSee(p.team, at)) d.push(Math.round(at.x), Math.round(at.y));
+    w.evTo(p, d);
+  }
   return g;
 }
 
@@ -70,7 +76,7 @@ export function onKill(w, t, src) {
         shareXp(w, 1 - t.team, t.x, t.y, t.xp);
         if (by) {
           by.player.stats.lastHits++;
-          addGold(w, by.player, t.gold, 1);
+          addGold(w, by.player, t.gold, 1, t);
         }
       }
       break;
@@ -78,7 +84,7 @@ export function onKill(w, t, src) {
       t.camp.units = t.camp.units.filter((u) => u !== t);
       if (by) {
         by.player.stats.lastHits++;
-        addGold(w, by.player, t.gold, 1);
+        addGold(w, by.player, t.gold, 1, t);
         shareXp(w, by.team, t.x, t.y, t.xp, [by]);
       }
       break;
@@ -91,12 +97,12 @@ export function onKill(w, t, src) {
       buildingKilled(w, t, by);
       break;
     case K.WARD:
-      if (by && by.team !== t.team) addGold(w, by.player, t.bounty ?? 50, 1);
+      if (by && by.team !== t.team) addGold(w, by.player, t.bounty ?? 50, 1, t);
       break;
     case K.COURIER:
       t.player.courierAt = w.time + 45;
       t.player.courier = null;
-      if (by) addGold(w, by.player, 40, 1);
+      if (by) addGold(w, by.player, 40, 1, t);
       w.evTeam(t.team, ['msg', 'Your courier was killed. The items are safe in your stash.', t.player.id]);
       break;
     default:

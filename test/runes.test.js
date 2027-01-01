@@ -7,6 +7,7 @@ import { validTarget } from '../server/sim/orders.js';
 import { addBot } from '../server/sim/bots.js';
 import { firstInLine } from '../server/sim/botskills.js';
 import { View } from '../server/view.js';
+import { spawnBoss } from '../server/sim/creeps.js';
 import { HOME, MID, arena, cast, events, giveItem, giveOrder, run } from './helpers.js';
 
 const pick = (w, u, type) => {
@@ -205,4 +206,39 @@ test('the river has water at 2:00 and 4:00 and power runes from 6:00', () => {
   assert.deepEqual(kinds(240), ['water', 'water']);
   const later = kinds(360);
   assert.ok(later.length === 1 && later[0] !== 'water');
+});
+
+test('the minimap knows a camp or rune spot is empty only where the team has looked, until it can be filled again', () => {
+  const w = arena(['aldric']);
+  const view = new View(w, 0);
+  const h = w.heroes[0];
+  const camp = w.camps[0];
+  assert.equal(view.globals().spots.camps[0], '0', 'not seen yet');
+  Object.assign(h, { x: camp.x, y: camp.y });
+  w.vision.update(w);
+  assert.equal(view.globals().spots.camps[0], '1');
+  Object.assign(h, { x: MID, y: MID });
+  w.vision.update(w);
+  assert.equal(view.globals().spots.camps[0], '1', 'remembered');
+  w.nextNeutral = 999; // neutrals have appeared
+  assert.equal(view.globals().spots.camps[0], '0');
+});
+
+test('the minimap shows Roshan only after the team has found him, and until he dies', () => {
+  const w = arena(['aldric']);
+  const view = new View(w, 0);
+  const h = w.heroes[0];
+  spawnBoss(w);
+  const known = () => view.globals().spots.roshan;
+  assert.equal(known(), -1);
+  const at = w.map.pits.findIndex((p) => p.x === w.boss.camp.x && p.y === w.boss.camp.y);
+  Object.assign(h, { x: w.boss.x, y: w.boss.y });
+  w.vision.update(w);
+  assert.equal(known(), at);
+  Object.assign(h, { x: MID, y: MID });
+  w.vision.update(w);
+  assert.equal(known(), at, 'remembered');
+  w.bossKills++;
+  w.boss = null;
+  assert.equal(known(), -1);
 });

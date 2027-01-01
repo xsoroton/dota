@@ -260,9 +260,12 @@ export class Effects {
     }
   }
 
-  gold(id, amount) {
+  /** at: where the creep lay, if the gold was taken from one; else it rises over the hero. */
+  gold(id, amount, at) {
     const u = this.unit(id);
-    if (u) this.text(u.px, u.py - 28, `+${amount}`, '#ffd24a', 24, { life: 1.3, vy: -48 });
+    const x = at?.x ?? u?.px;
+    const y = at?.y ?? u?.py;
+    if (x !== undefined) this.text(x, y - 28, `+${amount}`, '#ffd24a', 24, { life: 1.3, vy: -48 });
   }
 
   // --- update & draw ----------------------------------------------------------------------------------------
@@ -840,6 +843,11 @@ const FX = {
       e.part(x + Math.cos(a) * d, y + Math.sin(a) * d, { vy: -rnd(60, 220), c: '#ffe9a0', r: rnd(4, 11), life: rnd(0.5, 1.1), drag: 0.8 });
     }
     e.g.sound.play('holy', { px: x, py: y });
+  },
+  spellblock(e, x, y) {
+    e.ring(x, y, 95, '#7ff5e6', 0.5, 10);
+    e.burst(x, y, 30, 240, { c: '#bffff6', r: 7 });
+    e.g.sound.play('shield', { px: x, py: y });
   },
   shield(e, x, y) {
     e.ring(x, y, 85, '#ffe27a', 0.5);

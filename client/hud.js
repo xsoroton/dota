@@ -776,7 +776,7 @@ export class Hud {
     const { g } = this;
     switch (ev[0]) {
       case 'g':
-        g.fx.gold(ev[1], ev[2]);
+        g.fx.gold(ev[1], ev[2], ev.length > 4 ? { x: ev[4], y: ev[5] } : null);
         g.sound.play('gold');
         break;
       case 'buy':

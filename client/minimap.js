@@ -8,6 +8,12 @@ import { heroPortrait } from './sprites.js';
 /** Lane creeps: your own are green circles. The server only sends enemy creeps that your team can see. */
 export const CREEP_COLOR = { ally: '#5cf06a', enemy: '#ff5040' };
 
+/** The dot of a neutral camp says how hard it is. */
+export const CAMP_COLOR = { small: '#7be07b', medium: '#ffd23c', large: '#ff8a2a', ancient: '#ff4fd8' };
+const RUNE_SPOT = { power: '#5ad8ff', bounty: '#fff0a0' };
+const ROSHAN_COLOR = '#d08cff';
+const FADED = 0.32; // of a camp or rune spot that the team knows to be empty
+
 export class Minimap {
   constructor(g, canvas) {
     this.g = g;
@@ -110,6 +116,8 @@ export class Minimap {
     }
     c.drawImage(this.under, 0, 0);
 
+    this.spots(k);
+
     // creeps lie at the bottom, so they never cover a tower or the face of a hero
     const heroes = [];
     const rest = [];
@@ -126,7 +134,8 @@ export class Minimap {
       else if (e.kind === K.BARRACKS) this.box(x, y, 7, col, e.has(F.INVULN));
       else if (e.kind === K.ANCIENT) this.box(x, y, 16, col, false, true);
       else if (e.kind === K.FOUNTAIN) this.dot(x, y, 7, col);
-      else if (e.kind === K.NEUTRAL) this.dot(x, y, 2, '#c9a35a');
+      // at home in its camp a neutral creep is marked by the dot of the camp
+      else if (e.kind === K.NEUTRAL) { if (!g.map.camps.some((q) => Math.hypot(q.x - e.px, q.y - e.py) < 250)) this.dot(x, y, 2, '#c9a35a'); }
       else if (e.kind === K.BOSS) this.dot(x, y, 6, '#d08cff');
       else if (e.kind === K.RUNE) this.dot(x, y, 5, RUNES[e.type].color);
       else if (e.kind === K.WARD) this.dot(x, y, 4, e.type === 'sentry' ? '#4ab8ff' : '#ffe27a');
@@ -162,6 +171,25 @@ export class Minimap {
     for (const [x, y] of frame) c.lineTo(x * k, y * k);
     c.closePath();
     c.stroke();
+  }
+
+  /** Neutral camps and rune spots, as far as the team knows what is there, and Roshan once the team has found him. */
+  spots(k) {
+    const { c, g } = this;
+    const { camps, runes, pits } = g.map;
+    const known = g.state.global?.spots;
+    const fade = (gone) => { c.globalAlpha = gone ? FADED : 1; };
+    camps.forEach((q, i) => {
+      fade(known?.camps[i] === '1');
+      this.dot(q.x * k, q.y * k, q.type === 'ancient' ? 6 : 5, CAMP_COLOR[q.type]);
+    });
+    [...runes.power.map((p) => [p, 'power']), ...runes.bounty.map((p) => [p, 'bounty'])].forEach(([[x, y], kind], i) => {
+      fade(known?.runes[i] === '1');
+      this.dot(x * k, y * k, 3, RUNE_SPOT[kind]);
+    });
+    c.globalAlpha = 1;
+    const lair = pits[known?.roshan ?? -1];
+    if (lair) this.dot(lair.x * k, lair.y * k, 6, ROSHAN_COLOR);
   }
 
   dot(x, y, r, col) {
