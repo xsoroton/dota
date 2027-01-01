@@ -341,7 +341,7 @@ The code, models and music are under the [MIT licence](LICENSE). It does not cov
   Warcraft III. They belong to their owners (Dota is a trademark of Valve), and the MIT licence gives you no rights to them. The other twelve heroes
   share only their names and abilities with Dota: the figures, voices and texts of Techies, Necrophos, Ogre Magi, Zeus, Wraith King, Tidehunter, Riki,
   Viper, Ursa, Luna, Witch Doctor and Jakiro are original to this project and under the MIT licence like the rest of it
-- The recordings that sounds and music are made of come from many people who gave them away for any use (CC0), and the singers of the choir from a SoundFont
+- The recordings that sounds and music are made of come from many people who gave them away for any use (CC0 or public domain), and the singers of the choir from a SoundFont
   under the MIT licence. Everybody is named in [client/sound/CREDITS.md](client/sound/CREDITS.md). The voices are made up by the speech model
   [Qwen3-TTS](https://github.com/QwenLM/Qwen3-TTS) (Apache-2.0) from written descriptions; no real person was imitated
 - The ready-to-run program contains the JavaScript engine [Ekuma](https://github.com/hajimehoshi/ekuma) by Hajime Hoshi (0BSD) and parts of

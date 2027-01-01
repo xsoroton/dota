@@ -282,6 +282,25 @@ test('the map plays each bird call once at the matching day or night transition'
   assert.equal(played.mock.callCount(), 2);
 });
 
+test('a sound that has to be heard gets through a crowd and stays', async (t) => {
+  const { Sound } = await import('../client/audio.js');
+  const node = () => ({ gain: { value: 1, setTargetAtTime() {} }, connect: (to) => to });
+  globalThis.AudioBufferSourceNode = class { connect(to) { return to; } start() {} stop() {} };
+  t.after(() => delete globalThis.AudioBufferSourceNode);
+  const sound = new Sound({ settings: { volume: 0.5 } });
+  sound.ctx = { currentTime: 0, createGain: node };
+  sound.bus = { fx: node() };
+  sound.hall = {};
+  const rec = { buffer: {}, skip: 0, seconds: 5 };
+  for (let i = 0; i < 30; i++) sound.start(rec, { vol: 1 });
+  assert.equal(sound.start(rec, { vol: 0.5 }), null);
+  const call = sound.start(rec, { vol: 0.5, sure: true });
+  assert.ok(call);
+  for (let i = 0; i < 40; i++) sound.start(rec, { vol: 2 });
+  assert.ok(sound.live.includes(call));
+  assert.equal(sound.live.length, 30);
+});
+
 test('every active ability has a sound of its own', () => {
   for (const [id, a] of Object.entries(ABILITIES)) if (a.target !== 'passive' && !a.passive) assert.ok(EFFECTS[`cast:${id}`], id);
 });

@@ -57,7 +57,7 @@ the simulation asks `world.map`, the page `game.map`. What makes a map special b
 
 **Sound** comes as finished recordings in `client/sound/**/*.bank` (many MP3s in one file: one for the effects, one for the surroundings, one per piece of music and per voice). `client/sound/bank.js` loads them, `client/audio.js` decides what to play. They are made in `tools/sound/`:
 
-- Effects (`effects.js`, `originals.js`) are layers of real recordings, the music (`music.js`) is written as notes for a sampled orchestra. Only the deep thump under heavy blows (`low` in `parts.js`) and a little hissing air (`hush`) are computed; do not add more of that, it is what made the game sound like a robot. New recordings must be free to reuse (CC0; the choir is MIT) and be listed in `sources.json`.
+- Effects (`effects.js`, `originals.js`) are layers of real recordings, the music (`music.js`) is written as notes for a sampled orchestra. Only the deep thump under heavy blows (`low` in `parts.js`) and a little hissing air (`hush`) are computed; do not add more of that, it is what made the game sound like a robot. New recordings must be free to reuse (CC0 or public domain; the choir is MIT) and be listed in `sources.json`.
 - What heroes say is in `client/sound/lines.js`, how they say it, and all announcements, in `tools/sound/cast.js`. A new line has to be recorded with `tools/sound/voices.py` before its bank can be built. Voices get nothing but a little echo: lowering, doubling or distorting them makes them sound like robots.
 
 **Keys** can be changed by the player. Texts on screen must take key names from `client/keys.js` and never contain a fixed letter.

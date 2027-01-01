@@ -272,7 +272,7 @@ def shelf():
     jobs = []
     for kind in ('vsco', 'vcsl', 'choir', 'oga', 'public-domain'):
         base = os.path.join(DL, kind)
-        if not os.path.isdir(base):
+        if kind == 'public-domain' and not os.path.isdir(base):  # fetched before there were any
             continue
         for d in sorted(os.listdir(base)) if kind in ('oga', 'public-domain') else ['']:
             folder = os.path.join(base, d, 'x') if d else base
