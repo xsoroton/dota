@@ -670,7 +670,7 @@ A new hero needs all of this. The tests say what is still missing.
 | What | Where |
 |---|---|
 | Data, texts, order in which bots learn and buy | `shared/originals.js` |
-| Icons of the abilities | Names from [game-icons.net](https://game-icons.net) in the data, then `tools/build-icons.js` |
+| Icons of the abilities | 128×128 PNGs in `client/abilities/` listed in `client/abilitypic.js`. The fallback icons use names from [game-icons.net](https://game-icons.net) in the data, then `tools/build-icons.js` |
 | What the abilities do | `server/sim/originals.js` |
 | When bots use them, and which lane they take | `server/sim/botskills.js`, `server/sim/bots.js` |
 | Body | `tools/sculpt/heroes/<id>.js`, listed in `tools/sculpt/index.js`, then `node tools/build-models.js <id>` |

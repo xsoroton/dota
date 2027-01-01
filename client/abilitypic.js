@@ -4,7 +4,7 @@ import { iconSvg } from './draw.js';
 import { itemPic } from './itempic.js';
 
 /** Ids of the abilities that have a picture. */
-const PAINTED = new Set([]);
+const PAINTED = new Set(['frost_arrows', 'gust', 'multishot', 'marksmanship']);
 
 /** The picture of ability `d` as markup. Also takes what buffInfo() returns: an effect looks like the ability it comes from. */
 export const abilityPic = (d) => (PAINTED.has(d.id) ? `<img class="pic" src="/client/abilities/${d.id}.png" alt="" draggable="false">` : iconSvg(d.icon));

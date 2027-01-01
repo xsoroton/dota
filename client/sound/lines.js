@@ -32,8 +32,13 @@ export const LINES = {
     kill: ['Sweet dreams.', 'You heard nothing.', 'A kiss goodnight.', 'Too slow.'], ult: ['One last kiss.', 'Fade away!'], death: ['The dark... takes me...', 'So... quiet...'], respawn: ['Shadows always return.', 'Did you miss me?'],
   },
   sylara: {
-    start: ['The north wind is up.', 'My quiver is full.'], order: ['Light feet.', 'I see the way.', 'Swift as snow.', 'Follow the wind.'], attack: ['I never miss.', 'Marked!', 'Let it fly!'],
-    kill: ['Straight and true.', 'Winter got you.', 'One arrow left.', 'Cold, is it not?'], ult: ['Every arrow counts!', 'Feel the north!'], death: ['The snow... covers me...', 'My bow...'], respawn: ['Spring comes, and so do I.', 'New string, new luck.'],
+    start: ['Comrades, the Maxim is warmed up.', 'The revolution has a full belt.'],
+    order: ['On the march.', 'Two wheels, no brakes.', 'Right away, comrade.', 'I’ll put my shoulder into it.'],
+    attack: ['Frost on the house!', 'The Maxim has a word.', 'Hold still. It’s cold out.'],
+    kill: ['That’s one way to break the ice.', 'Add that to the minutes.', 'The Maxim rests its case.', 'Next on the agenda?'],
+    ult: ['The people have the floor!', 'Consider this my final argument!'],
+    death: ['Keep the wheels turning...', 'Someone... take the belt.'],
+    respawn: ['Did someone call a roll?', 'New belt. Same revolution.'],
   },
   elsyn: {
     start: ['A cold day for them.', 'Shall we chill the river?'], order: ['Gladly.', 'Mind the ice.', 'Where the frost goes.', 'A brisk walk.'], attack: ['Freeze!', 'Cool down.', 'Ice to meet you.'],

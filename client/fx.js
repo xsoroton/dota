@@ -1,20 +1,55 @@
 // Projectiles, particles, spell effects and floating numbers. Everything here is cosmetic.
 import { F, K } from '/shared/constants.js';
 import { TAU, alpha, bolt, circle, drawIcon, ellipse, freeSpot, glow, poly, shade } from './draw.js';
+import { GUNNER_PULSES, GUNNER_SWEEP } from './gunner-burst.js';
+import { gunnerMuzzle } from './gunner.js';
 import { tr } from './lang.js';
 import { ORIGINAL_FX, ORIGINAL_LINES, ORIGINAL_MISSILES } from './originals2d.js';
+import { HERO_SCALE } from './sprites.js';
 
 const rnd = (a, b) => a + Math.random() * (b - a);
 const MAX_PARTICLES = 900;
 
 const PROJ = {
-  bullet: { c: '#ffe0a0', r: 5, trail: 1 }, arrow: { c: '#e8e0c8', shape: 'arrow' }, frostarrow: { c: '#8fe0ff', shape: 'arrow', trail: 1, glow: 1 },
+  bullet: { c: '#ffe0a0', r: 5, trail: 1 }, arrow: { c: '#e8e0c8', shape: 'arrow' }, frostarrow: { c: '#8fe0ff', r: 5, trail: 1 },
   frost: { c: '#9fe0ff', r: 9, glow: 1, trail: 1 }, fire: { c: '#ff8a30', r: 10, glow: 1, trail: 1 }, shadow: { c: '#c070ff', r: 9, glow: 1, trail: 1 },
   creepbolt: { c: '#d8ff9a', r: 6, glow: 1 }, boulder: { c: '#8a8074', shape: 'rock' }, feather: { c: '#d0b8f0', shape: 'arrow' },
   tower: { c: '#ffc060', r: 13, glow: 1, trail: 2 }, fountain: { c: '#ffffff', r: 12, glow: 1, trail: 2 }, hammer: { c: '#7fb8ff', shape: 'hammer', glow: 1, trail: 2 },
   snipe: { c: '#ff6a4a', r: 11, glow: 1, trail: 3 }, dagger: { c: '#aab4ff', shape: 'dagger', glow: 1, trail: 1 },
   ...ORIGINAL_MISSILES,
 };
+
+function flatMuzzle(x, y, a, pose, back = 0) {
+  const [dx, dy] = gunnerMuzzle(pose, back);
+  return [x + HERO_SCALE * (Math.cos(a) * dx - Math.sin(a) * dy), y + HERO_SCALE * (Math.sin(a) * dx + Math.cos(a) * dy)];
+}
+
+function tracer(c, cold, length) {
+  const color = cold ? '#76d8ff' : '#f2b958';
+  glow(c, -8, 0, cold ? 19 : 14, color, 0.68);
+  poly(c, [-length, 0, -15, -3.5, 6, -4, 15, 0, 6, 4, -15, 3.5]);
+  c.fillStyle = color;
+  c.fill();
+  poly(c, [-length * 0.6, 0, 5, -1.8, 12, 0, 5, 1.8]);
+  c.fillStyle = cold ? '#eafaff' : '#ffefb8';
+  c.fill();
+}
+
+function muzzleFlare(c, x, y, a, k, cold) {
+  const color = cold ? '#8ddcff' : '#ffbf61';
+  c.save();
+  c.translate(x, y);
+  c.rotate(a);
+  glow(c, 0, 0, 37 + 13 * k, color, (1 - k) * 0.84);
+  c.globalAlpha *= (1 - k) ** 1.6;
+  poly(c, [-4, 0, 5, -6, 10, -20, 14, -5, 53, 0, 14, 5, 10, 20, 5, 6]);
+  c.fillStyle = color;
+  c.fill();
+  poly(c, [-3, 0, 9, -3.8, 35, 0, 9, 3.8]);
+  c.fillStyle = cold ? '#f1fcff' : '#fff0c6';
+  c.fill();
+  c.restore();
+}
 
 /** Somebody jumps or is thrown through the air: how far along (0 to 1) and how high, or null. */
 export function hop(u, now) {
@@ -103,10 +138,17 @@ export class Effects {
         const [, id, sprite, src, target, speed, x, y, crit] = ev;
         const s = this.unit(src);
         const own = s && !s.isBuilding && Math.hypot(s.px - x, s.py - y) < 120; // otherwise it has bounced off somebody else
-        const ox = own ? s.px + Math.cos(s.angle) * 34 : x;
-        const oy = own ? s.py + Math.sin(s.angle) * 34 : y;
+        const cold = sprite === 'frostarrow';
+        const gun = own && s.type === 'sylara' && (cold || sprite === 'bullet') && !s.has(F.HEX);
+        const a = s?.angle ?? 0;
+        const [ox, oy] = gun ? flatMuzzle(s.px, s.py - (s.air ?? 0), a, { windup: 1 }) : own ? [s.px + Math.cos(a) * 34, s.py + Math.sin(a) * 34] : [x, y];
         if (s?.type === 'death_ward') s.atk = { t: st.rt, point: 0, interval: 400, target }; // it has no blow of its own
-        this.projectiles.set(id, { sprite, target, speed, x: ox, y: oy, a: 0, crit, age: 0 });
+        this.projectiles.set(id, { sprite, target, speed, x: ox, y: oy, a: gun ? a : 0, gun, crit, age: 0 });
+        if (gun) {
+          this.anim(0.13, (c, k) => muzzleFlare(c, ox, oy, a, k, cold));
+          const [bx, by] = flatMuzzle(s.px, s.py - (s.air ?? 0), a, { windup: 1 }, 53);
+          this.part(bx, by, { vx: Math.sin(a) * -105, vy: Math.cos(a) * 105, r: 2.5, c: '#d9a95b', life: 0.33, add: false });
+        }
         break;
       }
       case 'l': {
@@ -332,6 +374,7 @@ export class Effects {
   impact(p, t) {
     const P = PROJ[p.sprite] ?? PROJ.frost;
     this.burst(t.px, t.py, p.crit ? 12 : 5, p.crit ? 220 : 120, { c: P.c, r: 5, life: 0.35 });
+    if (p.sprite === 'frostarrow') this.ring(t.px, t.py, 37, '#addfff', 0.23, 4);
     if (p.sprite === 'tower' || p.sprite === 'fountain') this.ring(t.px, t.py, 46, P.c, 0.3, 5);
   }
 
@@ -428,7 +471,8 @@ export class Effects {
     c.translate(p.x, p.y);
     if (P.glow) glow(c, 0, 0, (P.r ?? 14) * 3.4, P.c, 0.9);
     c.rotate(p.a);
-    if (P.draw) P.draw(c, p);
+    if (p.gun || p.sprite === 'frostarrow') tracer(c, p.sprite === 'frostarrow', Math.min(94, 12 + p.age * p.speed));
+    else if (P.draw) P.draw(c, p);
     else if (P.shape === 'arrow') {
       c.strokeStyle = '#6a4a2a';
       c.lineWidth = 3;
@@ -703,20 +747,35 @@ const FX = {
     e.ring(x, y, 95, p.c, 0.45, 8);
   },
   volley(e, x, y, p) {
-    for (let i = 0; i < 11; i++) {
-      const a = p.a - p.h + (i / 10) * p.h * 2;
-      e.anim(p.r / 1900, (c, k) => {
+    const u = e.unit(p.u);
+    if (u) {
+      u.gunBurst = e.g.state.rt;
+      u.gunBurstAngle = p.a;
+    }
+    const duration = p.r / 1900;
+    for (let i = 0; i < GUNNER_PULSES; i++) {
+      const phase = i / (GUNNER_PULSES - 1);
+      const delay = phase * GUNNER_SWEEP;
+      const a = p.a + (phase * 2 - 1) * p.h;
+      const vx = Math.cos(a);
+      const vy = Math.sin(a);
+      let from;
+      e.anim(duration, (c, k) => {
+        const age = k * duration - delay;
+        if (age < 0) return;
+        from ??= flatMuzzle(u?.px ?? x, (u?.py ?? y) - (u?.air ?? 0), p.a, { cast: 1, castAb: 'multishot', burstAfter: delay });
+        const q = age / (duration - delay);
+        const mx = from[0] + (x + vx * p.r - from[0]) * q;
+        const my = from[1] + (y + vy * p.r - from[1]) * q;
+        if (age < 0.087) muzzleFlare(c, from[0], from[1], a, age / 0.087, true);
         c.save();
-        c.translate(x + Math.cos(a) * p.r * k, y + Math.sin(a) * p.r * k);
-        glow(c, 0, 0, 26, '#8fe0ff', 0.7);
+        c.translate(mx, my);
         c.rotate(a);
-        c.fillStyle = '#e8fbff';
-        poly(c, [-26, -2, 4, -2, 4, -6, 20, 0, 4, 6, 4, 2, -26, 2]);
-        c.fill();
+        c.globalAlpha *= Math.min(1, (1 - q) * 4);
+        tracer(c, true, Math.min(140, 10 + q * p.r));
         c.restore();
       });
     }
-    e.g.sound.play('volley', { px: x, py: y });
   },
   nova(e, x, y, p) {
     e.ring(x, y, p.r, p.c, 0.6, 18);

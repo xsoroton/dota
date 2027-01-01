@@ -15,6 +15,16 @@ const RECOIL = { hips: [0, 0, 0], spine: [-9, -19, 0], chest: [-10, -38, 0], hea
 const SKY = { armR: [9, 33, -7], foreR: [-97, 2, 0], handR: [16, 8, 0], weaponR: [28, -10, -29], chest: [-10, -30, 0], head: [-30, 0, 0] };
 /** Left foot forward. */
 const BRACE = { legL: [-22, 0, 8], shinL: [20, 0, 0], legR: [16, 0, -10], shinR: [12, 0, 0] };
+// Anka turns her shoulders side-on to fire the Maxim from the hip. The left hand follows its front grip.
+const HIP_FIRE = {
+  armR: [16, -2, -17], foreR: [-96, -9, 1], handR: [14, 4, 17], weaponR: [56, 43, -33],
+  hips: [0, -12, 0], spine: [3, -20, 0], chest: [0, -30, 0], head: [-3, 58, 0],
+  legL: [-26, 0, 14], shinL: [28, 0, 0], legR: [8, 0, -16], shinR: [16, 0, 0],
+};
+const KICK = {
+  armR: [30, -12, -20], foreR: [-112, -16, -2], handR: [11, 0, 24], weaponR: [54, 46, -31],
+  spine: [-6, -23, 0], chest: [-6, -30, 3], head: [8, 62, 0], belt1: [-16, 0, 0], belt2: [-12, 0, 0],
+};
 /** On the right knee. */
 const KNEEL = { legL: [-86, 0, 10], shinL: [92, 0, 0], footL: [-6, 0, 0], legR: [4, 0, -8], shinR: [100, 0, 0], footR: [34, 0, 0] };
 
@@ -22,8 +32,8 @@ const KNEEL = { legL: [-86, 0, 10], shinL: [92, 0, 0], footL: [-6, 0, 0], legR: 
  * idle, run: while standing and running (run comes on top of idle).
  * blows: [end of the backswing, the blow lands, follow-through], used in turn. Without a third pose it is worked out.
  * grip: the left hand holds the weapon too, at the point `grip` of the model: 'always', or only for the 'blow'.
- * trail: which hands leave a trail in the air, blow by blow. snap: nothing swings, the shot goes off at once (bow); 'hold': and the
- * weapon stays on the target for a while after it (rifle). fidget: what somebody does who has nothing to do, see figure.js. wide: how far apart the feet are.
+ * trail: which hands leave a trail in the air, blow by blow. snap: guns fire at once and kick back.
+ * 'hold': keep aiming after the shot. fidget: what somebody does who has nothing to do, see figure.js. wide: how far apart the feet are.
  * swing: how much the arms swing while running. lean: how far the runner leans forward. step: length of the step into a blow.
  */
 export const STANCES = {
@@ -178,15 +188,12 @@ export const STANCES = {
     })(),
   },
 
-  /** Drow Ranger: side on, the string at her cheek. */
-  bow: {
-    snap: 1, wide: 9,
-    idle: { armL: [-26, 0, 20], foreL: [-34, 0, 0], weaponL: [56, 0, 0], armR: [-6, 0, -14], foreR: [-40, 0, 0], chest: [0, -16, 0], head: [0, 14, 0] },
-    run: { armL: [-20, 0, 26], foreL: [-50, 0, 0], weaponL: [70, 0, 0], foreR: [-66, 0, 0] }, swing: 0.4,
-    blows: [[
-      { armL: [-91, 0, 64], foreL: [-4, 0, 0], weaponL: [93, 8, 9], armR: [-85, 27, -81], foreR: [-149, 0, 0], chest: [0, -46, 0], spine: [0, -14, 0], hips: [0, -12, 0] },
-      { armL: [-96, 0, 70], foreL: [-3, 0, 0], weaponL: [106, 8, 9], armR: [-62, 12, -112], foreR: [-96, 0, 0], chest: [-6, -54, 0], spine: [-4, -16, 0], hips: [0, -12, 0] },
-    ]],
+  /** The barrel hangs low between shots and comes up clear of her knees as she runs. */
+  gunner: {
+    grip: 'always', snap: 'hold', wide: 14, lean: 7,
+    idle: { armR: [-1, 11, -18], foreR: [-60, -3, -1], handR: [12, 9, 19], weaponR: [48, 55, -39], chest: [0, -12, 0], head: [-3, 12, 0] },
+    run: { armR: [1, 5, -20], foreR: [-73, -9, -2], handR: [13, 5, 23], weaponR: [50, 54, -34], chest: [-4, -21, 0], head: [0, 21, 0] },
+    blows: [[HIP_FIRE, KICK]],
   },
 
   /** Crystal Maiden: everything about her is light, the staff too. */
@@ -516,6 +523,12 @@ export const GESTURES = {
     wind: { armL: [10, 0, 34], foreL: [-118, 0, 0], armR: [10, 0, -34], foreR: [-118, 0, 0], chest: [-14, 0, 0], spine: [-10, 0, 0], head: [6, 0, 0] },
     go: { armL: [-126, 0, 8], foreL: [-6, 0, 0], handL: [-40, 0, 0], armR: [-126, 0, -8], foreR: [-6, 0, 0], handR: [-40, 0, 0], chest: [20, 0, 0], spine: [16, 0, 0], hips: [6, 0, 0], head: [-26, 0, 0], legL: [-36, 0, 4], shinL: [34, 0, 0], legR: [28, 0, -4], footR: [18, 0, 0] },
   },
+  /** Swing the barrel up, then drive the wind straight ahead. */
+  gust: {
+    both: 1, down: 4,
+    wind: { armR: [3, 3, -16], foreR: [-77, -15, -3], handR: [12, 1, 23], weaponR: [49, 52, -33], chest: [-5, -28, 0], head: [5, 28, 0] },
+    go: { ...HIP_FIRE, spine: [8, -20, 0], legL: [-33, 0, 12], shinL: [34, 0, 0] },
+  },
   /** Hands to the sky, and what comes down comes down there. */
   raise: {
     soft: 1,
@@ -677,7 +690,7 @@ export const TWO_HEADS = {
   macropyre: { cold: 0.75, hot: 1.15, rear: 1, low: 0.7 },
 };
 
-/** Which gesture goes with which ability. 'strike' and 'aim' use the weapon. Items, and whatever is not listed, get 'use'. */
+/** Which gesture goes with which ability. 'strike' and 'burst' use the weapon. Items, and whatever is not listed, get 'use'. */
 export const GESTURE = {
   warlords_taunt: 'shout', blood_hunger: 'hunger', headsman: 'cull',
   chain_hook: 'throw', devour: 'bite',
@@ -686,7 +699,7 @@ export const GESTURE = {
   healing_totem: 'plant', omnislash: 'strike',
   grapeshot: 'skyshot', assassinate: 'deadeye',
   shadow_dagger: 'throw', phantom_strike: 'strike',
-  gust: 'push', multishot: 'aim',
+  gust: 'gust', multishot: 'burst',
   frost_nova: 'smite', frostbite: 'claw', blizzard: 'weave',
   flame_wave: 'push', pillar_of_flame: 'raise', soulfire_bolt: 'point',
   bone_spikes: 'slam', hex: 'point', mana_leech: 'claw', finger_of_doom: 'claw',

@@ -4,9 +4,11 @@ import { K } from '/shared/constants.js';
 import { HEROES } from '/shared/heroes.js';
 import { RUNES } from '/shared/buffs.js';
 import { TAU, alpha, circle, drawIcon, ellipse, fillStroke, glow, line, makeCanvas, poly, shade } from './draw.js';
+import { drawGunner, gunnerPortrait } from './gunner.js';
 import { ORIGINAL_ARMS, ORIGINAL_WEAPONS, drawDeathWard, drawMine, originalBack, originalTop, originalWhole } from './originals2d.js';
 
 export const TEAM_COLOR = ['#f0c24a', '#e0503c', '#b0a890'];
+export const HERO_SCALE = 1.16;
 
 // --- weapons: drawn at the hand, pointing towards +x, in units of half a shoulder width ------------------
 
@@ -140,6 +142,7 @@ function armAngle(a, rest, raised, end) {
 }
 
 export function humanoid(c, L, a) {
+  if (L.weapon === 'gunner') return drawGunner(c, L, a);
   const S = 30 * (L.size ?? 1);
   const step = a.walk === null ? 0 : Math.sin(a.walk) * 0.46;
   const sway = a.walk === null ? Math.sin(a.t * 2) * 0.02 : Math.sin(a.walk) * 0.08;
@@ -958,11 +961,14 @@ export function heroPortrait(id, size = 96) {
     g.addColorStop(1, shade(attr, -0.55));
     c.fillStyle = g;
     c.fillRect(0, 0, size, size);
-    c.translate(size * 0.47, size * 0.54);
-    c.rotate(-Math.PI / 4);
-    const k = size / (108 * (L.size ?? 1));
-    c.scale(k, k);
-    humanoid(c, L, { walk: null, windup: null, swing: null, cast: null, t: 1 });
+    if (L.weapon === 'gunner') gunnerPortrait(c, size, L);
+    else {
+      c.translate(size * 0.47, size * 0.54);
+      c.rotate(-Math.PI / 4);
+      const k = size / (108 * (L.size ?? 1));
+      c.scale(k, k);
+      humanoid(c, L, { walk: null, windup: null, swing: null, cast: null, t: 1 });
+    }
     p = cv.toDataURL();
     portraits.set(key, p);
   }

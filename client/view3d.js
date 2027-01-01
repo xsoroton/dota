@@ -21,6 +21,7 @@ import { hides, inside, sides } from './gl/scatter.js';
 import { groundPrograms, soilPrograms } from './gl/soil.js';
 import { D, P, Sparks, sparkPrograms } from './gl/sparks.js';
 import { GESTURE } from './gl/stances.js';
+import { GUNNER_SWEEP } from './gunner-burst.js';
 import { HERO_COLOR, Magic } from './magic.js';
 import { BUFF_LOOK } from './originals3d.js';
 import { TOWER_RANGE, REL_COLOR, Renderer, VIEW_H, VIEW_W } from './renderer.js';
@@ -547,6 +548,8 @@ export class Renderer3D extends Renderer {
     }
     s.blow = e.blow ?? 0;
     s.cast = this.spell(e, state.rt);
+    const bursting = s.cast?.id === 'multishot' && s.cast.after < GUNNER_SWEEP + 0.04;
+    if (bursting) s.atk = null;
     if (e.hurt) {
       s.hurt = { ...e.hurt, age: now - e.hurt.t };
       if (s.hurt.age > 0.5) e.hurt = null;
@@ -561,7 +564,7 @@ export class Renderer3D extends Renderer {
 
     const hero = e.isHero;
     let lift = e.kind === K.COURIER ? 40 : f.model.info.float ?? 0;
-    let yaw = PI / 2 - e.angle;
+    let yaw = PI / 2 - (bursting && s.cast.k === 1 ? e.gunBurstAngle : e.angle);
     if (e.has(F.AIR)) {
       lift += 95 + sin(now * 6) * 10;
       yaw = now * 9;
@@ -627,6 +630,8 @@ export class Renderer3D extends Renderer {
   spell(e, rt) {
     const c = e.casting;
     if (c) e.lastCast = c.ab;
+    const burstAge = (rt - e.gunBurst) / 1000;
+    if (burstAge >= 0 && burstAge < AFTER && !e.has(F.STUN)) return { id: 'multishot', k: 1, after: burstAge };
     const lead = c ? max(QUICK, c.point) : QUICK;
     const t = c ? rt - c.t : QUICK;
     const rise = lead > c?.point ? 0.4 : undefined;
@@ -636,6 +641,7 @@ export class Renderer3D extends Renderer {
       e.casting = null;
       return null;
     }
+    if (c.ab === 'multishot') return { id: c.ab, k: clamp(t / lead, 0, 0.999), after: 0, rise };
     const after = max(0, (t - lead) / 1000);
     return after < AFTER ? { id: c.ab, k: min(1, t / lead), after, rise } : null;
   }

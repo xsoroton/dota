@@ -42,6 +42,12 @@ node tools/build-sounds.js effects           # or: places, music/battle, voices/
 This writes `client/sound/effects.bank` and brings the [credits](../../client/sound/CREDITS.md) up to date. Every layer is brought to the same loudness before
 it is mixed, so the numbers in a recipe say how strong one *hears* a layer.
 
+## Anka's voice
+
+Drow Ranger's voice (Anka) was generated with OpenAI Sound, not by `voices.py`. Her takes are read from `voices/anka/` in the folder for ingredients, one
+`<id>.wav` per line and cry (`start0.wav`, `huh0.wav`, ...). Without that folder `build-sounds.js` leaves `voices/sylara.bank` as it is. Do not make her
+takes with `voices.py`, which would give her another voice; a new line of hers needs a new take from OpenAI Sound.
+
 ## Give a hero a new line
 
 1. Write it into `client/sound/lines.js`. How the hero speaks is in [cast.js](cast.js).

@@ -73,7 +73,7 @@ Names and abilities come from Dota. Every figure is modelled in code for this ga
 | **Juggernaut**<br>melee,&nbsp;easy | Spins through fights untouchable by magic, then cuts everyone down with Omnislash. | Blade Fury, Healing Ward, Blade Dance, Omnislash |
 | **Sniper**<br>ranged,&nbsp;easy | Rains shrapnel on whole lanes, outranges everyone and picks off fleeing enemies from a screen away. | Shrapnel, Headshot, Take Aim, Assassinate |
 | **Phantom Assassin**<br>melee,&nbsp;easy | Blinks onto a victim and hopes for a gigantic critical strike. | Stifling Dagger, Phantom Strike, Blur, Coup de Grace |
-| **Drow Ranger**<br>ranged,&nbsp;easy | Slows with every arrow and silences spellcasters. Keep enemies at a distance. | Frost Arrows, Gust, Multishot, Marksmanship |
+| **Drow Ranger**<br>ranged,&nbsp;easy | Slows enemies with frost bullets and silences spellcasters. Keep enemies at a distance. | Frost Bullets, Gust, Multishot, Marksmanship |
 | **Riki**<br>melee,&nbsp;medium | Invisible until he strikes, usually from behind. Casters are helpless in his smoke. | Smoke Screen, Blink Strike, Backstab, Cloak and Dagger |
 | **Viper**<br>ranged,&nbsp;easy | Poison in every attack and on the ground. Hitting back only makes it worse. | Poison Attack, Nethertoxin, Corrosive Skin, Viper Strike |
 | **Ursa**<br>melee,&nbsp;easy | Every blow on the same target hurts more than the last. Few survive the sixth. | Earthshock, Overpower, Fury Swipes, Enrage |
@@ -359,8 +359,8 @@ The code, models and music are under the [MIT licence](LICENSE). It does not cov
   share only their names and abilities with Dota: the figures, voices and texts of Techies, Necrophos, Ogre Magi, Zeus, Wraith King, Tidehunter, Riki,
   Viper, Ursa, Luna, Witch Doctor and Jakiro are original to this project and under the MIT licence like the rest of it
 - The recordings that sounds and music are made of come from many people who gave them away for any use (CC0 or public domain), and the singers of the choir from a SoundFont
-  under the MIT licence. Everybody is named in [client/sound/CREDITS.md](client/sound/CREDITS.md). The voices are made up by the speech model
-  [Qwen3-TTS](https://github.com/QwenLM/Qwen3-TTS) (Apache-2.0) from written descriptions; no real person was imitated
+  under the MIT licence. Everybody is named in [client/sound/CREDITS.md](client/sound/CREDITS.md). Anka's voice was generated with OpenAI Sound.
+  The other voices were generated with [Qwen3-TTS](https://github.com/QwenLM/Qwen3-TTS) (Apache-2.0) from written descriptions. No real person was imitated
 - The ready-to-run program contains the JavaScript engine [Ekuma](https://github.com/hajimehoshi/ekuma) by Hajime Hoshi (0BSD) and parts of
   [Go](https://go.dev) (BSD). `LICENSES.txt`, which comes with it, has all texts
 - Icons by Lorc, Delapouite and contributors from [game-icons.net](https://game-icons.net), [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)

@@ -21,7 +21,7 @@ const place = (name) => { if (!built.has(name)) built.set(name, space({ ...ROOMS
 
 /** One line or cry of a hero, or an announcement, on one channel. */
 export function voice(who, id) {
-  const file = join(HOME, 'voices', who, `${id}.wav`);
+  const file = join(HOME, 'voices', CAST[who].takes ?? who, `${id}.wav`);
   if (!existsSync(file)) throw new Error(`${who} has not recorded ${id} yet, see tools/sound/README.md`);
   const [room, wet] = CAST[who].room ?? ['near', 0.1];
   setup(hash(`${who}/${id}`));

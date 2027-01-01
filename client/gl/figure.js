@@ -2,6 +2,7 @@
 // timing the server sends, cloth and hair from speed and wind. The poses are in stances.js.
 import { Pose, Skeleton, Solver } from './rig.js';
 import { GESTURE, GESTURES, STANCES, TWO_HEADS } from './stances.js';
+import { GUNNER_CONE, GUNNER_PULSES, GUNNER_SWEEP } from '../gunner-burst.js';
 
 const { sin, cos, max, min, abs, exp, acos, PI } = Math;
 const clamp = (v, a = 0, b = 1) => min(b, max(a, v));
@@ -159,11 +160,27 @@ const LIVE = {
 function perform(st, p, c, t, still) {
   const name = GESTURE[c.id] ?? 'use';
   const after = c.after ?? 0;
-  if (name === 'strike' || name === 'aim') {
+  if (name === 'burst') {
+    // Plant both feet, sweep the shoulders across the cone and let each shot kick the barrel up.
+    const [ready, kick] = st.blows[0];
+    const weight = smooth(clamp(c.k)) * (1 - smooth(clamp((after - GUNNER_SWEEP) / (AFTER - GUNNER_SWEEP))));
+    const turn = GUNNER_CONE * (0.5 - clamp(after / GUNNER_SWEEP)) * weight;
+    const beat = after * (GUNNER_PULSES - 1) / GUNNER_SWEEP;
+    const recoil = beat < GUNNER_PULSES ? sin(PI * (beat % 1)) ** 2 : 0;
+    p.legs = still;
+    p.toward(ready, weight);
+    p.toward(kick, 0.24 * recoil * weight);
+    p.add('spine', 0, turn * 0.6);
+    p.add('chest', 0, turn * 0.4);
+    p.shift('hips', 0, -4 * weight * still, -2 * recoil * weight);
+    p.legs = 1;
+    return 1;
+  }
+  if (name === 'strike') {
     const phase = after > 0 && !c.hold ? 'swing' : 'wind';
     const k = phase === 'wind' ? c.k : clamp(after / AFTER);
     const set = st.blows[0];
-    blow(p, set, phase, k, name === 'aim' && st.snap);
+    blow(p, set, phase, k, false);
     const size = effort(phase, k);
     if (!st.snap) footwork(p, size, 'L', (st.step ?? 1) * still);
     gaze(p, max(...size));
@@ -366,6 +383,8 @@ const FIDGETS = {
 
 /** back: angle at rest, run: added at full speed, wave: flutter. One number per bone. */
 const CHAINS = {
+  ribbon: { n: 2, back: [0, 0], run: [14, 8], wave: 10 },
+  belt: { n: 2, back: [0, 0], run: [6, 3], wave: 5 },
   cape: { n: 4, back: [3, 2, 2, 2], run: [34, 12, 8, 6], wave: 4 },
   tail: { n: 5, back: [0, 0, 0, 0, 0], run: [26, 12, 8, 6, 4], wave: 5 },
   hair: { n: 4, back: [0, 0, 0, 0], run: [22, 14, 10, 8], wave: 4 },

@@ -4,14 +4,14 @@ import { F, K } from '/shared/constants.js';
 import { clamp, hash2, lerp } from '/shared/util.js';
 import { TAU, alpha, circle, drawIcon, ellipse, glow, makeCanvas, poly, shade } from './draw.js';
 import { Effects, hop } from './fx.js';
+import { GUNNER_SWEEP } from './gunner-burst.js';
 import { tr } from './lang.js';
 import { ORIGINAL_OVER, ORIGINAL_UNDER, ORIGINAL_ZONES } from './originals2d.js';
-import { TEAM_COLOR, drawBuilding, drawRune, drawToad, drawUnit } from './sprites.js';
+import { HERO_SCALE, TEAM_COLOR, drawBuilding, drawRune, drawToad, drawUnit } from './sprites.js';
 import { Terrain } from './terrain.js';
 
 export const VIEW_W = 2500; // world units visible at zoom 1 (whichever is reached first)
 export const VIEW_H = 1400;
-const HERO_SCALE = 1.16;
 export const TOWER_RANGE = 650;
 export const REL_COLOR = { self: '#63e06c', ally: '#4fc3e8', enemy: '#f0483a', neutral: '#d8b36a' };
 const HERO_BAR = Object.fromEntries(Object.entries(REL_COLOR).map(([k, v]) => [k, [shade(v, 0.28), shade(v, -0.28)]])); // brighter above
@@ -235,6 +235,8 @@ export class Renderer {
   /** What a unit is doing. back: how long it takes at most to recover from a blow, in milliseconds. */
   pose(e, rt, back = 380) {
     const a = { walk: null, windup: null, swing: null, cast: null, t: this.now + (e.id % 17) };
+    if (e.casting?.t > e.gunBurst) e.gunBurst = undefined;
+    if (e.gunBurst !== undefined) a.burstAfter = (rt - e.gunBurst) / 1000;
     const moving = e.moveBlend > 0.35;
     if (moving) a.walk = e.walk;
     if (moving || e.atk || e.casting) e.busy = this.now;
@@ -253,8 +255,10 @@ export class Renderer {
     }
     if (e.casting) {
       const k = (rt - e.casting.t) / e.casting.dur;
-      if (k < 1.5) a.cast = Math.min(1, k);
-      else e.casting = null;
+      if (k < 1.5) {
+        a.cast = Math.min(1, k);
+        a.castAb = e.casting.ab;
+      } else e.casting = null;
     }
     if (e.has(F.CHANNEL)) a.cast = 1;
     return a;
@@ -265,12 +269,14 @@ export class Renderer {
     const rel = state.relation(e);
     const hero = e.isHero;
     const size = hero ? HERO_SCALE : e.kind === K.BOSS ? 1.15 : 1.06;
+    const pose = this.pose(e, state.rt);
     let lift = e.kind === K.COURIER ? 26 : 0;
     let { angle } = e;
     if (e.has(F.AIR)) {
       lift = 62 + Math.sin(now * 6) * 8;
       angle = now * 9;
     } else if (e.has(F.SPIN)) angle = now * 26;
+    else if (pose.burstAfter >= 0 && pose.burstAfter < GUNNER_SWEEP + 0.04) angle = e.gunBurstAngle;
     e.air = (hop(e, now)?.h ?? 0) * 0.8;
     lift += e.air;
     c.save();
@@ -287,7 +293,6 @@ export class Renderer {
     c.save();
     c.rotate(angle);
     c.scale(size, size);
-    const pose = this.pose(e, state.rt);
     if (e.has(F.HEX)) drawToad(c, pose);
     else {
       if (e.hasBuff('gods_might')) c.scale(1.16, 1.16);
