@@ -6,9 +6,10 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { register } from 'node:module';
 import { Session } from '../server/session.js';
 import { Item } from '../server/sim/ability.js';
-import { F, K } from '../shared/constants.js';
+import { F, K, WORLD } from '../shared/constants.js';
 import { ABILITIES, HEROES, HERO_IDS } from '../shared/heroes.js';
 import { ITEMS } from '../shared/items.js';
+import { MID } from './helpers.js';
 
 // browsers ask the server for /shared/...
 register(`data:text/javascript,export const resolve = (s, c, next) => next(s.startsWith('/shared/') ? '${new URL('../', import.meta.url)}' + s.slice(1) : s, c);`);
@@ -320,7 +321,7 @@ function match(t, mine, foes, friends = []) {
   w.nextWave = w.nextNeutral = w.nextPower = w.nextBounty = w.bossAt = Infinity;
   w.time = 100;
   w.heroes.forEach((h, i) => {
-    Object.assign(h, { autoAttack: false, level: 25, points: 0, modsDirty: true, x: 5000 + (h.team ? 260 : 0), y: 5000 + (i % 5) * 40, facing: 0 });
+    Object.assign(h, { autoAttack: false, level: 25, points: 0, modsDirty: true, x: MID + (h.team ? 260 : 0), y: MID + (i % 5) * 40, facing: 0 });
     for (const ab of h.abilities) ab.level = ab.maxLevel;
   });
   session.join(client);
@@ -331,7 +332,7 @@ function match(t, mine, foes, friends = []) {
     net: { rtt: 0, order: (k, d) => { orders.push([k, d]); session.command(client, JSON.parse(JSON.stringify({ k, ...d }))); } },
   };
   g.hud = { error: (m) => errors.push(m), shop: { open: () => errors.push('shop') }, muted(f) { const { error } = this; let problem = ''; this.error = (m) => { problem ||= m; }; f(); this.error = error; return problem; } };
-  g.renderer = { cam: { x: 5000, y: 5000, zoom: 1 }, limits: () => ({ x0: 0, y0: 0, x1: 1e4, y1: 1e4 }), updateScale() {}, toWorld: (x, y) => ({ x, y }), pick: () => null };
+  g.renderer = { cam: { x: MID, y: MID, zoom: 1 }, limits: () => ({ x0: 0, y0: 0, x1: WORLD, y1: WORLD }), updateScale() {}, toWorld: (x, y) => ({ x, y }), pick: () => null };
   g.input = Object.assign(Object.create(TouchInput.prototype), { g, zoom: 1, targeting: null, preview: null, follow: -1, keys: new Set(), mouse: false, aimAt: null });
   g.hud.thumbs = Object.assign(Object.create(Thumbs.prototype), {
     g, hud: g.hud, stick: null, sent: null, wait: null, press: null, hit: null, pull: null, prey: null, tapped: null, lookUntil: 0, reach: 60,
@@ -560,7 +561,7 @@ function duel(t, side) {
   const m = match(t, 'boltz', ['aldric']);
   const foe = m.w.heroes[1];
   const [x, y] = { ahead: [1, -1], behind: [-1, 1], beside: [1, 1] }[side];
-  Object.assign(m.me, { x: 4000, y: 6000 });
+  Object.assign(m.me, { x: MID - 1000, y: MID + 1000 });
   const put = () => Object.assign(foe, { x: m.me.x + x * 200, y: m.me.y + y * 200, hp: foe.maxHp });
   put();
   m.step(0.5, put);

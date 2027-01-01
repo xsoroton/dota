@@ -1,9 +1,9 @@
 // Trying out a hero: one player, one enemy that only stands there, no creeps unless wanted, and commands to skip the waiting.
-import { LONG_AGO, MAX_LEVEL, XP_TABLE } from '../../shared/constants.js';
+import { LONG_AGO, MAX_LEVEL, WORLD, XP_TABLE } from '../../shared/constants.js';
 import { blinkTo } from './combat.js';
 import { levelAbility, respawn } from './economy.js';
 
-const HOMES = [[4690, 5310], [5310, 4690]]; // in the middle of the map, out of reach of all towers and too far apart to start a fight
+const HOMES = [[WORLD / 2 - 310, WORLD / 2 + 310], [WORLD / 2 + 310, WORLD / 2 - 310]]; // in the middle of the map, out of reach of all towers and too far apart to start a fight
 const BACK_AFTER = 3; // seconds until a dead hero stands there again
 const RECOVER = 2.5; // seconds without a hit until the enemy is unhurt again
 const GOLD = 50000;

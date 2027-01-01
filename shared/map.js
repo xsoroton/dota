@@ -9,17 +9,17 @@ import { hash2, noise2, polyDist, segDist } from './util.js';
 /** Terrain tile types. */
 export const T = { GRASS: 0, TREE: 1, ROAD: 2, WATER: 3, BASE: 4, CLIFF: 5, RAMP: 6, PIT: 7, CAMP: 8 };
 
-export const BASE_CENTER = [[1000, 9000], [9000, 1000]];
+export const BASE_CENTER = [[1000, 11000], [11000, 1000]];
 export const BASE_RADIUS = 1950;
 
 const mirrorPt = ([x, y]) => [WORLD - x, WORLD - y];
 
 // Lanes run from the Dawn barracks to the Dusk barracks.
 const TOP = [
-  [1000, 7560], [1000, 6900], [985, 5000], [1000, 2500], [1090, 1890], [1400, 1400],
-  [1890, 1090], [2500, 1000], [5000, 985], [6900, 1000], [7560, 1000],
+  [1000, 9560], [1000, 8900], [985, 6000], [1000, 2500], [1090, 1890], [1400, 1400],
+  [1890, 1090], [2500, 1000], [6000, 985], [8900, 1000], [9560, 1000],
 ];
-const MID = [[2050, 7950], [2500, 7500], [5000, 5000], [7500, 2500], [7950, 2050]];
+const MID = [[2050, 9950], [2500, 9500], [6000, 6000], [9500, 2500], [9950, 2050]];
 const BOT = TOP.map(mirrorPt).reverse();
 export const LANE_POINTS = { top: TOP, mid: MID, bot: BOT };
 
@@ -40,75 +40,75 @@ export const RIVER = (() => {
 const RIVER_HALF = 400;
 
 const DAWN_CAMPS = [
-  { type: 'small', x: 3550, y: 8200 },
-  { type: 'medium', x: 4500, y: 7450 },
-  { type: 'large', x: 5400, y: 6600 },
-  { type: 'medium', x: 5750, y: 7950 },
-  { type: 'small', x: 7350, y: 8420 },
-  { type: 'large', x: 2250, y: 6050 },
-  { type: 'ancient', x: 2650, y: 4650 },
-  { type: 'medium', x: 1950, y: 3400 },
+  { type: 'small', x: 4190, y: 10000 },
+  { type: 'medium', x: 5380, y: 9060 },
+  { type: 'large', x: 6500, y: 8000 },
+  { type: 'medium', x: 6940, y: 9690 },
+  { type: 'small', x: 8940, y: 10280 },
+  { type: 'large', x: 2560, y: 7310 },
+  { type: 'ancient', x: 3060, y: 5560 },
+  { type: 'medium', x: 2190, y: 4000 },
 ];
 
 const DAWN_PATHS = [
   // jungle between mid and bottom lane
-  [[3500, 8900], [3550, 8200]],
-  [[3550, 8200], [3950, 7750], [4500, 7450]],
-  [[4500, 7450], [4950, 6950], [5400, 6600], [5950, 6300]],
-  [[3450, 6750], [3950, 7050], [4500, 7450]],
-  [[4500, 7450], [5100, 7800], [5750, 7950]],
-  [[5400, 6600], [5850, 7200], [5750, 7950]],
-  [[5750, 7950], [5650, 8800]],
-  [[5750, 7950], [6350, 8370], [7350, 8420]],
-  [[7350, 8420], [7250, 8900]],
-  [[7350, 8420], [7750, 7950]],
-  [[4600, 5600], [4950, 6150], [5400, 6600]],
+  [[4120, 10880], [4190, 10000]],
+  [[4190, 10000], [4690, 9440], [5380, 9060]],
+  [[5380, 9060], [5940, 8440], [6500, 8000], [7320, 7490]],
+  [[4060, 8190], [4690, 8560], [5380, 9060]],
+  [[5380, 9060], [6120, 9500], [6940, 9690]],
+  [[6500, 8000], [7060, 8750], [6940, 9690]],
+  [[6940, 9690], [6810, 10750]],
+  [[6940, 9690], [7690, 10210], [8940, 10280]],
+  [[8940, 10280], [8810, 10880]],
+  [[8940, 10280], [9500, 9630]],
+  [[5500, 6750], [5940, 7440], [6500, 8000]],
   // jungle between mid and top lane
-  [[1100, 6500], [1700, 6250], [2250, 6050]],
-  [[2250, 6050], [2700, 6350], [3150, 6750]],
-  [[2250, 6050], [2250, 5300], [2650, 4650]],
-  [[2650, 4650], [3100, 4150], [3550, 3750]],
-  [[2650, 4650], [2150, 4100], [1950, 3400]],
-  [[1950, 3400], [1100, 3650]],
-  [[1950, 3400], [2100, 2750], [2350, 2350]],
-  [[2650, 4650], [3350, 5000], [4100, 5650]],
-  [[1050, 4900], [1650, 4700], [2150, 4100]],
+  [[1120, 7880], [1880, 7560], [2560, 7310]],
+  [[2560, 7310], [3120, 7690], [3690, 8190]],
+  [[2560, 7310], [2560, 6380], [3060, 5560]],
+  [[3060, 5560], [3620, 4940], [4190, 4440]],
+  [[3060, 5560], [2440, 4880], [2190, 4000]],
+  [[2190, 4000], [1120, 4310]],
+  [[2190, 4000], [2380, 3190], [2690, 2690]],
+  [[3060, 5560], [3940, 6000], [4880, 6810]],
+  [[1060, 5880], [1810, 5620], [2440, 4880]],
 ];
 
 export const BOSS_PITS = [
-  { x: 3098, y: 2376, ex: 2738, ey: 2736 }, // top pit, opens towards the river
-  { x: 6902, y: 7624, ex: 7262, ey: 7264 }, // bottom pit
+  { x: 3532, y: 2810, ex: 3172, ey: 3170 }, // top pit, opens towards the river
+  { x: 8468, y: 9190, ex: 8828, ey: 8830 }, // bottom pit
 ];
 const PIT_R = 330;
 
 const DAWN_TOWERS = [
-  { lane: 'top', tier: 1, x: 1200, y: 3450 },
-  { lane: 'top', tier: 2, x: 800, y: 5350 },
-  { lane: 'top', tier: 3, x: 1190, y: 7330 },
-  { lane: 'mid', tier: 1, x: 4150, y: 6060 },
-  { lane: 'mid', tier: 2, x: 2985, y: 6805 },
-  { lane: 'mid', tier: 3, x: 2350, y: 7920 },
-  { lane: 'bot', tier: 1, x: 6550, y: 8800 },
-  { lane: 'bot', tier: 2, x: 4650, y: 9200 },
-  { lane: 'bot', tier: 3, x: 2670, y: 8810 },
-  { lane: 'base', tier: 4, x: 1380, y: 8260 },
-  { lane: 'base', tier: 4, x: 1740, y: 8620 },
+  { lane: 'top', tier: 1, x: 1200, y: 3800 },
+  { lane: 'top', tier: 2, x: 800, y: 6560 },
+  { lane: 'top', tier: 3, x: 1190, y: 9330 },
+  { lane: 'mid', tier: 1, x: 5060, y: 7150 },
+  { lane: 'mid', tier: 2, x: 3490, y: 8300 },
+  { lane: 'mid', tier: 3, x: 2350, y: 9920 },
+  { lane: 'bot', tier: 1, x: 8200, y: 10800 },
+  { lane: 'bot', tier: 2, x: 5440, y: 11200 },
+  { lane: 'bot', tier: 3, x: 2670, y: 10810 },
+  { lane: 'base', tier: 4, x: 1380, y: 10260 },
+  { lane: 'base', tier: 4, x: 1740, y: 10620 },
 ];
 const DAWN_BARRACKS = [
-  { lane: 'top', type: 'melee', x: 780, y: 7700 },
-  { lane: 'top', type: 'ranged', x: 1220, y: 7700 },
-  { lane: 'mid', type: 'melee', x: 1830, y: 7790 },
-  { lane: 'mid', type: 'ranged', x: 2210, y: 8170 },
-  { lane: 'bot', type: 'melee', x: 2300, y: 8780 },
-  { lane: 'bot', type: 'ranged', x: 2300, y: 9220 },
+  { lane: 'top', type: 'melee', x: 780, y: 9700 },
+  { lane: 'top', type: 'ranged', x: 1220, y: 9700 },
+  { lane: 'mid', type: 'melee', x: 1830, y: 9790 },
+  { lane: 'mid', type: 'ranged', x: 2210, y: 10170 },
+  { lane: 'bot', type: 'melee', x: 2300, y: 10780 },
+  { lane: 'bot', type: 'ranged', x: 2300, y: 11220 },
 ];
-const DAWN_ANCIENT = { x: 1320, y: 8680 };
-const DAWN_FOUNTAIN = { x: 480, y: 9520 };
-const DAWN_BOUNTY = [[4980, 7740], [2250, 5250]];
+const DAWN_ANCIENT = { x: 1320, y: 10680 };
+const DAWN_FOUNTAIN = { x: 480, y: 11520 };
+const DAWN_BOUNTY = [[5980, 9420], [2560, 6310]];
 
 export const FOUNTAINS = [DAWN_FOUNTAIN, { x: WORLD - DAWN_FOUNTAIN.x, y: WORLD - DAWN_FOUNTAIN.y }];
 export const ANCIENTS = [DAWN_ANCIENT, { x: WORLD - DAWN_ANCIENT.x, y: WORLD - DAWN_ANCIENT.y }];
-export const HERO_SPAWNS = [[800, 9200], [9200, 800]];
+export const HERO_SPAWNS = [[800, 11200], [11200, 800]];
 
 const MIRROR_LANE = { top: 'bot', bot: 'top', mid: 'mid', base: 'base' };
 const mirrorObj = (o) => ({ ...o, x: WORLD - o.x, y: WORLD - o.y, ...(o.lane ? { lane: MIRROR_LANE[o.lane] } : {}) });
@@ -126,7 +126,7 @@ export const CAMPS = [
   ...DAWN_CAMPS.map((c) => ({ ...mirrorObj(c), side: DUSK })),
 ];
 export const RUNE_SPOTS = {
-  power: [[3796, 4007], [6204, 5993]],
+  power: [[4510, 4744], [7490, 7256]],
   bounty: [...DAWN_BOUNTY, ...DAWN_BOUNTY.map(mirrorPt)],
 };
 export const PATHS = [...DAWN_PATHS, ...DAWN_PATHS.map((p) => p.map(mirrorPt))];
@@ -160,9 +160,44 @@ function classify(x, y, tx, ty) {
   if (dLane < 230 + wob * 0.3 && dRiver > RIVER_HALF - 40) return T.ROAD;
   if (dRiver < RIVER_HALF + wob * 0.5) return T.WATER;
   if (dLane < 400 + wob) return T.GRASS;
-  for (const c of CAMPS) if (Math.hypot(x - c.x, y - c.y) < 290) return T.CAMP;
-  for (const p of PATHS) if (polyDist(x, y, p) < 165 + wob * 0.6) return T.GRASS;
-  return T.TREE;
+  const dCamp = Math.min(...CAMPS.map((c) => Math.hypot(x - c.x, y - c.y)));
+  if (dCamp < 290) return T.CAMP;
+  const dPath = Math.min(...PATHS.map((p) => polyDist(x, y, p)));
+  return dPath > 165 + wob * 0.6 && wooded(x, y, dLane, dPath, dCamp, dRiver) ? T.TREE : T.GRASS;
+}
+
+const WOODS = 589; // which woods grow, and
+const GLADES = 0.4793; // how many trees there are: about 2170, a little fewer than in Dota
+
+/** Patches of about `size` units, from 0 to 1. */
+const patches = (x, y, size, seed) => noise2(x / size, y / size, seed) * 0.62 + noise2(x / (size * 0.42), y / (size * 0.42), seed + 1) * 0.38;
+
+/** Do trees grow here? As in Dota in groups, with open ground between them: around the camps, so that these lie hidden, along the lanes and between the paths. */
+function wooded(x, y, dLane, dPath, dCamp, dRiver) {
+  const n = patches(x, y, 560, WOODS) - 0.5;
+  const edge = Math.min(x, y, WORLD - x, WORLD - y);
+  if (edge < 640) return edge < Math.min(600, 330 + n * 700); // one to four trees deep
+  if (dRiver < RIVER_HALF + 60) return false;
+  if (dCamp < 545 + n * 260) return dPath > 215;
+  if (dLane < 680) return dPath > 255 && patches(x, y, 380, WOODS + 80) > 0.5;
+  return Math.min(dPath - 315, dRiver - RIVER_HALF - 70, dCamp - 600) > n * 420 && patches(x, y, 640, WOODS + 40) < GLADES;
+}
+
+/** Open ground that nobody can walk to becomes woods. */
+function fillPockets(tiles) {
+  const open = (i) => tiles[i] !== T.TREE && tiles[i] !== T.CLIFF;
+  const todo = [(TILES / 2) * TILES + TILES / 2];
+  const seen = new Uint8Array(tiles.length);
+  seen[todo[0]] = 1;
+  while (todo.length) {
+    const i = todo.pop();
+    for (const k of [i - 1, i + 1, i - TILES, i + TILES]) { // there are rocks all around the map, so this never leaves it
+      if (seen[k] || !open(k)) continue;
+      seen[k] = 1;
+      todo.push(k);
+    }
+  }
+  tiles.forEach((t, i) => { if (open(i) && !seen[i]) tiles[i] = T.TREE; });
 }
 
 /** How high the ground is, for the rules: 0 = river and boss pits, 1 = lanes, jungle and the ramps up to a base, 2 = inside a base. */
@@ -186,6 +221,7 @@ export function buildMap() {
     tiles[i] = t;
     tiles[last - i] = t;
   }
+  fillPockets(tiles);
 
   const vh = new Uint8Array(TILES * TILES);
   const level = new Uint8Array(TILES * TILES);

@@ -175,7 +175,7 @@ test('lobby to match: two players, bots, orders, fog of war, reconnect', async (
 
     // movement
     const [x0, y0] = a.hero().vals;
-    a.send({ t: 'o', k: 'move', x: 2600, y: 7400 });
+    a.send({ t: 'o', k: 'move', x: 2600, y: 9400 });
     await a.until(() => Math.hypot(a.hero().vals[0] - x0, a.hero().vals[1] - y0) > 200, 'movement');
 
     // garbage must not hurt the server

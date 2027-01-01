@@ -7,6 +7,7 @@ import { addBuff } from '../server/sim/buffs.js';
 import { giveOrder } from '../server/sim/orders.js';
 import { World } from '../server/sim/world.js';
 import { addBot } from '../server/sim/bots.js';
+import { HOME, MID } from './helpers.js';
 
 const D = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const ME = { pid: 0 }; // the client of the player
@@ -73,19 +74,19 @@ test('a tower behind others cannot be attacked yet: the bots take the one in fro
 test('pointing at an enemy hero sets the bots on him, but what the fog hides stays hidden', () => {
   const { w, me, bots, foes, said, answers, run, put, tell } = match();
   const [victim, other] = foes;
-  put(victim, 5000, 5100);
-  put(other, 5000, 4900);
-  put(me, 4400, 5600);
-  bots.forEach((b, i) => put(b, 4300 + i * 90, 5700));
+  put(victim, MID, MID + 100);
+  put(other, MID, MID - 100);
+  put(me, MID - 600, MID + 600);
+  bots.forEach((b, i) => put(b, MID - 700 + i * 90, MID + 700));
   run(0.5);
   tell({ k: 'ping', x: victim.x, y: victim.y, id: victim.id });
-  run(12);
+  for (let i = 0; i < 12 && !victim.dead; i++) run(1);
   assert.deepEqual(said[0].slice(0, 3), ['cmd', 0, 'hero']);
   assert.ok(victim.dead || victim.hp < victim.maxHp * 0.5, 'he is attacked');
   assert.ok(victim.dead || victim.hp / victim.maxHp < other.hp / other.maxHp - 0.2, 'and not the one next to him');
 
   const hidden = foes[4];
-  put(hidden, 8000, 3000);
+  put(hidden, 9750, 3500);
   run(0.3);
   assert.ok(!w.vision.canSee(0, hidden));
   tell({ k: 'ping', x: hidden.x, y: hidden.y, id: hidden.id });
@@ -96,19 +97,19 @@ test('pointing at an enemy hero sets the bots on him, but what the fog hides sta
 
 test('an illusion is a hero to whoever points at it, and no command tells the two apart', () => {
   const { w, me, bots, foes: [victim], said, run, put, tell } = match();
-  put(victim, 5000, 5100);
-  put(me, 4400, 5600);
-  bots.forEach((b, i) => put(b, 4300 + i * 90, 5700));
+  put(victim, MID, MID + 100);
+  put(me, MID - 600, MID + 600);
+  bots.forEach((b, i) => put(b, MID - 700 + i * 90, MID + 700));
   w.applyRune(victim, 'illusion');
   const [copy, other] = w.units.filter((u) => u.illusion);
   w.kill(other, null);
   copy.ai = null;
-  [copy.x, copy.y] = [4900, 5300];
+  [copy.x, copy.y] = [MID - 100, MID + 300];
   run(0.5);
   for (const m of [{ k: 'ping', x: copy.x, y: copy.y, id: copy.id }, { k: 'ping', x: copy.x + 60, y: copy.y + 60 }, { k: 'cmd', c: 'hero' }]) {
     tell(m);
     run(0.1);
-    assert.deepEqual(said[0], ['cmd', 0, 'hero', 4900, 5300], 'the one he means, or the closest one');
+    assert.deepEqual(said[0], ['cmd', 0, 'hero', MID - 100, MID + 300], 'the one he means, or the closest one');
   }
   run(12);
   assert.ok(copy.dead, 'and the bots attack it');
@@ -122,19 +123,19 @@ test('defend: the bots stay at the building; gather: they come; follow: they sta
   run(25);
   assert.equal(near(own, 1100), 4, 'defend');
 
-  put(me, 3000, 6600);
+  put(me, 3500, 8000);
   tell({ k: 'cmd', c: 'gather' });
   run(22);
   assert.ok(near(me, 700) >= 3, `gather: ${near(me, 700)}`);
 
   tell({ k: 'cmd', c: 'follow' });
-  giveOrder(w, me, { type: 'move', x: 1200, y: 5600 });
+  giveOrder(w, me, { type: 'move', x: 1250, y: 6750 });
   let lost = 0;
   run(12, () => { lost = Math.max(lost, bots.filter((b) => D(b, me) > 1500).length); });
   assert.ok(near(me, 700) >= 3 && lost <= 1, `follow: ${near(me, 700)}`);
 
-  bots.forEach((b, i) => put(b, 4700 + i * 60, 5400));
-  foes.slice(0, 2).forEach((f, i) => put(f, 5100, 5000 + i * 120));
+  bots.forEach((b, i) => put(b, MID - 300 + i * 60, MID + 400));
+  foes.slice(0, 2).forEach((f, i) => put(f, MID + 100, MID + i * 120));
   run(0.5);
   const home = tower(0, 'mid', 1);
   tell({ k: 'cmd', c: 'retreat' });
@@ -158,15 +159,15 @@ test('followers attack the tower that the player attacks, but do not take the cr
   const taken = (seconds) => {
     let n = 0;
     run(seconds, () => {
-      Object.assign(creep, { x: 5000, y: 5000, hp: 30 });
+      Object.assign(creep, { x: MID, y: MID, hp: 30 });
       n += bots.some((b) => b.order?.type === 'attack' && b.order.t === creep);
     });
     return n > 0;
   };
   me.autoAttack = false;
   for (const his of [true, false]) {
-    put(me, 4700, 5300);
-    bots.forEach((b, i) => put(b, 4850 - i * 40, 5200 - i * 40));
+    put(me, MID - 300, MID + 300);
+    bots.forEach((b, i) => put(b, MID - 150 - i * 40, MID + 200 - i * 40));
     if (his) giveOrder(w, me, { type: 'attack', t: creep });
     assert.equal(taken(1), !his);
   }
@@ -175,8 +176,9 @@ test('followers attack the tower that the player attacks, but do not take the cr
 test('bots mind their health, the numbers of the enemy and fortified towers', () => {
   const { w, me, bots, foes, said, answers, run, put, tell, tower } = match();
   const goal = tower(1, 'mid', 1);
-  put(me, 4300, 5700);
-  bots.forEach((b, i) => put(b, 4200 - i * 80, 5800 + i * 80));
+  put(me, MID - 700, MID + 700);
+  bots.forEach((b, i) => put(b, MID - 800 - i * 80, MID + 800 + i * 80));
+  for (const b of bots) b.tp.cdEnd = Infinity; // otherwise some of them teleport back to their lane first
   bots[0].hp = bots[0].maxHp * 0.15;
   run(0.5);
   tell({ k: 'ping', x: goal.x, y: goal.y, id: goal.id });
@@ -198,7 +200,7 @@ test('bots mind their health, the numbers of the enemy and fortified towers', ()
     addBuff(w, f, { id: 'strong', dur: 60, props: { hp: 3000, dmg: 200 } }, f);
     f.hp = f.maxHp;
   }
-  bots.slice(1).forEach((b, i) => put(b, 4300 - i * 60, 5700));
+  bots.slice(1).forEach((b, i) => put(b, MID - 700 - i * 60, MID + 700));
   run(1);
   tell({ k: 'ping', x: goal.x, y: goal.y, id: goal.id });
   run(1);
@@ -241,7 +243,7 @@ test('in a team with a player, bots leave the fortification to him until the las
       put(f, own.x + 250, own.y - 250 + i * 60);
       giveOrder(w, f, { type: 'hold' });
     });
-    for (const b of bots) put(b, 900, 9100);
+    for (const b of bots) put(b, HOME[0] + 100, HOME[1] - 100);
     const at = (part) => {
       own.hp = own.maxHp * part;
       own.lastHit = w.time;

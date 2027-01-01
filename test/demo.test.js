@@ -79,7 +79,7 @@ test('demo: the enemy heals when left alone and can be called', () => {
   foe.hp = 100;
   run(3);
   assert.equal(foe.hp, foe.maxHp);
-  [me.x, me.y] = [3400, 6600];
+  [me.x, me.y] = [3400, 8600];
   d.command('near');
   assert.ok(Math.hypot(me.x - foe.x, me.y - foe.y) < 400);
 });

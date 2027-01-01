@@ -4,9 +4,10 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { register } from 'node:module';
 import { RUNES } from '../shared/buffs.js';
-import { F, K, TEAM_NAMES, TILES } from '../shared/constants.js';
+import { F, K, TEAM_NAMES, TILES, WORLD } from '../shared/constants.js';
 import { ABILITIES, HEROES, HERO_IDS } from '../shared/heroes.js';
 import { ITEMS, ITEM_CATEGORIES, upgradesFrom } from '../shared/items.js';
+import { FOUNTAINS } from '../shared/map.js';
 import { Carpet } from '../client/gl/carpet.js';
 import { coarse } from '../client/gl/coarse.js';
 import { Figure, stepOf } from '../client/gl/figure.js';
@@ -373,8 +374,9 @@ test('the minimap shows creeps as circles, green or red, moves them with the bat
   const { CREEP_COLOR, Minimap } = await import('../client/minimap.js');
   const unit = (kind, team, px, py, o = {}) => ({ kind, team, px, py, type: 'melee', isHero: kind === K.HERO, has: () => false, pid: -1, ...o });
   // everybody stands at the same place
-  const mine = unit(K.CREEP, 0, 5000, 5000);
-  const list = [unit(K.HERO, 0, 5000, 5000, { type: 'ryuken', pid: 0 }), unit(K.TOWER, 1, 5000, 5000), unit(K.FOUNTAIN, 0, 480, 9520), unit(K.FOUNTAIN, 1, 9520, 480), mine, unit(K.CREEP, 1, 5000, 5000), unit(K.HERO, 1, 5000, 5000, { type: 'elsyn', pid: 5 })];
+  const mid = [WORLD / 2, WORLD / 2];
+  const mine = unit(K.CREEP, 0, ...mid);
+  const list = [unit(K.HERO, 0, ...mid, { type: 'ryuken', pid: 0 }), unit(K.TOWER, 1, ...mid), ...FOUNTAINS.map((f, i) => unit(K.FOUNTAIN, i, f.x, f.y)), mine, unit(K.CREEP, 1, ...mid), unit(K.HERO, 1, ...mid, { type: 'elsyn', pid: 5 })];
   const g = {
     markers: [], input: {}, renderer: { terrain: {}, view: { x0: 0, x1: 1, y0: 0, y1: 1 } },
     state: { you: 0, ents: new Map(list.map((e, i) => [i, e])), fogVersion: 0, fogTarget: new Uint8Array(TILES * TILES), relation: (e) => (e.pid === 0 ? 'self' : e.team === 0 ? 'ally' : 'enemy') },
@@ -392,12 +394,12 @@ test('the minimap shows creeps as circles, green or red, moves them with the bat
   assert.ok(ally.r >= 3 && ally.r <= 6, 'small, but not too small to see');
   const g1 = parseInt(CREEP_COLOR.ally.slice(3, 5), 16);
   assert.ok(g1 > parseInt(CREEP_COLOR.ally.slice(1, 3), 16) * 1.5 && g1 > parseInt(CREEP_COLOR.ally.slice(5, 7), 16) * 1.5, 'green');
-  for (const [x, y] of [[23, 457], [457, 23]]) assert.ok(log.some(([k, a]) => k === 'arc' && Math.abs(a[0] - x) < 1 && Math.abs(a[1] - y) < 1 && a[2] >= 5), 'both fountains are dots in the corners');
+  for (const [x, y] of FOUNTAINS.map((f) => [(f.x / WORLD) * 480, (f.y / WORLD) * 480])) assert.ok(log.some(([k, a]) => k === 'arc' && Math.abs(a[0] - x) < 1 && Math.abs(a[1] - y) < 1 && a[2] >= 5), 'both fountains are dots in the corners');
   const last = Math.max(ally.i, enemy.i);
   assert.ok(before.first('fillRect') > last, 'towers come later');
   const pictures = log.flatMap(([k], i) => (k === 'drawImage' ? [i] : []));
   assert.deepEqual([pictures.filter((i) => i < last).length, pictures.filter((i) => i > last).length], [1, 2], 'first the land, and after the creeps the faces of both heroes');
-  mine.px = 6000;
+  mine.px += 1200;
   assert.ok(at().creep('ally').x > ally.x + 40, 'the next picture shows where it is now');
 });
 

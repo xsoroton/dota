@@ -2,7 +2,7 @@
 // shared/map.js, so what you see is exactly what blocks movement and sight on the server.
 import { TILE, TILES, WORLD } from '/shared/constants.js';
 import { ANCIENTS, BASE_CENTER, BASE_RADIUS, BOSS_PITS, CAMPS, FOUNTAINS, PATHS, RIVER, RUNE_SPOTS, T, bankDist, buildMap, laneDist } from '/shared/map.js';
-import { clamp, hash2, mulberry32, noise2, polyDist, segDist } from '/shared/util.js';
+import { clamp, hash2, mulberry32, noise2, segDist } from '/shared/util.js';
 import { TAU, circle, ellipse, glow, makeCanvas, poly, rgb } from './draw.js';
 import { STAIRS } from './gl/frame.js';
 import { EDGES, ramps, walled } from './ramps.js';
@@ -10,7 +10,7 @@ import { EDGES, ramps, walled } from './ramps.js';
 const CHUNK = 1000;
 const N = WORLD / CHUNK;
 const RES = 0.64; // chunk pixels per world unit
-const BASE_PX = 1000; // resolution of the colour map
+const BASE_PX = WORLD / 10; // resolution of the colour map
 
 const smooth = (a, b, v) => {
   const t = clamp((v - a) / (b - a), 0, 1);
@@ -75,15 +75,23 @@ export class Terrain {
         forest[j * G + i] = (solid(i, j) + solid(i - 1, j) + solid(i, j - 1) + solid(i - 1, j - 1)) / 4;
       }
     }
-    const sample = (f, x, y) => {
-      const gx = x / TILE;
-      const gy = y / TILE;
-      const i = Math.min(TILES - 1, gx | 0);
-      const j = Math.min(TILES - 1, gy | 0);
+    // paths are narrow and need a finer grid, but only near them
+    const H = TILES * 2 + 1;
+    const path = new Float32Array(H * H).fill(1e4);
+    for (const p of PATHS) for (let n = 1; n < p.length; n++) {
+      const [[ax, ay], [bx, by]] = [p[n - 1], p[n]];
+      const [i0, i1, j0, j1] = [Math.min(ax, bx) - 250, Math.max(ax, bx) + 250, Math.min(ay, by) - 250, Math.max(ay, by) + 250].map((v) => Math.round(v / (TILE / 2)));
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) path[j * H + i] = Math.min(path[j * H + i], segDist((i * TILE) / 2, (j * TILE) / 2, ax, ay, bx, by)[0]);
+    }
+    const sample = (f, x, y, W = G) => {
+      const gx = (x / WORLD) * (W - 1);
+      const gy = (y / WORLD) * (W - 1);
+      const i = Math.min(W - 2, gx | 0);
+      const j = Math.min(W - 2, gy | 0);
       const fx = gx - i;
       const fy = gy - j;
-      const k = j * G + i;
-      return (f[k] * (1 - fx) + f[k + 1] * fx) * (1 - fy) + (f[k + G] * (1 - fx) + f[k + G + 1] * fx) * fy;
+      const k = j * W + i;
+      return (f[k] * (1 - fx) + f[k + 1] * fx) * (1 - fy) + (f[k + W] * (1 - fx) + f[k + W + 1] * fx) * fy;
     };
     const cv = makeCanvas(BASE_PX);
     const c = cv.getContext('2d');
@@ -117,6 +125,8 @@ export class Terrain {
         const road = 1 - smooth(165, 285, l + (n2 - 0.5) * 130 + (n3 - 0.5) * 30);
         const rut = Math.abs(l - 70) < 26 ? -9 : 0;
         mix(136 * side + 112 * (1 - side) + g + rut, 112 * side + 88 * (1 - side) + g + rut, 76 * side + 74 * (1 - side) + g + rut, road * 0.92);
+        const way = sample(path, x, y, H);
+        mix(122 * side + 128 * (1 - side) + g, 106 * side + 106 * (1 - side) + g, 70 * side + 94 * (1 - side) + g, (1 - smooth(30, 104, way + (n2 - 0.5) * 70)) * 0.7);
 
         for (const p of CAMPS) {
           const dx = x - p.x;
@@ -129,9 +139,7 @@ export class Terrain {
         mix(142 * side + 116 * (1 - side) + g, 128 * side + 104 * (1 - side) + g, 92 + g, (1 - smooth(385, 420, rv)) * 0.9);
         // the land is higher ground than the river: a bank of earth with a light rim, and sand wherever a way leads down
         if (bank > 300 && bank < 480 && !BOSS_PITS.some((p) => segDist(x, y, p.x, p.y, p.ex, p.ey)[0] < 210)) {
-          let way = l - 40;
-          for (const p of PATHS) way = Math.min(way, polyDist(x, y, p));
-          const steps = 1 - smooth(120, 170, way + (n3 - 0.5) * 30);
+          const steps = 1 - smooth(120, 170, Math.min(l - 40, way) + (n3 - 0.5) * 30);
           const wall = smooth(338, 348, rv) * (1 - smooth(396, 404, rv)) * (1 - steps);
           const v = (0.45 + 0.5 * smooth(340, 400, rv)) * (0.8 + 0.4 * noise2((x + y) / 150, rv / 9, 8));
           mix((138 * side + 104 * (1 - side)) * v, (108 * side + 82 * (1 - side)) * v, (72 * side + 86 * (1 - side)) * v, wall);

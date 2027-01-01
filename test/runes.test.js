@@ -7,7 +7,7 @@ import { validTarget } from '../server/sim/orders.js';
 import { WARD_SPOTS, addBot } from '../server/sim/bots.js';
 import { firstInLine } from '../server/sim/botskills.js';
 import { View } from '../server/view.js';
-import { arena, cast, events, giveItem, giveOrder, run } from './helpers.js';
+import { HOME, MID, arena, cast, events, giveItem, giveOrder, run } from './helpers.js';
 
 const pick = (w, u, type) => {
   w.addRune(type, [u.x + 30, u.y]);
@@ -125,14 +125,14 @@ test('debuffs of the enemy do not tell an illusion from its hero', () => {
     const { w, u, all } = withCopies(['korgath'], [foe]);
     const e = w.heroes[1];
     for (const c of all) c.ai = null;
-    put(w, [u, 5000, 5000], [all[0], 5000, 4930], [all[1], 5000, 5070], [e, 5250, 5000]);
+    put(w, [u, MID, MID], [all[0], MID, MID - 70], [all[1], MID, MID + 70], [e, MID + 250, MID]);
     act?.(w, e);
     const marked = new Set();
     run(w, 1.2, () => { for (const t of [u, ...all]) if (t.buff(id)) marked.add(t); });
     assert.equal(marked.size, 3, id);
   };
   check('mycel', 'slow_decay');
-  check('witch_doctor', 'maledict', (w, e) => cast(w, e, 2, { x: 5000, y: 5000 }));
+  check('witch_doctor', 'maledict', (w, e) => cast(w, e, 2, { x: MID, y: MID }));
   check('straw', 'whole_sky', (w, e) => cast(w, e, 3));
   check('boltz', 'dust', (w, e) => giveOrder(w, e, { type: 'cast', ab: giveItem(w, e, 'dust') }));
 });
@@ -140,7 +140,7 @@ test('debuffs of the enemy do not tell an illusion from its hero', () => {
 test('bots fight illusions that attack them', () => {
   const { w, u, all } = withCopies(['korgath'], ['boltz']);
   const e = w.heroes[1];
-  put(w, [u, 1000, 9000], [all[0], e.x - 80, e.y], [all[1], e.x + 80, e.y]);
+  put(w, [u, ...HOME], [all[0], e.x - 80, e.y], [all[1], e.x + 80, e.y]);
   giveOrder(w, u, { type: 'hold' });
   addBot(w, e.player, 'hard');
   let fought = false;
@@ -151,9 +151,9 @@ test('bots fight illusions that attack them', () => {
 test('Death Ward shoots at illusions, by itself and when told to', () => {
   const { w, u, all: [a, b] } = withCopies(['korgath'], ['witch_doctor']);
   const e = w.heroes[1];
-  put(w, [u, 1000, 9000], [e, 5000, 5000], [a, 5000, 5450], [b, 5450, 5000]);
+  put(w, [u, ...HOME], [e, MID, MID], [a, MID, MID + 450], [b, MID + 450, MID]);
   a.ai = b.ai = null;
-  cast(w, e, 3, { x: 5050, y: 5050 });
+  cast(w, e, 3, { x: MID + 50, y: MID + 50 });
   run(w, 1.2);
   assert.ok(e.channel);
   assert.ok(a.hp < a.maxHp || b.hp < b.maxHp, 'it finds them');
@@ -165,7 +165,7 @@ test('Death Ward shoots at illusions, by itself and when told to', () => {
 test('Paralyzing Cask jumps to illusions, and healing reaches them', () => {
   const { w, u, all: [a, b] } = withCopies(['korgath'], ['witch_doctor']);
   const e = w.heroes[1];
-  put(w, [u, 1000, 9000], [e, 5000, 5000], [a, 5000, 5400], [b, 5150, 5400]);
+  put(w, [u, ...HOME], [e, MID, MID], [a, MID, MID + 400], [b, MID + 150, MID + 400]);
   a.ai = b.ai = null;
   const { hp } = b;
   cast(w, e, 0, { t: a });
@@ -184,8 +184,8 @@ test('Paralyzing Cask jumps to illusions, and healing reaches them', () => {
 test('bots know that an illusion stops a hook', () => {
   const { w, u, all: [a, b] } = withCopies(['korgath'], ['morg']);
   const [, pudge] = w.heroes;
-  put(w, [u, 1000, 9000], [pudge, 5000, 5000], [a, 5300, 5000], [b, 1000, 8800]);
-  assert.equal(firstInLine(w, pudge, 5000, 5000, 5600, 5000, 60, { x: 5600, y: 5000 }), a);
+  put(w, [u, ...HOME], [pudge, MID, MID], [a, MID + 300, MID], [b, HOME[0], HOME[1] - 200]);
+  assert.equal(firstInLine(w, pudge, MID, MID, MID + 600, MID, 60, { x: MID + 600, y: MID }), a);
 });
 
 test('bots put their wards on the banks, not into the river', () => {

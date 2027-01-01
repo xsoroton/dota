@@ -5,7 +5,7 @@ import { Copy } from './gl/copy.js';
 import { Figure } from './gl/figure.js';
 import { LEVELS as PICTURES, Renderer3D } from './view3d.js';
 
-const PLACES = { 'Radiant woods': [3300, 5600], 'Dire woods': [7300, 4200], River: [5190, 5130], Lane: [2600, 7300], Base: [1500, 8500] };
+const PLACES = { 'Radiant woods': [3880, 6750], 'Dire woods': [8880, 5000], River: [6190, 6130], Lane: [3000, 8880], Base: [1500, 10500] };
 const LEVELS = { medium: '3D, medium', high: '3D, all details', low: '3D, fast' };
 const TIME = 800; // milliseconds for every place in every setting
 const MOST = 200; // pictures

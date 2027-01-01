@@ -1,6 +1,13 @@
+import { WORLD } from '../shared/constants.js';
+import { HERO_SPAWNS } from '../shared/map.js';
 import { World } from '../server/sim/world.js';
 import { giveOrder } from '../server/sim/orders.js';
 import { Item } from '../server/sim/ability.js';
+
+/** The middle of the map: open ground where the middle lane crosses the river. */
+export const MID = WORLD / 2;
+/** Where the heroes of Dawn appear. */
+export const HOME = HERO_SPAWNS[0];
 
 /** A quiet world: no creeps, neutrals or runes, heroes placed around a clearing on the mid lane. */
 export function arena(heroesDawn, heroesDusk = [], { level = 25, seed = 1 } = {}) {
@@ -19,8 +26,8 @@ export function arena(heroesDawn, heroesDusk = [], { level = 25, seed = 1 } = {}
     for (const ab of h.abilities) ab.level = ab.maxLevel;
     h.modsDirty = true;
     const enemy = p.team === 1;
-    h.x = 5000 + (enemy ? 170 : -170);
-    h.y = 5000 + (i % 5) * 110 - (enemy ? 60 : 0);
+    h.x = MID + (enemy ? 170 : -170);
+    h.y = MID + (i % 5) * 110 - (enemy ? 60 : 0);
   });
   run(w, 0.1);
   for (const h of w.heroes) {

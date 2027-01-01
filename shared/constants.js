@@ -6,7 +6,7 @@ export const VERSION = '0.6.0';
 export const TICK_RATE = 30;
 export const DT = 1 / TICK_RATE;
 
-export const WORLD = 10000; // world is WORLD x WORLD units (hero speed is ~300 units/s)
+export const WORLD = 12000; // world is WORLD x WORLD units (hero speed is ~300 units/s)
 export const TILE = 100; // terrain + vision tile
 export const TILES = WORLD / TILE;
 export const CELL = 50; // navigation cell (2x2 per tile)
@@ -35,9 +35,9 @@ export const SIEGE_TIME = 2400;
 
 /** Match speeds the host can choose. `length` is where about half of all bot matches end (see tools/batch.sh). */
 export const SPEEDS = {
-  classic: { label: 'Classic', goldMul: 1, xpMul: 1, siegeAt: SIEGE_TIME, length: '39-48 min' },
-  quick: { label: 'Quick', goldMul: 1.35, xpMul: 1.45, siegeAt: SIEGE_TIME, length: '35-48 min' },
-  turbo: { label: 'Turbo', goldMul: 2, xpMul: 2.2, siegeAt: 900, length: '25-31 min' },
+  classic: { label: 'Classic', goldMul: 1, xpMul: 1, siegeAt: SIEGE_TIME, length: '42-49 min' },
+  quick: { label: 'Quick', goldMul: 1.35, xpMul: 1.45, siegeAt: SIEGE_TIME, length: '38-50 min' },
+  turbo: { label: 'Turbo', goldMul: 2, xpMul: 2.2, siegeAt: 900, length: '26-33 min' },
 };
 /** The part of a speed that the simulation needs. */
 export const speedRules = ({ goldMul, xpMul, siegeAt }) => ({ goldMul, xpMul, siegeAt });

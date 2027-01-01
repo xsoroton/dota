@@ -304,9 +304,14 @@ flowchart TB
   combat --> buffs
 ```
 
-**Map.** The map has 10,000 x 10,000 units, 100 x 100 tiles for terrain and sight, and 200 x 200 cells for walking. Server and browser build it from
+**Map.** The map has 12,000 x 12,000 units, 120 x 120 tiles for terrain and sight, and 240 x 240 cells for walking. Server and browser build it from
 `shared/map.js`, so it is never sent. One half is the other one turned around, which makes it fair. The ground
 has three levels: the river and the boss pits (0), lanes, jungle and base ramps (1), and the bases (2). Smaller hills in the 3D view are decoration.
+
+About 2,170 trees stand on it, in groups with open ground between them (`wooded` in `shared/map.js`; `GLADES` sets how many, `WOODS` which ones). Nobody can
+cut them down, so every open place has to be reachable: `fillPockets` closes the others, and a test checks it. To change the size again, change `WORLD` and
+move the lanes, camps, paths and buildings in `shared/map.js`, `WARD_SPOTS` in `bots.js` and the places in `client/speed.js`. Everything else follows from them.
+The bases keep their size, because the pictures of their walls and stairs are made for it (`BASE_RADIUS`).
 
 **Demo.** `demo.js` sets up a world for trying out a hero: two heroes in the middle, the enemy without a player or bot, no creeps at first. `Session` calls its
 `tick()` after every step. Only this class may skip rules such as levels and cooldowns, a normal match never has it.

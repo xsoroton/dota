@@ -43,7 +43,7 @@ test('Shrapnel falls at once, near and far, and has three charges that come back
   for (const d of [300, 1700]) {
     const w = arena(['boltz'], ['korgath']);
     const [u, e] = w.heroes;
-    [u.x, u.y] = [3000, 7000]; // along the diagonal of the map there is a lane without trees
+    [u.x, u.y] = [3000, 9000]; // along the diagonal of the map there is a lane without trees
     [e.x, e.y] = [u.x + d * Math.SQRT1_2, u.y - d * Math.SQRT1_2];
     w.vision.update(w);
     const hp = e.hp;
@@ -74,7 +74,7 @@ test('a bot that runs home does not get stuck in Shrapnel that lies across its w
   for (const off of [0.3, 0.6, 0.9]) {
     const w = arena(['boltz'], ['ignia']);
     const [u, e] = w.heroes;
-    [u.x, u.y] = [3000, 7000];
+    [u.x, u.y] = [3000, 9000];
     [e.x, e.y] = [u.x + 500, u.y - 500];
     w.vision.update(w);
     addBot(w, e.player, 'hard');
@@ -454,7 +454,7 @@ test("Arc Lightning jumps along, Static Field burns with every spell, Thundergod
   cast(w, u, 0, { t: a });
   run(w, 1);
   assert.ok([a, b, c].every((h, i) => h.hp < hp[i] - 60), 'the spark reached all three');
-  [c.x, c.y] = [8000, 2600]; // far away in the dark
+  [c.x, c.y] = [9750, 3000]; // far away in the dark
   w.vision.update(w);
   assert.ok(!w.vision.canSee(0, c));
   c.hp = c.maxHp;

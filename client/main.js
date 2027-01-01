@@ -333,8 +333,8 @@ class Game {
   /** Slow flight over the map behind the lobby. */
   idle(dt, t) {
     const r = this.renderer;
-    r.cam.x = WORLD / 2 + Math.sin(t * 0.045) * 2600;
-    r.cam.y = WORLD / 2 + Math.sin(t * 0.031 + 1.7) * 2300;
+    r.cam.x = WORLD * (0.5 + Math.sin(t * 0.045) * 0.26);
+    r.cam.y = WORLD * (0.5 + Math.sin(t * 0.031 + 1.7) * 0.23);
     r.cam.zoom = 0.9;
     this.lobby.frame(t, dt);
     r.updateScale();
