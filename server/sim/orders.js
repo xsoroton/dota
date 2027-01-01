@@ -7,6 +7,7 @@ import { angleDiff } from '../../shared/util.js';
 import { detour } from './avoid.js';
 import { breakStealth } from './buffs.js';
 import { canAttack, performAttack, updateMotion } from './combat.js';
+import { spellBlocked } from './itemfx.js';
 
 const MAX_QUEUE = 12;
 const isInstant = (ab) => ab.castPoint === 0 && !ab.def.channel && (ab.target === 'none' || ab.target === 'toggle' || ab.target === 'autocast');
@@ -320,7 +321,8 @@ function finishCast(w, u, o) {
   if (ab.def.charges && !ab.isItem) ab.spendCharge(w, u);
   const amp = u.spellAmp;
   if (ab.isUlt && u.ultAmp) u.spellAmp += u.ultAmp;
-  const ch = impl.cast(w, u, ab, o);
+  const blocked = ab.target === 'unit' && o.t.team !== u.team && spellBlocked(w, o.t); // paid for, but nothing happens
+  const ch = blocked ? null : impl.cast(w, u, ab, o);
   u.spellAmp = amp;
   if (ab.isItem) w.itemUsed(u, ab);
   else {

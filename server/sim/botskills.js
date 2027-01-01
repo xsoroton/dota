@@ -506,6 +506,11 @@ export const ITEM_AI = {
     const e = b.mode === 'retreat' ? b.chaser : b.mode === 'fight' ? t : null;
     return e && b.canReach(it, e) && !lockdown(e) && !e.immune ? { t: e } : null;
   },
+  linkens_sphere(b, it) {
+    if (b.mode !== 'fight') return null;
+    const hurt = b.mates.find((a) => a.hp < a.maxHp * 0.6 && !a.buff('linkens_sphere') && b.canReach(it, a));
+    return hurt ? { t: hurt } : null;
+  },
   thorn_mail: (b) => (b.foes.length && b.w.time - b.h.lastHeroHit < 0.7 && b.hpPct < 0.9 ? NOW : null),
   spellbreaker: (b, it, t) => (b.mode === 'fight' && t && b.foesNear(b.h.x, b.h.y, 750).length >= 2 && b.hpPct < 0.95 ? NOW : null),
   shadow_blade(b, it, t) {

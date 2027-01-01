@@ -14,7 +14,7 @@ const PAINTED = new Set([
   // made by tools/build-items.js
   'ogre_blade', 'swift_blade', 'sange_yasha', 'fury_axe', 'crystal_edge', 'executioner', 'corruptor', 'skullcracker',
   'storm_edge', 'thunderlord', 'truestrike', 'windrider', 'eye_of_winter', 'sunfire', 'shadow_blade', 'vampire_blade',
-  'sages_focus', 'force_staff', 'cyclone_scepter', 'aether_lens', 'ruin_rod', 'thornbloom', 'hex_scythe', 'core_of_echoes',
+  'linkens_sphere', 'sages_focus', 'force_staff', 'cyclone_scepter', 'aether_lens', 'ruin_rod', 'thornbloom', 'hex_scythe', 'core_of_echoes',
   'archmage_scepter', 'hood', 'bulwark', 'frostguard', 'thorn_mail', 'spellbreaker', 'cuirass', 'titan_heart', 'bracer',
   'wraith_band', 'null_talisman', 'warding_pipe', 'blood_banner', 'guardian_helm', 'dust', 'ogre_axe', 'alacrity_blade',
   'wizard_staff', 'ultimate_orb', 'broadsword', 'claymore', 'mithril_hammer', 'hyperstone', 'demon_edge', 'sacred_relic',

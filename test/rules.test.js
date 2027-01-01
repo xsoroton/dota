@@ -8,7 +8,7 @@ import { addBot } from '../server/sim/bots.js';
 import { addGold, addXp, buyback, levelAbility, respawnTime } from '../server/sim/economy.js';
 import { spawnNeutrals, spawnWave } from '../server/sim/creeps.js';
 import { Unit } from '../server/sim/unit.js';
-import { HOME, MID, arena, events, giveOrder, run } from './helpers.js';
+import { HOME, MID, arena, cast, events, giveItem, giveOrder, run } from './helpers.js';
 
 test('heroes walk around obstacles and arrive', () => {
   const w = arena(['aldric']);
@@ -499,4 +499,49 @@ test('brutal bots earn extra, but only while a bot plays the hero', () => {
   assert.deepEqual([addGold(w, p, 100, 1), addGold(w, q, 100, 1)], [130, 100]);
   brain.detach(); // a human takes over
   assert.equal(addGold(w, p, 100, 1), 100);
+});
+
+test('gold for a creep rises where it lay, if the team sees that place', () => {
+  const w = arena(['aldric']);
+  const p = w.players[0];
+  const h = p.hero;
+  const pays = (at) => {
+    w.events = [];
+    addGold(w, p, 40, 1, at);
+    return w.events.find((e) => e.d[0] === 'g').d.slice(4);
+  };
+  assert.deepEqual(pays({ x: h.x + 200, y: h.y, team: 1, states: 0 }), [Math.round(h.x + 200), Math.round(h.y)]);
+  assert.deepEqual(pays({ x: w.map.spawns[1][0], y: w.map.spawns[1][1], team: 1, states: 0 }), []);
+  assert.deepEqual(pays(), []);
+});
+
+test("Linken's Sphere stops a spell once and can be handed to an ally", () => {
+  const w = arena(['elsyn', 'aldric'], ['maleth']);
+  const [cm, ally, foe] = w.heroes;
+  const sphere = giveItem(w, cm, 'linkens_sphere');
+  const finger = foe.abilities[3];
+  const aim = (t) => {
+    Object.assign(foe, { mana: foe.maxMana });
+    finger.cdEnd = -99;
+    const hp = t.hp;
+    cast(w, foe, 3, { t });
+    run(w, 1);
+    return hp - t.hp;
+  };
+  assert.ok(aim(cm) <= 0, 'blocked');
+  assert.ok(finger.cdEnd > w.time && sphere.cdEnd > w.time, 'both are spent');
+  cm.hp = cm.maxHp;
+  assert.ok(aim(cm) > 0, 'only once');
+
+  Object.assign(cm, { hp: cm.maxHp, mana: cm.maxMana });
+  sphere.cdEnd = -99;
+  giveOrder(w, cm, { type: 'cast', ab: sphere, t: cm });
+  run(w, 0.5);
+  assert.ok(sphere.cdEnd < w.time && !cm.buff('linkens_sphere'), 'not on herself');
+  giveOrder(w, cm, { type: 'cast', ab: sphere, t: ally });
+  run(w, 1);
+  assert.ok(ally.buff('linkens_sphere'));
+  assert.ok(aim(cm) > 0, 'without it herself');
+  assert.ok(aim(ally) <= 0, 'the ally is protected');
+  assert.ok(!ally.buff('linkens_sphere'));
 });

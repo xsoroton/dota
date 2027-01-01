@@ -222,7 +222,7 @@ A step (`s`) holds only what has changed since the last one for this team:
 | `r` | Ids that died or went out of sight |
 | `e` | Events: things that happen and need a picture or a sound |
 | `v` | The visible tiles, one bit each, as Base64. At most five times per second |
-| `g` | Scoreboard, day or night, the command that the bots follow. At most three times per second |
+| `g` | Scoreboard, day or night, the command that the bots follow, and `spots`: which camps and rune spots the team knows to be empty, and where it has found Roshan. At most three times per second |
 | `m`, `p` | Only for this player: gold, cooldowns, items and stats, and private events |
 
 A shortened example: unit 41 has walked to `y` = 3348 (mask 2), unit 55 has 411 health left (mask 8), because hero 44 dealt 80 magic damage to it.
@@ -357,6 +357,9 @@ moment to swing (`atkPoint`), then the hit or a missile.
 What is only switched on and off (`toggle`, `autocast`) goes through none of these stages and never disturbs what the hero is doing. An `autocast`
 can also be switched while it cools down.
 
+A spell or item aimed at an enemy hero can be stopped by Linken's Sphere (`spellBlocked()` in `itemfx.js`): it is paid for, and `cast` is not
+called. What an ability does beside that, such as its `onCast` hooks, still happens.
+
 **Damage** goes through `dealDamage()` in this order: invulnerable or immune, spell amplification, armour or magic resistance, damage taken,
 buildings, block, shields, health, lifesteal and reflection. Then the hooks run, and the unit may die.
 
@@ -385,7 +388,12 @@ Trees and cliffs block sight, and nobody looks up: not from the river onto the l
 higher ground miss with a chance of `UPHILL_MISS`; attacks that never miss, towers and melee units are not affected. Bots count this when they judge a
 fight, and climb between two shots. `vision.js` remembers what can be seen from a tile, because a map never changes. An
 event belongs to a place and only reaches teams that see it. `ev` in `world.js` does that; `evAll`, `evTeam` and `evTo` are for news that everybody,
-one team or one player gets.
+one team or one player gets. A place in such a private event is checked too: the gold for a creep (`g`) only says where it lay if the team can see
+that spot.
+
+The minimap marks camps and rune spots all the time, because a map is no secret. What is *in* them is: `Spots` in `view.js` remembers per team what
+it has seen (`camps` and `runes` in `spots`) and forgets it when neutrals or runes appear again. `roshan` is the pit the team has seen him in, -1
+until then and again after his death.
 
 ## Bots
 

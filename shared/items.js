@@ -237,6 +237,11 @@ export const ITEMS = {
   },
 
   // --- armor artifacts -------------------------------------------------------------------------------------------
+  linkens_sphere: {
+    name: "Linken's Sphere", from: ['ultimate_orb', 'ring_health', 'void_stone'], recipe: 1100, icon: 'shield-reflect', color: '#50d8c8', cat: 'support',
+    props: { all: 15, hpRegen: 7, mpRegen: 2.5 }, active: { target: 'unit', on: 'ally', other: true, range: 700, cd: 14 }, v: { every: 14, duration: 14 },
+    desc: 'Passive: blocks a spell or item that an enemy aims at you, once every {every}s. Active: gives this protection to an allied hero for {duration}s. You are without it until the cooldown ends.',
+  },
   thorn_mail: {
     name: 'Blade Mail', from: ['chainmail', 'broadsword'], recipe: 600, icon: 'spiked-armor', color: '#b0603a', cat: 'armor',
     props: { armor: 7, dmg: 26 }, active: { target: 'none', cd: 25, mana: 25 }, v: { reflect: 80, duration: 4.5 },

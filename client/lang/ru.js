@@ -729,6 +729,8 @@ export default {
   'Active: turns an enemy into a toad for {duration}s.': 'Активное: превращает врага в жабу на {duration} сек.',
   'Reduces all cooldowns by 25%.': 'Сокращает все перезарядки на 25%.',
   'Your ultimate has 25% less cooldown and deals 20% more damage.': 'Ваш ультимейт перезаряжается на 25% быстрее и наносит на 20% больше урона.',
+  'Passive: blocks a spell or item that an enemy aims at you, once every {every}s. Active: gives this protection to an allied hero for {duration}s. You are without it until the cooldown ends.': 'Пассивно: блокирует направленное на вас вражеское заклинание или предмет раз в {every} с. Активно: передаёт эту защиту союзному герою на {duration} с. Вы остаётесь без неё до конца перезарядки.',
+  'Only another allied hero can be protected': 'Защитить можно только другого союзного героя',
   'Active: for {duration}s, {reflect}% of the damage you take is also dealt to the attacker.': 'Активное: {duration} сек. нападающий сам получает {reflect}% урона, который наносит вам.',
   'Active: dispels debuffs and grants spell immunity for 8s. Each use shortens it by 1s, down to 5s.': 'Активное: снимает отрицательные эффекты и даёт иммунитет к магии на 8 сек. Каждое применение сокращает его на 1 сек., но не меньше чем до 5 сек.',
   'Aura: allies gain +25 attack speed and +5 armor; enemies lose 5 armor.': 'Аура: союзники получают +25 к скорости атаки и +5 к броне, враги теряют 5 брони.',

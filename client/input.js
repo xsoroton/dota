@@ -121,7 +121,7 @@ export class Input {
       const d = ITEMS[it[0]];
       const a = d.active;
       return {
-        id: d.id, name: d.name, target: a?.target ?? 'passive', on: a?.on, range: a?.range ?? 0, radius: a?.radius ?? 0, mana: a?.mana ?? 0,
+        id: d.id, name: d.name, target: a?.target ?? 'passive', on: a?.on, other: !!a?.other, range: a?.range ?? 0, radius: a?.radius ?? 0, mana: a?.mana ?? 0,
         anywhere: !!a?.anywhere, cdEnd: it[2], level: 1, color: d.color, empty: (d.charges || d.stick || d.flask) && it[1] <= 0,
       };
     }
@@ -150,6 +150,7 @@ export class Input {
     if (info.on === 'enemy' && ally) return false;
     if (info.on === 'ally' && !ally) return false;
     if (info.on === 'enemyOrSelf' && ally && u !== state.hero) return false;
+    if (info.other && (u === state.hero || u.kind !== K.HERO)) return false; // only for another hero
     if (info.on === 'any' && u === state.hero && info.ability) return false;
     if (!ally && (u.has(F.INVULN) || (u.has(F.IMMUNE) && !info.pierce) || u.kind === K.COURIER)) return false;
     return true;

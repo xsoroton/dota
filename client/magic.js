@@ -619,11 +619,12 @@ export class Magic extends Effects {
     this.drawSpeech(view);
   }
 
-  gold(id, amount) {
+  /** at: where the creep lay, if the gold was taken from one; else it rises over the hero. */
+  gold(id, amount, at) {
     const u = this.unit(id);
-    if (!u) return;
-    this.text(u.px, u.py, `+${amount}`, '#ffd24a', 24, { life: 1.3, high: 26 });
-    const [x, y, z] = this.unitMid(u, 0.8);
+    if (!u && !at) return;
+    this.text(at?.x ?? u.px, at?.y ?? u.py, `+${amount}`, '#ffd24a', 24, { life: 1.3, high: at ? -40 : 26 });
+    const [x, y, z] = at ? [at.x, this.ground(at.x, at.y) + 45, at.y] : this.unitMid(u, 0.8);
     this.spray(x, y, z, 5, 130, { kind: P.chip, c: [1.5, 1, 0.2], r: 4, life: 0.7, g: 420, spin: 14, add: 0.3 }, 1.2);
   }
 }
@@ -1013,6 +1014,12 @@ const FX3 = {
     });
     for (let i = 0; i < (p.big ? 54 : 26); i++) { const a = random() * TAU; const d = sqrt(random()) * p.r; const [px, pz] = [x + cos(a) * d, z + sin(a) * d]; e.bit(px, e.ground(px, pz) + 4, pz, { kind: P.star, vy: rnd(80, 300), c: [2, 1.6, 0.7], r: rnd(6, 13), life: rnd(0.6, 1.2), drag: 0.8 }); }
     e.g.sound.play('holy', { px: x, py: z });
+  },
+  spellblock(e, x, z) {
+    e.wave(x, z, 130, [0.5, 2, 1.8], 0.5);
+    e.light(x, z, 280, [0.5, 2, 1.8], 0.5);
+    e.spray(x, e.ground(x, z) + 70, z, 22, 250, { kind: P.star, c: [1.1, 2.2, 2], r: 9 });
+    e.g.sound.play('shield', { px: x, py: z });
   },
   shield(e, x, z) {
     e.wave(x, z, 110, [2, 1.5, 0.5], 0.5);

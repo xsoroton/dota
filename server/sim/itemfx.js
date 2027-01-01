@@ -1,6 +1,6 @@
 // Active and passive item effects. Stats come straight from shared/items.js.
 import { F, K, LONG_AGO } from '../../shared/constants.js';
-import { addBuff, dispel } from './buffs.js';
+import { addBuff, dispel, removeBuff } from './buffs.js';
 import { blinkTo, dealDamage, giveMana, heal, knockback } from './combat.js';
 import { hexUnit } from './skillkit.js';
 import { Unit } from './unit.js';
@@ -69,6 +69,24 @@ const blink = {
     w.fx('blinkin', u.x, u.y, { c: '#60b0ff' });
   },
 };
+
+/**
+ * An enemy aims a spell or item at `t`: does Linken's Sphere stop it? Uses the protection up if so. What an ally handed over
+ * goes before the sphere in the hero's own inventory.
+ */
+export function spellBlocked(w, t) {
+  if (!t.isHero || t.illusion) return false;
+  const given = t.buff('linkens_sphere');
+  if (given) removeBuff(w, t, given);
+  else {
+    const it = t.player.items.find((i) => i?.id === 'linkens_sphere' && w.time >= i.cdEnd);
+    if (!it) return false;
+    it.cdTotal = it.cooldown(t);
+    it.cdEnd = w.time + it.cdTotal;
+  }
+  w.fx('spellblock', t.x, t.y, { u: t.id });
+  return true;
+}
 
 export const ITEMFX = {
   tango: {
@@ -239,6 +257,17 @@ export const ITEMFX = {
   hex_scythe: {
     cast(w, u, it, o) {
       hexUnit(w, u, o.t, it.val('duration'), 'hex_scythe');
+    },
+  },
+  linkens_sphere: {
+    check(w, u, it, o) {
+      if (o.t !== u && o.t.isHero) return true;
+      if (u.player) w.evTo(u.player, ['err', 'Only another allied hero can be protected']);
+      return false;
+    },
+    cast(w, u, it, o) {
+      addBuff(w, o.t, { id: 'linkens_sphere', dur: it.val('duration'), dispel: false }, u);
+      w.fx('spellblock', o.t.x, o.t.y, { u: o.t.id });
     },
   },
   thorn_mail: {

@@ -8,6 +8,45 @@ import { netWorth } from './sim/economy.js';
 
 export const SPECTATOR = 2;
 
+/**
+ * What a team knows about the fixed places of the map, for the marks on the minimap: a camp or rune spot is empty
+ * only if the team has seen it so, and what could have come back since is forgotten again.
+ */
+class Spots {
+  constructor(w) {
+    this.camps = w.map.camps.map(() => 0); // 1: seen empty
+    this.runes = [...w.map.runes.power, ...w.map.runes.bounty].map(() => 0); // 1: seen empty
+    this.at = { neutral: w.nextNeutral, power: w.nextPower, bounty: w.nextBounty };
+    this.kills = w.bossKills;
+    this.lair = -1; // the pit the team has seen Roshan in, -1 if it does not know of him
+  }
+
+  look(w, view) {
+    const { power, bounty } = w.map.runes;
+    if (w.nextNeutral !== this.at.neutral) this.camps.fill(0);
+    if (w.nextPower !== this.at.power) this.runes.fill(0, 0, power.length);
+    if (w.nextBounty !== this.at.bounty) this.runes.fill(0, power.length);
+    this.at = { neutral: w.nextNeutral, power: w.nextPower, bounty: w.nextBounty };
+    w.camps.forEach((c, i) => {
+      if (view.pointVisible(c.x, c.y)) this.camps[i] = c.units.some((u) => !u.dead) ? 0 : 1;
+    });
+    [...power, ...bounty].forEach(([x, y], i) => {
+      if (view.pointVisible(x, y)) this.runes[i] = w.runes.some((r) => r.x === x && r.y === y) ? 0 : 1;
+    });
+    this.boss(w, view);
+    return { camps: this.camps.join(''), runes: this.runes.join(''), roshan: this.lair };
+  }
+
+  boss(w, view) {
+    if (w.bossKills !== this.kills) { // everybody hears of his death
+      this.kills = w.bossKills;
+      this.lair = -1;
+    }
+    const b = w.boss;
+    if (b && !b.dead && view.canSee(b)) this.lair = w.map.pits.findIndex((p) => p.x === b.camp.x && p.y === b.camp.y);
+  }
+}
+
 /** Buffs that only exist for the engine and should not show up as icons. */
 const HIDDEN_BUFFS = new Set(['totem', 'ward', 'mine', 'illusion']);
 
@@ -50,6 +89,7 @@ export class View {
     this.known = new Map(); // entity id -> { head, vals }
     this.vision = '';
     this.global = '';
+    this.spots = new Spots(world);
   }
 
   canSee(e) {
@@ -169,6 +209,7 @@ export class View {
     const at = (t) => Math.round(t * 10) / 10;
     return {
       score: w.score,
+      spots: this.spots.look(w, this),
       day: w.isDay ? 1 : 0,
       glyph: team === SPECTATOR ? LONG_AGO : at(w.glyphAt[team]),
       cmd: team === SPECTATOR ? 0 : w.minds[team]?.orders() ?? 0,

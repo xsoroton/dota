@@ -32,7 +32,7 @@ player as well as for ten.
 ## What is in the game
 
 - **24 heroes** with four abilities each, up to level 25
-- **99 items** from Dota, 49 of them built from others, with a suggested plan for every hero
+- **100 items** from Dota, 50 of them built from others, with a suggested plan for every hero
 - **Two [maps](#maps):** one with three lanes and a jungle on both sides of the river, and *Mid only*, where all ten heroes meet in a single lane. Both have
   towers and barracks, neutral camps, runes and Roshan
 - **3D in the browser:** two forests that look and sound different, sun and moon with shadows, and spells that light up their surroundings
@@ -145,7 +145,8 @@ The game has no passwords and no encryption. Use it in networks you trust, and d
 Each team has a base with an Ancient in it. Destroy the Ancient of the other team, and you win.
 
 - **Creeps** march down the lanes every 30 seconds. Let yours go first, because towers shoot whoever comes close.
-- **Gold** trickles in by itself. More comes from the last hit on a creep, from kills and from fallen towers. Spend it in the shop.
+- **Gold** trickles in by itself. More comes from the last hit on a creep, from kills and from fallen towers. What a creep was worth rises where it
+  fell. Spend the gold in the shop.
 - **Experience** comes from being near when an enemy dies. Every level lets you learn or improve an ability.
 - **Badly hurt?** Press <kbd>T</kbd> twice to teleport home, where the fountain heals you.
 - **Towers** can only be destroyed from the outside in. Behind the last one of a lane stand the barracks. When they fall, your creeps in that lane
@@ -174,11 +175,26 @@ they keep away and tell you when it is possible.
 
 ![Four bots attack the tower that the player told them to attack](docs/bots.jpg)
 
+### The minimap
+
+Besides heroes, creeps and buildings, the map in the corner shows where there is something to get:
+
+| Mark | What is there |
+|---|---|
+| Dot: green, yellow, orange, pink | A neutral camp: small, medium, large, ancient |
+| Small dot: pale yellow, blue | Where bounty runes and other runes appear. A rune your team sees is drawn on it |
+| Purple dot | Roshan, once somebody of your team has found him. The mark stays until he is killed |
+
+A **faded** mark is empty, as far as your team knows: you saw a cleared camp or a rune that was gone. It lights up again when new neutrals or runes
+appear. What happens where you cannot see does not change the map.
+
 ### Items
 
 The colour around an item tells what it is good for, the same as the headings in the shop. **Upgraded** items, which are made of other ones, have a
 golden frame. As soon as you own the parts, for example Sange and Yasha, the game offers to combine them next to your inventory. That works anywhere
 on the map.
+
+**Linken's Sphere** blocks a spell or item that an enemy aims at you, once every 14 seconds. Use it on an ally to hand them that protection.
 
 ### Keys
 
@@ -248,7 +264,8 @@ The host chooses the map in the lobby.
 
 ![Both maps from above: three lanes on the left, mid only on the right](docs/maps.jpg)
 
-*Squares are towers, green dots neutral camps, small dots runes, and the orange rings the two homes of Roshan.*
+*Squares are towers, green dots neutral camps, small dots runes, and the orange rings the two homes of Roshan. The [minimap](#the-minimap) in a match
+has its own marks.*
 
 - **Three lanes:** every team holds three lanes and has a jungle with eight camps on its side of the river.
 - **Mid only:** all ten heroes meet in one lane, so the first fight starts with the first creeps. Towers hold more and hit harder than on the other map, and
