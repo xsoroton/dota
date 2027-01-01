@@ -98,14 +98,14 @@ Axe, Sniper and Drow Ranger have two appearances each. Pick the hero, then choos
 
 The whole game is one ready-to-run program. There is nothing to install, and once you have it, you need no internet.
 
-| Your computer | Download (46 MB) | How to start it |
+| Your computer | Download (48 MB) | How to start it |
 |---|---|---|
-| Windows 10 or 11 | [LanMOBA-v0.7.0-windows-x64.zip](https://github.com/xsoroton/dota/releases/download/v0.7.0/LanMOBA-v0.7.0-windows-x64.zip) | Double-click `LanMOBA.exe` |
-| Windows on ARM | [LanMOBA-v0.7.0-windows-arm64.zip](https://github.com/xsoroton/dota/releases/download/v0.7.0/LanMOBA-v0.7.0-windows-arm64.zip) | Double-click `LanMOBA.exe` |
-| Mac with an M chip | [LanMOBA-v0.7.0-macos-apple-silicon.zip](https://github.com/xsoroton/dota/releases/download/v0.7.0/LanMOBA-v0.7.0-macos-apple-silicon.zip) | Double-click `LanMOBA` |
-| Mac with an Intel chip | [LanMOBA-v0.7.0-macos-intel.zip](https://github.com/xsoroton/dota/releases/download/v0.7.0/LanMOBA-v0.7.0-macos-intel.zip) | Double-click `LanMOBA` |
-| Linux, any distribution | [LanMOBA-v0.7.0-linux-x64.zip](https://github.com/xsoroton/dota/releases/download/v0.7.0/LanMOBA-v0.7.0-linux-x64.zip) | Run `./lanmoba` in a terminal |
-| Linux on ARM, such as a Raspberry Pi 5 | [LanMOBA-v0.7.0-linux-arm64.zip](https://github.com/xsoroton/dota/releases/download/v0.7.0/LanMOBA-v0.7.0-linux-arm64.zip) | Run `./lanmoba` in a terminal |
+| Windows 10 or 11 | [LanMOBA-v0.8.0-windows-x64.zip](https://github.com/xsoroton/dota/releases/download/v0.8.0/LanMOBA-v0.8.0-windows-x64.zip) | Double-click `LanMOBA.exe` |
+| Windows on ARM | [LanMOBA-v0.8.0-windows-arm64.zip](https://github.com/xsoroton/dota/releases/download/v0.8.0/LanMOBA-v0.8.0-windows-arm64.zip) | Double-click `LanMOBA.exe` |
+| Mac with an M chip | [LanMOBA-v0.8.0-macos-apple-silicon.zip](https://github.com/xsoroton/dota/releases/download/v0.8.0/LanMOBA-v0.8.0-macos-apple-silicon.zip) | Double-click `LanMOBA` |
+| Mac with an Intel chip | [LanMOBA-v0.8.0-macos-intel.zip](https://github.com/xsoroton/dota/releases/download/v0.8.0/LanMOBA-v0.8.0-macos-intel.zip) | Double-click `LanMOBA` |
+| Linux, any distribution | [LanMOBA-v0.8.0-linux-x64.zip](https://github.com/xsoroton/dota/releases/download/v0.8.0/LanMOBA-v0.8.0-linux-x64.zip) | Run `./lanmoba` in a terminal |
+| Linux on ARM, such as a Raspberry Pi 5 | [LanMOBA-v0.8.0-linux-arm64.zip](https://github.com/xsoroton/dota/releases/download/v0.8.0/LanMOBA-v0.8.0-linux-arm64.zip) | Run `./lanmoba` in a terminal |
 
 1. Download the file for your computer, unpack it and start the program.
 2. The first time, Windows and macOS ask whether you trust it, because the program is not signed. On Windows, click *More info* and then
