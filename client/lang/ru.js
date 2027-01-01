@@ -58,6 +58,7 @@ export default {
   'Start match': 'Начать матч',
   '{0} starts the match.': 'Матч начинает {0}.',
   'the host': 'хост',
+  'Take over as host': 'Стать хостом',
   'Take a seat to play, or start without one to watch.': 'Займите место, чтобы играть, или начните без него, чтобы смотреть.',
   'One side is empty. Fill it with bots or wait for friends.': 'Одна сторона пуста. Заполните её ботами или подождите друзей.',
   'The teams are uneven. Bots can fill the gaps.': 'Команды неравны. Свободные места могут занять боты.',

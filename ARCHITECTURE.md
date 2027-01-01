@@ -109,7 +109,7 @@ waiting is disconnected. Both hosts accept at most 64 KB per message and only se
 
 ## From the lobby to the end of a match
 
-A server hosts one match at a time. Whoever came first is the host of the lobby.
+A server hosts one match at a time. Whoever came first is the host of the lobby. While no match is running, anybody else can take over.
 
 ```mermaid
 stateDiagram-v2
@@ -176,6 +176,7 @@ sequenceDiagram
 | `fill`, `clear` | `diff` for `fill` | Host only: bots for all free seats, or no bots |
 | `map` | `v` | Host only: one of `MAPS` in `shared/map.js`, `three` or `mid` |
 | `speed` | `v` | Host only: `classic`, `quick` or `turbo` |
+| `claim` | | Become the host, while no match is running |
 | `start`, `abort` | | Host only: begin or end the match |
 | `demo` | `hero`, `foe` | Host only: try out a hero on an enemy that stands still. Again during a demo: with these heroes from the start |
 

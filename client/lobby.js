@@ -57,6 +57,7 @@ export class Lobby {
     this.startBtn = el('button.main', { onclick: () => net.send({ t: 'start' }) }, tr`Start match`);
     this.fillBtn = el('button', { onclick: () => net.send({ t: 'fill', diff: this.diff }), html: `${iconSvg('vintage-robot')}<span>${tr`Fill with bots`}</span>` });
     this.clearBtn = el('button', { onclick: () => net.send({ t: 'clear' }) }, tr`Remove bots`);
+    this.claimBtn = el('button', { onclick: () => net.send({ t: 'claim' }) }, tr`Take over as host`);
     this.hint = el('p.hint');
     this.faces = HERO_IDS.map((id) => {
       const n = el('button.hero', { ariaLabel: HEROES[id].name, onclick: () => this.pick(id) }, el('img', { src: heroPortrait(id, 160), alt: '' }), el('span', {}, HEROES[id].name));
@@ -103,7 +104,7 @@ export class Lobby {
           el('div.left', {},
             el('div.versus', {}, this.teams[0], this.teams[1]),
             this.map,
-            el('div.controls', {}, this.speed, this.fillBtn, this.clearBtn, this.startBtn),
+            el('div.controls', {}, this.speed, this.fillBtn, this.clearBtn, this.claimBtn, this.startBtn),
             this.hint),
           el('div.right', {}, el('div.pickhead', {}, el('h2', {}, tr`Choose your hero`), el('div', {}, this.demo, this.random)), this.heroes, this.card,
             el('div.assist', {}, el('b', {}, tr`New to this kind of game?`), assist('autoBuy', tr`Buy items for me`), assist('autoSkill', tr`Learn abilities for me`),
@@ -259,6 +260,7 @@ export class Lobby {
     this.startBtn.disabled = !host || !data.seats.flat().some(Boolean);
     this.startBtn.hidden = !host;
     this.fillBtn.hidden = !host;
+    this.claimBtn.hidden = host;
     this.clearBtn.hidden = !host || !data.seats.flat().some((s) => s?.bot);
     const hostName = data.online.find((o) => o.id === data.host)?.name ?? tr`the host`;
     const sides = data.seats.map((s) => s.filter(Boolean).length);

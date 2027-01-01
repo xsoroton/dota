@@ -372,3 +372,32 @@ test('a match that everybody has left ends, so the next visitors find a free lob
     s.close();
   }
 });
+
+test('anybody can take over as host in the lobby, but not during a match', async () => {
+  const s = await startServer();
+  const ann = new TestClient(s.port, 'Ann');
+  await ann.until(() => ann.lobby, 'lobby');
+  const ben = new TestClient(s.port, 'Ben');
+  await ben.until(() => ben.lobby?.online.length === 2, 'both online');
+  const id = (c) => c.msgs.find((m) => m.t === 'welcome').id;
+  assert.equal(ben.lobby.host, id(ann));
+
+  ben.send({ t: 'claim' });
+  await ann.until(() => ann.lobby.host === id(ben), 'the new host');
+  ann.send({ t: 'map', v: 'mid' }); // no longer hers to choose
+  ben.send({ t: 'speed', v: 'classic' });
+  await ben.until(() => ben.lobby.speed === 'classic', 'the choice of the new host');
+  assert.equal(ben.lobby.map, 'three');
+
+  ben.send({ t: 'fill', diff: 'easy' });
+  ben.send({ t: 'start' });
+  await ann.until(() => ann.start, 'match');
+  ann.send({ t: 'claim' });
+  ann.send({ t: 'chat', text: 'done' }); // handled after the claim
+  await ben.until(() => JSON.stringify(ben.msgs).includes('done') || ben.events.some((e) => JSON.stringify(e).includes('done')), 'chat');
+  assert.equal(s.lobby.host.name, 'Ben');
+
+  ann.ws.close();
+  ben.ws.close();
+  s.close();
+});
