@@ -65,7 +65,7 @@ export class Lobby {
     this.faces = HERO_IDS.map((id) => {
       const n = el('button.hero', { ariaLabel: HEROES[id].name, onclick: () => this.pick(id) }, el('img', { src: heroPortrait(id, 160), alt: '' }), el('span', {}, HEROES[id].name));
       n.dataset.id = id;
-      n.onmouseenter = () => this.show(id);
+      n.onmouseenter = () => { if (!this.seat?.hero) this.show(id); }; // a picked hero stays on the card
       return n;
     });
     this.heroes = el('div.heroes', {}, ...Object.entries(ATTR).map(([attr, [label, color]]) => {
@@ -293,7 +293,8 @@ export class Lobby {
       n.disabled = !!s && !own && !s.bot;
     }
     this.random.hidden = !mine?.hero;
-    if (!this.shown) this.show(mine?.hero ?? HERO_IDS[0]);
+    if (mine?.hero) this.show(mine.hero);
+    else if (!this.shown) this.show(HERO_IDS[0]);
     text(this.demo, tr`Demo ${HEROES[this.demoHero].name}`);
     this.demo.hidden = !host;
     this.level.refresh(host);
