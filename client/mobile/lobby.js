@@ -25,7 +25,7 @@ export class TouchLobby extends Lobby {
       page('heroes', this.heroes, el('div.about', {}, this.card, el('div.last', {}, part('.assist'), this.random, this.demo))),
       page('teams', part('.versus')),
       page('talk', this.invite, part('.talk')),
-      el('footer', {}, this.level, this.map, this.speed, this.fillBtn, this.clearBtn, this.hint, this.startBtn, this.quick),
+      el('footer', {}, this.level, this.map, this.speed, this.fillBtn, this.clearBtn, this.hint, this.claimBtn, this.startBtn, this.quick),
     );
     this.fillBtn.classList.add('bots');
     this.clearBtn.classList.add('bots');

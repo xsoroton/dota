@@ -132,7 +132,7 @@ Only the computer that hosts needs the program. Everybody else on the same netwo
 1. Start the program. The first time, Windows asks whether LAN MOBA may be reached from the network: **allow it.** If your network is marked as
    "public" in Windows, allow public networks too.
 2. The window and the lobby show the address for your friends, for example `http://192.168.1.20:8080`. They open it in a browser.
-3. Everybody takes a seat and picks a hero. The first person in the lobby is the host, who fills the free seats with bots and starts the match.
+3. Everybody takes a seat and picks a hero. The first person in the lobby is the host, who fills the free seats with bots and starts the match. Anybody else can press **Take over as host**, for example when the host is away.
 
 ![The lobby with five players and five bots](docs/lobby.jpg)
 

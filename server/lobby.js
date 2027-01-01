@@ -208,6 +208,11 @@ export class Lobby {
       case 'clear':
         if (isHost) for (const team of this.seats) team.forEach((s, i) => { if (s?.bot) team[i] = null; });
         return;
+      case 'claim': // anybody may take over, for example from a host who is away
+        if (isHost) return;
+        this.hostToken = c.token;
+        this.log(`${c.name} is the host now`);
+        return;
       case 'map': if (isHost && Object.hasOwn(MAPS, m.v)) this.map = m.v; return;
       case 'speed': if (isHost && Object.hasOwn(SPEEDS, m.v)) this.speed = m.v; return;
       case 'start': if (isHost) this.start(); return;

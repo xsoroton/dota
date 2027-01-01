@@ -58,6 +58,7 @@ export default {
   'Start match': 'Empezar partida',
   '{0} starts the match.': '{0} empieza la partida.',
   'the host': 'El anfitrión',
+  'Take over as host': 'Ser el anfitrión',
   'Take a seat to play, or start without one to watch.': 'Ocupa un puesto para jugar, o empieza sin él para mirar.',
   'One side is empty. Fill it with bots or wait for friends.': 'Un bando está vacío. Llénalo con bots o espera a tus amigos.',
   'The teams are uneven. Bots can fill the gaps.': 'Los equipos no son iguales. Los bots pueden llenar los huecos.',
