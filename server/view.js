@@ -255,7 +255,7 @@ export class PrivateView {
       tp: ab(h.tp),
       inv: p.items.map(it),
       stash: p.stash.map(it),
-      st: [Math.floor(h.str), Math.floor(h.agi), Math.floor(h.int), Math.round(h.dmgMin), Math.round(h.dmgMax), Math.round(h.bonusDmg), t10(h.armor), Math.round(h.mr * 100), Math.round(h.as), Math.round(h.ms), t10(h.hpRegen), t10(h.mpRegen), Math.round(h.range), t10(h.atkInterval), Math.round(h.evasion * 100), h.castRangeBonus, h.cdr, h.spellAmp],
+      st: [Math.floor(h.str), Math.floor(h.agi), Math.floor(h.int), Math.round(h.dmgMin), Math.round(h.dmgMax), Math.round(h.bonusDmg), t10(h.armor), Math.round(h.mr * 100), Math.round(h.as), Math.round(h.ms), t10(h.hpRegen), t10(h.mpRegen), Math.round(h.range), t10(h.atkInterval), Math.round(h.evasion * 100), h.castRangeBonus, h.cdr, h.spellAmp, h.ultCdr],
       dead: h.dead ? t10(h.reviveAt || h.respawnAt) : 0,
       bb: [Math.round(100 + netWorth(p) * 0.07), t10(p.buybackAt)],
       cour: p.courier ? 1 : p.courierAt > w.time ? -t10(p.courierAt) : 0,

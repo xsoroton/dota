@@ -541,6 +541,8 @@ If the computer is too slow, the view draws less by itself (`LEVELS` and `adapt`
 
 **Keys** can be changed by the player. Texts on screen take their names from `keys.js` and never contain a fixed letter.
 
+**Tooltips** of abilities and items show cooldowns as the player's hero has them (`cdr` and `ultCdr` at the end of `st` in `view.js`).
+
 **Languages.** A text stands in English where it is shown, marked with `tr` from `lang.js`: `` tr`Respawn in ${n}` ``, or `tr(text)` if it comes from
 data or from the server. The English text is also the key in the tables in `client/lang/`. The server speaks only English; its messages with names
 in them are recognised by the list `FORMS`. What is spoken and the names from Dota stay English. Another language needs a table that `lang.js` knows.

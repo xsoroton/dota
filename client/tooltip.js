@@ -12,6 +12,16 @@ import { keyFor } from './keys.js';
 import { tr } from './lang.js';
 
 let settings = {}; // of the player: some tips name keys
+let reductions = () => ({ cdr: 0, ultCdr: 0 }); // of the player's hero, in percent
+
+/** A cooldown (a number or one per level) as the hero has it, and the note that says by how much it is shorter. */
+function reduced(v, ult = false) {
+  const { cdr, ultCdr } = reductions();
+  const k = (1 - cdr / 100) * (ult ? 1 - ultCdr / 100 : 1);
+  if (!v || k === 1) return { v, note: '' };
+  const less = (x) => Math.round(x * k * 10) / 10;
+  return { v: Array.isArray(v) ? v.map(less) : less(v), note: ` <i>(−${Math.round((1 - k) * 100)}%)</i>` };
+}
 
 const TARGET = { none: tr`No target`, unit: tr`Unit target`, point: tr`Ground target`, dir: tr`Direction`, passive: tr`Passive`, toggle: tr`Toggle`, autocast: tr`Toggle, modifies attacks` };
 const ON = { enemy: tr`enemies`, ally: tr`allies`, any: tr`allies and enemies`, enemyOrSelf: tr`enemies or yourself` };
@@ -51,10 +61,11 @@ function abilityTip(id, level) {
   const dmg = d.dmg ? `<dt>${tr`Damage type`}</dt><dd style="color:${DMG[d.dmg][1]}">${DMG[d.dmg][0]}</dd>` : '';
   const max = d.ult ? 3 : 4;
   const at = requiredHeroLevel(id, level + 1);
+  const cd = reduced(d.charges ? d.restore : d.cd, d.ult);
   const next = level < max ? `<footer>${level ? tr`Next level at hero level ${at}` : tr`Learn at hero level ${at}`}</footer>` : '';
   return `<header>${badge(d)}<div><h4>${esc(d.name)}</h4><small>${kind}</small></div><em>${level ? tr`Level ${level}` : tr`Not learned`}</em></header>
     <p>${describe(d, level)}</p>
-    <dl>${dmg}${d.dmg && d.pierce ? `<dt>${tr`Spell immunity`}</dt><dd>${tr`Pierces`}</dd>` : ''}${row(tr`Range`, d.range)}${row(tr`Radius`, d.radius)}${d.charges ? `${row(tr`Charges`, d.charges)}${row(tr`New charge every`, d.restore, tr`s`)}` : row(tr`Cooldown`, d.cd, tr`s`)}${row(tr`Mana`, d.mana)}</dl>${next}`;
+    <dl>${dmg}${d.dmg && d.pierce ? `<dt>${tr`Spell immunity`}</dt><dd>${tr`Pierces`}</dd>` : ''}${row(tr`Range`, d.range)}${row(tr`Radius`, d.radius)}${d.charges ? `${row(tr`Charges`, d.charges)}${row(tr`New charge every`, cd.v, tr`s` + cd.note)}` : row(tr`Cooldown`, cd.v, tr`s` + cd.note)}${row(tr`Mana`, d.mana)}</dl>${next}`;
 }
 
 export function propLines(d) {
@@ -66,7 +77,8 @@ export function propLines(d) {
 
 export function itemBody(d) {
   const a = d.active;
-  const meta = a ? `<dl>${a.cd > 1 ? `<dt>${tr`Cooldown`}</dt><dd><b>${a.cd}</b>${tr`s`}</dd>` : ''}${a.mana ? `<dt>${tr`Mana`}</dt><dd><b>${a.mana}</b></dd>` : ''}${a.range ? `<dt>${tr`Range`}</dt><dd><b>${a.range}</b></dd>` : ''}</dl>` : '';
+  const cd = reduced(a?.cd);
+  const meta = a ? `<dl>${a.cd > 1 ? `<dt>${tr`Cooldown`}</dt><dd><b>${cd.v}</b>${tr`s`}${cd.note}</dd>` : ''}${a.mana ? `<dt>${tr`Mana`}</dt><dd><b>${a.mana}</b></dd>` : ''}${a.range ? `<dt>${tr`Range`}</dt><dd><b>${a.range}</b></dd>` : ''}</dl>` : '';
   return `<ul class="props">${propLines(d)}</ul>${d.desc ? `<p>${describe(d, 1)}</p>` : ''}${meta}`;
 }
 
@@ -101,8 +113,9 @@ export function tipHtml(tip) {
 }
 
 /** Install the hover handler for the whole page. */
-export function setupTooltips(s) {
+export function setupTooltips(s, stats) {
   settings = s;
+  reductions = stats;
   const box = document.createElement('div');
   box.id = 'tip';
   document.body.append(box);
@@ -127,9 +140,11 @@ export function setupTooltips(s) {
       shown = '';
       return;
     }
-    if (cur.dataset.tip !== shown) {
-      shown = cur.dataset.tip;
-      box.innerHTML = tipHtml(shown);
+    const { cdr, ultCdr } = reductions();
+    const now = `${cur.dataset.tip}|${cdr}|${ultCdr}`;
+    if (now !== shown) {
+      shown = now;
+      box.innerHTML = tipHtml(cur.dataset.tip);
       box.classList.add('on');
       place();
     }

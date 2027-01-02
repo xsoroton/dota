@@ -307,7 +307,8 @@ canvas#stage, canvas#view { position: fixed; inset: 0; display: block; }
 .takeover .mini.t0 { --pc: var(--dawn); }
 .takeover .mini.t1 { --pc: var(--dusk); }
 
-#board { position: absolute; top: 5rem; left: 50%; transform: translateX(-50%); display: grid; gap: 0.6rem; padding: 0.9rem; background: rgba(14, 18, 24, 0.95); border: 1px solid var(--line); border-top: 2px solid var(--gold); border-radius: 0.4rem; width: min(62rem, 94vw); }
+/* above the countdown in the middle (#center), which comes later in the page */
+#board { position: absolute; z-index: 5; top: 5rem; left: 50%; transform: translateX(-50%); display: grid; gap: 0.6rem; padding: 0.9rem; background: rgba(14, 18, 24, 0.95); border: 1px solid var(--line); border-top: 2px solid var(--gold); border-radius: 0.4rem; width: min(62rem, 94vw); }
 table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 th { text-align: center; font-weight: 600; color: var(--dim); font-size: 0.9rem; padding: 0.15rem 0.4rem; }
 th.p { text-align: left; font-size: 1.15rem; }
