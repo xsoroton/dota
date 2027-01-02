@@ -77,7 +77,8 @@ class Game {
     this.input = new this.parts.Input(this);
     this.hud = new this.parts.Hud(this);
     this.lobby = new this.parts.Lobby(this);
-    setupTooltips(this.settings);
+    // what the tooltips of the player's own abilities and items are reduced by
+    setupTooltips(this.settings, () => ({ cdr: this.state?.me.st?.[16] ?? 0, ultCdr: this.state?.me.st?.[18] ?? 0 }));
     addEventListener('beforeunload', (e) => {
       if (this.state && !this.state.ended && !this.state.demo && this.state.you >= 0) e.preventDefault();
     });
